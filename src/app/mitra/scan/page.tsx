@@ -24,20 +24,21 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { PRESET_MITRA_LIST } from "@/lib/mitra";
+import { unpackTicketAddons } from "@/lib/ticketMeta";
 
 export default function MitraScanPage() {
   const [bookingCodeInput, setBookingCodeInput] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{
     success: boolean;
-    alreadyUsed?: boolean;
+    reason?: "already_used" | "not_found" | "unverified";
     ticket?: any;
     message: string;
   } | null>(null);
 
   const [currentMitra, setCurrentMitra] = useState({
     name: "Homestay Rura Batak & Tour Samosir",
-    code: "MIT-BPODT-0482",
+    code: "MIT-ST-0482",
     category: "Homestay & Penginapan",
     owner: "Mangatur Sitinjak",
   });
@@ -100,30 +101,32 @@ export default function MitraScanPage() {
         .order("created_at", { ascending: false })
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            const mapped = data.map((d: any) => ({
-              id: d.id,
-              bookingCode: d.booking_code,
-              destination: d.destination_name,
-              geosite: d.geosite_label || "Geosite Kaldera Toba",
-              date: d.visit_date,
-              time: d.visit_time || "08:00 - 17:00 WIB",
-              visitors: `${d.visitors} Orang`,
-              addons: d.addons || [],
-              totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
-              status: d.status || "Lunas (Siap Digunakan)",
-              location: d.location || "Danau Toba",
-              organizerPhone: d.organizer_phone || "6281234567890",
-              organizerName: d.organizer_name || "Pokdarwis Danau Toba",
-            }));
-
-            // Merge uniquely
-            const merged = [...localList];
-            const existingCodes = new Set(localList.map((t: any) => t.bookingCode));
-            mapped.forEach((m: any) => {
-              if (!existingCodes.has(m.bookingCode)) {
-                merged.push(m);
-              }
+            const mapped = data.map((d: any) => {
+              const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
+              return {
+                id: d.id,
+                bookingCode: d.booking_code,
+                customerName: meta.customerName || "Wisatawan",
+                destination: d.destination_name,
+                geosite: d.geosite_label || "Geosite Kaldera Toba",
+                date: meta.visitDateDisplay || d.visit_date,
+                time: d.visit_time || "08:00 - 17:00 WIB",
+                visitors: `${d.visitors} Orang`,
+                addons: cleanAddons,
+                totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
+                status: d.status || "Menunggu Verifikasi Pembayaran",
+                location: d.location || "Danau Toba",
+                organizerPhone: d.organizer_phone || "6281260002026",
+                organizerName: d.organizer_name || "Mitra SINDAR TOBA",
+              };
             });
+
+            // Remote status is authoritative over local cache
+            const remoteCodes = new Set(mapped.map((m: any) => m.bookingCode));
+            const merged = [
+              ...mapped,
+              ...localList.filter((l: any) => !remoteCodes.has(l.bookingCode)),
+            ];
             setWaitingTickets(merged);
             return;
           }
@@ -202,7 +205,7 @@ export default function MitraScanPage() {
     }
   };
 
-  // Perform ticket validation
+  // Perform ticket validation (strict: rejects unknown or unverified tickets)
   const validateTicket = async (codeToValidate: string) => {
     const cleanCode = codeToValidate.trim().toUpperCase();
     if (!cleanCode) return;
@@ -210,69 +213,128 @@ export default function MitraScanPage() {
     setIsValidating(true);
     setValidationResult(null);
 
-    // Look up ticket from memory / localStorage
-    let allTickets = [...waitingTickets];
-    if (typeof window !== "undefined") {
+    let target: any | null = null;
+
+    // 1. Live lookup in Supabase first for cross-device accuracy
+    if (isSupabaseConfigured && supabase) {
       try {
-        const stored = localStorage.getItem("sindar_purchased_tickets");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            allTickets = [...parsed, ...allTickets];
-          }
+        const { data, error } = await supabase
+          .from("tickets")
+          .select("*")
+          .ilike("booking_code", cleanCode)
+          .maybeSingle();
+
+        if (!error && data) {
+          const { addons: cleanAddons, meta } = unpackTicketAddons(data.addons);
+          target = {
+            id: data.id,
+            bookingCode: data.booking_code,
+            customerName: meta.customerName || "Wisatawan",
+            destination: data.destination_name,
+            geosite: data.geosite_label || "Geosite Kaldera Toba",
+            date: meta.visitDateDisplay || data.visit_date,
+            time: data.visit_time || "08:00 - 17:00 WIB",
+            visitors: `${data.visitors} Orang`,
+            addons: cleanAddons,
+            totalPaid: `Rp ${Number(data.total_paid).toLocaleString("id-ID")}`,
+            status: data.status || "Menunggu Verifikasi Pembayaran",
+            location: data.location || "Danau Toba",
+            organizerPhone: data.organizer_phone || "6281260002026",
+            organizerName: data.organizer_name || "Mitra SINDAR TOBA",
+          };
         }
-      } catch (e) {
-        console.error(e);
+      } catch (err) {
+        console.error("Supabase scan lookup error:", err);
       }
     }
 
-    // Default mock ticket if testing with random code
-    let target = allTickets.find(
-      (t) => t.bookingCode?.toUpperCase() === cleanCode || t.id?.toUpperCase() === cleanCode
-    );
-
+    // 2. Fallback to local tickets if not yet in remote query
     if (!target) {
-      // Create a sensible valid fallback for demo testing
-      target = {
-        id: `TKT-${cleanCode.slice(-4) || "0912"}`,
-        bookingCode: cleanCode,
-        destination: "Bukit Holbung Samosir (Savana Kaldera)",
-        geosite: "Geosite UNESCO #04",
-        date: "Hari Ini (20 Nov 2026)",
-        time: "08:00 - 17:00 WIB",
-        visitors: "2 Orang",
-        addons: ["Pemandu Cerita Adat Lokal", "Sewa 2 Kain Ulos"],
-        totalPaid: "Rp 155.000",
-        status: "Lunas (Siap Digunakan)",
-        location: "Harian Boho, Samosir",
-        organizerName: "Pokdarwis Harian Boho",
-        organizerPhone: "6281234567890",
-      };
+      let allTickets = [...waitingTickets];
+      if (typeof window !== "undefined") {
+        try {
+          const stored = localStorage.getItem("sindar_purchased_tickets");
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed)) {
+              allTickets = [...parsed, ...allTickets];
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      }
+
+      target =
+        allTickets.find(
+          (t) =>
+            t.bookingCode?.toUpperCase() === cleanCode ||
+            t.id?.toUpperCase() === cleanCode
+        ) || null;
     }
 
-    // Check if already used
+    // 3. Reject unknown / fake ticket codes strictly
+    if (!target) {
+      setTimeout(() => {
+        setIsValidating(false);
+        setValidationResult({
+          success: false,
+          reason: "not_found",
+          message: `Kode tiket "${cleanCode}" TIDAK TERDAFTAR di sistem SINDAR TOBA. Pastikan wisatawan menunjukkan E-Tiket resmi.`,
+        });
+      }, 500);
+      return;
+    }
+
+    const lowerStatus = (target.status || "").toLowerCase();
+
+    // 4. Reject tickets whose payment is not verified yet
+    if (
+      lowerStatus.includes("menunggu") ||
+      lowerStatus.includes("ditolak") ||
+      lowerStatus.includes("batal")
+    ) {
+      setTimeout(() => {
+        setIsValidating(false);
+        setValidationResult({
+          success: false,
+          reason: "unverified",
+          ticket: target,
+          message: `Tiket ${target.bookingCode} ditemukan atas nama ${
+            target.customerName || "Wisatawan"
+          }, namun statusnya masih "${target.status}". Pembayaran harus diverifikasi Lunas oleh Admin sebelum check-in.`,
+        });
+      }, 500);
+      return;
+    }
+
+    // 5. Reject if already used
     const isAlreadyUsed =
-      target.status?.toLowerCase().includes("selesai") ||
-      target.status?.toLowerCase().includes("digunakan");
+      lowerStatus.includes("selesai") ||
+      (lowerStatus.includes("digunakan") && !lowerStatus.includes("siap"));
 
     if (isAlreadyUsed) {
       setTimeout(() => {
         setIsValidating(false);
         setValidationResult({
           success: false,
-          alreadyUsed: true,
+          reason: "already_used",
           ticket: target,
-          message: `Tiket dengan kode ${cleanCode} SUDAH PERNAH DIGUNAKAN sebelumnya!`,
+          message: `Tiket dengan kode ${target.bookingCode} SUDAH PERNAH DIGUNAKAN sebelumnya!`,
         });
-      }, 700);
+      }, 500);
       return;
     }
 
-    // Mark as used & update Supabase
+    // 6. Mark as used & update Supabase
     const updatedTicket = {
       ...target,
       status: "Selesai (Sudah Digunakan)",
-      checkInTime: new Date().toLocaleTimeString("id-ID", { hour: "2-digit", minute: "2-digit" }) + " WIB",
+      checkInTime:
+        new Date().toLocaleTimeString("id-ID", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }) + " WIB",
       validatedBy: currentMitra.name,
       mitraCode: currentMitra.code,
     };
@@ -285,7 +347,7 @@ export default function MitraScanPage() {
             status: "Selesai (Sudah Digunakan)",
             organizer_name: currentMitra.name,
           })
-          .eq("booking_code", cleanCode);
+          .eq("booking_code", target.bookingCode);
       } catch (err) {
         console.error("Supabase ticket status update error:", err);
       }
@@ -294,16 +356,22 @@ export default function MitraScanPage() {
     // Update LocalStorage
     if (typeof window !== "undefined") {
       try {
-        const storedTkt = JSON.parse(localStorage.getItem("sindar_purchased_tickets") || "[]");
+        const storedTkt = JSON.parse(
+          localStorage.getItem("sindar_purchased_tickets") || "[]"
+        );
         const updatedList = storedTkt.map((t: any) =>
           t.bookingCode?.toUpperCase() === cleanCode ? updatedTicket : t
         );
-        localStorage.setItem("sindar_purchased_tickets", JSON.stringify(updatedList));
+        localStorage.setItem(
+          "sindar_purchased_tickets",
+          JSON.stringify(updatedList)
+        );
 
-        // Update Escrow status in transactions and credit to current active partner
-        const storedTrx = JSON.parse(localStorage.getItem("sindar_transactions") || "[]");
+        const storedTrx = JSON.parse(
+          localStorage.getItem("sindar_transactions") || "[]"
+        );
         const updatedTrx = storedTrx.map((tx: any) =>
-          tx.trxId?.includes(cleanCode) || tx.item?.includes(target.destination)
+          tx.trxId?.includes(cleanCode) || tx.bookingCode === target.bookingCode
             ? {
                 ...tx,
                 escrowStatus: "Siap Dicairkan ke Mitra",
@@ -317,9 +385,10 @@ export default function MitraScanPage() {
       }
     }
 
-    // Update state
     setWaitingTickets((prev) =>
-      prev.map((t) => (t.bookingCode?.toUpperCase() === cleanCode ? updatedTicket : t))
+      prev.map((t) =>
+        t.bookingCode?.toUpperCase() === cleanCode ? updatedTicket : t
+      )
     );
 
     setTimeout(() => {
@@ -327,12 +396,12 @@ export default function MitraScanPage() {
       playSuccessChime();
       setValidationResult({
         success: true,
-        alreadyUsed: false,
         ticket: updatedTicket,
-        message: "Check-in Berhasil! Wisatawan dipersilakan masuk kawasan wisata.",
+        message:
+          "Check-in Berhasil! Wisatawan dipersilakan masuk kawasan wisata.",
       });
       setBookingCodeInput("");
-    }, 850);
+    }, 600);
   };
 
   return (
@@ -376,10 +445,10 @@ export default function MitraScanPage() {
         <div className="text-center space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#c29d59]/40 text-[#c29d59] text-[10.5px] font-bold tracking-widest uppercase mb-0.5">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Hak Akses Loket Setara Seluruh Mitra BPODT</span>
+            <span>Loket Verifikasi Resmi Mitra SINDAR TOBA</span>
           </div>
           <h1 className="font-newsreader text-2xl sm:text-3xl font-bold text-white tracking-tight">
-            Scanner E-Tiket & Verifikasi Kedatangan
+            Scanner E-Tiket &amp; Verifikasi Kedatangan
           </h1>
           <p className="text-xs text-white/75 max-w-md mx-auto">
             Petugas Loket: <strong className="text-white">{currentMitra.name}</strong> ({currentMitra.code})
@@ -389,7 +458,7 @@ export default function MitraScanPage() {
               onClick={() => setIsSwitchLoketOpen(true)}
               className="text-[11px] text-[#c29d59] underline font-semibold"
             >
-              Ganti Akun Mitra Bertugas (Demo Multi-Mitra)
+              Ganti Akun Mitra Bertugas
             </button>
           </div>
         </div>
@@ -459,12 +528,12 @@ export default function MitraScanPage() {
           </div>
         </div>
 
-        {/* Manual Quick Validation / Demo Simulator */}
+        {/* Manual Quick Validation */}
         <div className="bg-[#1a3a34] border border-[#e8e2d9]/20 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
           <div className="flex items-center gap-2 pb-2 border-b border-white/10">
             <Search className="w-4 h-4 text-[#c29d59]" />
             <h3 className="font-cinzel text-xs font-bold uppercase tracking-wider text-white">
-              Validasi Cepat / Input Kode Booking (Mode Demo)
+              Validasi Manual Kode Booking E-Tiket
             </h3>
           </div>
 
@@ -616,7 +685,7 @@ export default function MitraScanPage() {
                     <div className="flex items-center justify-between font-semibold">
                       <span className="flex items-center gap-1.5">
                         <Unlock className="w-4 h-4 text-emerald-700" />
-                        <span>Status Escrow BPODT:</span>
+                        <span>Status Escrow SINDAR TOBA:</span>
                       </span>
                       <span className="text-emerald-800 font-bold">Dana Siap Dicairkan ke Mitra</span>
                     </div>
@@ -633,18 +702,34 @@ export default function MitraScanPage() {
                   </button>
                 </div>
               ) : (
-                /* ALREADY USED OR INVALID RESULT */
+                /* NOT FOUND, UNVERIFIED, OR ALREADY USED RESULT */
                 <div className="text-center space-y-4">
-                  <div className="w-16 h-16 rounded-full bg-amber-100 text-amber-700 mx-auto flex items-center justify-center border-2 border-amber-300 shadow-md">
+                  <div
+                    className={`w-16 h-16 rounded-full mx-auto flex items-center justify-center border-2 shadow-md ${
+                      validationResult.reason === "not_found"
+                        ? "bg-red-100 text-red-700 border-red-300"
+                        : "bg-amber-100 text-amber-700 border-amber-300"
+                    }`}
+                  >
                     <AlertCircle className="w-10 h-10" />
                   </div>
 
                   <div>
-                    <span className="text-[10.5px] font-bold text-amber-800 uppercase tracking-widest block mb-0.5">
-                      Peringatan Loket
+                    <span
+                      className={`text-[10.5px] font-bold uppercase tracking-widest block mb-0.5 ${
+                        validationResult.reason === "not_found"
+                          ? "text-red-700"
+                          : "text-amber-800"
+                      }`}
+                    >
+                      Check-In Ditolak
                     </span>
                     <h3 className="font-newsreader text-xl sm:text-2xl font-bold text-[#1a3a34]">
-                      Tiket Sudah Digunakan!
+                      {validationResult.reason === "not_found"
+                        ? "Kode Tiket Tidak Terdaftar!"
+                        : validationResult.reason === "unverified"
+                        ? "Pembayaran Belum Diverifikasi!"
+                        : "Tiket Sudah Pernah Digunakan!"}
                     </h3>
                     <p className="text-xs text-[#575e5b] mt-1 leading-relaxed">
                       {validationResult.message}
@@ -660,7 +745,7 @@ export default function MitraScanPage() {
                         Kode: {validationResult.ticket.bookingCode}
                       </div>
                       <div className="text-red-700 font-semibold text-[11px] pt-1">
-                        Status: Sudah Check-In di Pintu Masuk
+                        Status Saat Ini: {validationResult.ticket.status}
                       </div>
                     </div>
                   )}
@@ -747,7 +832,7 @@ export default function MitraScanPage() {
 
       {/* Footer Info */}
       <footer className="px-4 py-3 bg-[#122a25] border-t border-white/10 text-center text-[11px] text-white/50">
-        BPODT Gate Control Engine • Terhubung langsung ke PostgreSQL Database Supabase
+        SINDAR TOBA Gate Scanner • Tersinkronisasi dengan Database Supabase
       </footer>
     </div>
   );

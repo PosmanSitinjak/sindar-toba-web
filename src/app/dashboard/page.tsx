@@ -6,8 +6,10 @@ import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { clearActiveUserSession } from "@/lib/auth";
+import { clearActiveUserSession, normalizePhone } from "@/lib/auth";
 import { generateQrDataUrl } from "@/lib/qris";
+import { unpackTicketAddons } from "@/lib/ticketMeta";
+import { openPrintableReceipt } from "@/lib/receipt";
 import {
   Ticket,
   Calendar,
@@ -33,6 +35,8 @@ import {
   ArrowRight,
   X,
   LogOut,
+  Clock,
+  Lock,
 } from "lucide-react";
 
 export default function DashboardWisatawanPage() {
@@ -185,50 +189,106 @@ export default function DashboardWisatawanPage() {
         }));
       }
 
+      const cleanEmail = (storedEmail || "").trim().toLowerCase();
+      const cleanPhone = normalizePhone(storedPhone || "");
+
+      let localOwnedList: any[] = [];
       try {
         const storedTkt = localStorage.getItem("sindar_purchased_tickets");
         if (storedTkt) {
           const parsed = JSON.parse(storedTkt);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setActiveTickets(parsed);
-          } else {
-            setActiveTickets([]);
+          if (Array.isArray(parsed)) {
+            localOwnedList = parsed.filter((t: any) => {
+              const tEmail = (t.customerEmail || "").trim().toLowerCase();
+              const tPhone = normalizePhone(t.customerPhone || "");
+              if (cleanEmail && tEmail && tEmail === cleanEmail) return true;
+              if (cleanPhone.length >= 8 && tPhone && tPhone === cleanPhone) return true;
+              // Allow legacy local ticket only if it had no other owner's email/phone attached
+              if (!tEmail && !tPhone) return true;
+              return false;
+            });
           }
-        } else {
-          setActiveTickets([]);
         }
       } catch (e) {
         console.error(e);
       }
-    }
 
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from("tickets")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mapped = data.map((d: any) => ({
-              id: d.id,
-              bookingCode: d.booking_code,
-              destination: d.destination_name,
-              geosite: d.geosite_label || "Geosite Kaldera Toba",
-              date: d.visit_date,
-              time: d.visit_time || "08:00 - 17:00 WIB",
-              visitors: `${d.visitors} Orang`,
-              addons: d.addons || [],
-              totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
-              status: d.status || "Lunas (Siap Digunakan)",
-              location: d.location || "Danau Toba",
-              organizerPhone: d.organizer_phone || "6281234567890",
-              organizerName: d.organizer_name || "Pokdarwis Danau Toba",
-            }));
-            setActiveTickets(mapped);
-          } else {
-            // Keep empty if supabase has 0 tickets
+      setActiveTickets(localOwnedList);
+      const localOwnedCodes = new Set(localOwnedList.map((t: any) => t.bookingCode));
+
+      if (isSupabaseConfigured && supabase) {
+        (async () => {
+          let authUserId: string | null = null;
+          try {
+            const { data: authData } = await supabase.auth.getUser();
+            if (authData?.user?.id) authUserId = authData.user.id;
+          } catch {
+            authUserId = null;
           }
-        });
+
+          const { data, error } = await supabase
+            .from("tickets")
+            .select("*")
+            .order("created_at", { ascending: false });
+
+          if (!error && data && data.length > 0) {
+            const ownedRemote = data
+              .filter((d: any) => {
+                const { meta } = unpackTicketAddons(d.addons);
+                if (authUserId && d.user_id && d.user_id === authUserId) return true;
+                if (
+                  cleanEmail &&
+                  meta.customerEmail &&
+                  meta.customerEmail.trim().toLowerCase() === cleanEmail
+                ) {
+                  return true;
+                }
+                if (
+                  cleanPhone.length >= 8 &&
+                  meta.customerPhone &&
+                  normalizePhone(meta.customerPhone) === cleanPhone
+                ) {
+                  return true;
+                }
+                if (localOwnedCodes.has(d.booking_code)) return true;
+                return false;
+              })
+              .map((d: any) => {
+                const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
+                return {
+                  id: d.id,
+                  bookingCode: d.booking_code,
+                  customerCode: meta.customerCode || "-",
+                  customerName: meta.customerName || storedName || "Wisatawan",
+                  customerEmail: meta.customerEmail || storedEmail || "",
+                  customerPhone: meta.customerPhone || storedPhone || "",
+                  destination: d.destination_name,
+                  geosite: d.geosite_label || "Geosite Kaldera Toba",
+                  date: meta.visitDateDisplay || d.visit_date,
+                  time: d.visit_time || "08:00 - 17:00 WIB",
+                  visitors: `${d.visitors} Orang`,
+                  addons: cleanAddons,
+                  totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
+                  paymentChannel: meta.paymentChannel || "QRIS Resmi SINDAR TOBA",
+                  acquisitionChannel: meta.acquisitionChannel || "Website Langsung",
+                  purchasedAt: meta.purchasedAt || d.created_at,
+                  status: d.status || "Menunggu Verifikasi Pembayaran",
+                  location: d.location || "Danau Toba",
+                  organizerPhone: d.organizer_phone || "6281260002026",
+                  organizerName: d.organizer_name || "Mitra SINDAR TOBA",
+                };
+              });
+
+            // Merge remote (authoritative status) with any unsynced local owned tickets
+            const remoteCodes = new Set(ownedRemote.map((r: any) => r.bookingCode));
+            const merged = [
+              ...ownedRemote,
+              ...localOwnedList.filter((l: any) => !remoteCodes.has(l.bookingCode)),
+            ];
+            setActiveTickets(merged);
+          }
+        })();
+      }
     }
   }, [router]);
 
@@ -500,10 +560,23 @@ export default function DashboardWisatawanPage() {
                     <div className="pt-3.5 border-t border-[#e8e2d9] flex items-center gap-2">
                       <button
                         onClick={() => setShowQrModal(tkt.bookingCode)}
-                        className="flex-1 py-2.5 px-3 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95"
+                        className={`flex-1 py-2.5 px-3 rounded-xl text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
+                          tkt.status?.toLowerCase().includes("menunggu")
+                            ? "bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300"
+                            : "bg-[#1a3a34] hover:bg-[#122a25] text-white"
+                        }`}
                       >
-                        <QrCode className="w-4 h-4 text-[#c29d59]" />
-                        <span>QR Code E-Tiket</span>
+                        {tkt.status?.toLowerCase().includes("menunggu") ? (
+                          <>
+                            <Clock className="w-4 h-4 text-amber-700" />
+                            <span>Menunggu Verifikasi</span>
+                          </>
+                        ) : (
+                          <>
+                            <QrCode className="w-4 h-4 text-[#c29d59]" />
+                            <span>QR Code E-Tiket</span>
+                          </>
+                        )}
                       </button>
 
                       <a
@@ -511,17 +584,32 @@ export default function DashboardWisatawanPage() {
                         target="_blank"
                         rel="noreferrer"
                         className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-emerald-700 transition-colors"
-                        title="Hubungi Mitra via WhatsApp"
+                        title="Hubungi Pengelola via WhatsApp"
                       >
                         <MessageCircle className="w-4 h-4" />
                       </a>
 
                       <button
                         onClick={() =>
-                          alert(`Mengunduh E-Tiket PDF untuk ${tkt.bookingCode}...`)
+                          openPrintableReceipt({
+                            bookingCode: tkt.bookingCode,
+                            customerCode: tkt.customerCode,
+                            customerName: tkt.customerName || userProfile.name,
+                            customerEmail: tkt.customerEmail || userProfile.email,
+                            customerPhone: tkt.customerPhone || userProfile.phone,
+                            destination: tkt.destination,
+                            visitDate: tkt.date,
+                            visitors: tkt.visitors,
+                            addons: tkt.addons,
+                            totalPaid: tkt.totalPaid,
+                            paymentChannel: tkt.paymentChannel || "QRIS Resmi SINDAR TOBA",
+                            acquisitionChannel: tkt.acquisitionChannel,
+                            status: tkt.status,
+                            purchasedAt: tkt.purchasedAt,
+                          })
                         }
                         className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] transition-colors"
-                        title="Unduh PDF Tiket"
+                        title="Cetak / Simpan Kuitansi PDF"
                       >
                         <Download className="w-4 h-4" />
                       </button>
@@ -1136,6 +1224,7 @@ export default function DashboardWisatawanPage() {
         {showQrModal && (() => {
           const matchedTicket = activeTickets.find((t) => t.bookingCode === showQrModal);
           const rawStatus = matchedTicket?.status?.toLowerCase() || "";
+          const isPending = rawStatus.includes("menunggu") || rawStatus.includes("ditolak");
           const isUsed =
             rawStatus.includes("sudah digunakan") ||
             rawStatus.includes("telah digunakan") ||
@@ -1145,20 +1234,27 @@ export default function DashboardWisatawanPage() {
             <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
               <div className="bg-white rounded-3xl max-w-xs sm:max-w-sm w-full p-6 sm:p-8 text-center shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
                 <span className="font-cinzel text-[10.5px] font-bold text-[#c29d59] uppercase tracking-wider block mb-1">
-                  Verifikasi Geosite Resmi
+                  E-Tiket Resmi SINDAR TOBA
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-bold text-[#1a3a34] mb-1.5">
-                  QR Code E-Tiket
+                  {isPending ? "Menunggu Verifikasi" : "QR Code E-Tiket"}
                 </h3>
                 <p className="text-[11.5px] sm:text-[12px] text-[#575e5b] mb-3">
-                  {isUsed
+                  {isPending
+                    ? "Pembayaran tiket ini sedang diverifikasi oleh Admin SINDAR TOBA. QR Code gerbang akan terbuka otomatis setelah status Lunas."
+                    : isUsed
                     ? "Tiket ini telah divalidasi dan digunakan di pintu masuk geosite."
                     : "Scan kode ini di pintu masuk geosite untuk konfirmasi kedatangan."}
                 </p>
 
                 {/* Status Validasi Tiket */}
                 <div className="mb-4">
-                  {isUsed ? (
+                  {isPending ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200">
+                      <Clock className="w-3.5 h-3.5 text-amber-600" />
+                      Menunggu Verifikasi Pembayaran
+                    </span>
+                  ) : isUsed ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] font-bold border border-stone-300">
                       ✓ Telah Digunakan di Loket
                     </span>
@@ -1170,36 +1266,48 @@ export default function DashboardWisatawanPage() {
                   )}
                 </div>
 
-                {/* Real Scannable E-Tiket Barcode with Used Overlay if scanned */}
-                <div className="relative w-48 h-48 sm:w-52 sm:h-52 mx-auto bg-white p-3 rounded-2xl border-2 border-[#1a3a34] flex items-center justify-center shadow-inner mb-4">
-                  {activeQrDataUrl ? (
-                    <img
-                      src={activeQrDataUrl}
-                      alt={`QR Code E-Tiket ${showQrModal}`}
-                      className={`w-full h-full object-contain transition-opacity ${
-                        isUsed ? "opacity-25" : ""
-                      }`}
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center gap-1.5 text-stone-400">
-                      <QrCode className="w-16 h-16 animate-pulse" />
-                      <span className="text-[11px]">Memuat Barcode...</span>
-                    </div>
-                  )}
-                  {isUsed && (
-                    <div className="absolute inset-0 flex items-center justify-center p-2">
-                      <div className="bg-stone-900/95 border border-stone-500 text-stone-100 rounded-xl px-3 py-1.5 text-xs font-bold uppercase tracking-wider rotate-[-12deg] shadow-2xl">
-                        Sudah Digunakan
+                {/* Real Scannable E-Tiket Barcode or Locked Placeholder */}
+                {isPending ? (
+                  <div className="w-48 h-48 sm:w-52 sm:h-52 mx-auto bg-[#faf8f5] p-5 rounded-2xl border-2 border-dashed border-amber-300 flex flex-col items-center justify-center gap-2 mb-4">
+                    <Lock className="w-10 h-10 text-amber-600" />
+                    <span className="text-xs font-bold text-amber-900">
+                      Barcode Masih Dikunci
+                    </span>
+                    <span className="text-[10.5px] text-[#575e5b] leading-snug">
+                      Aktif segera setelah mutasi QRIS diverifikasi Admin
+                    </span>
+                  </div>
+                ) : (
+                  <div className="relative w-48 h-48 sm:w-52 sm:h-52 mx-auto bg-white p-3 rounded-2xl border-2 border-[#1a3a34] flex items-center justify-center shadow-inner mb-4">
+                    {activeQrDataUrl ? (
+                      <img
+                        src={activeQrDataUrl}
+                        alt={`QR Code E-Tiket ${showQrModal}`}
+                        className={`w-full h-full object-contain transition-opacity ${
+                          isUsed ? "opacity-25" : ""
+                        }`}
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-1.5 text-stone-400">
+                        <QrCode className="w-16 h-16 animate-pulse" />
+                        <span className="text-[11px]">Memuat Barcode...</span>
                       </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+                    {isUsed && (
+                      <div className="absolute inset-0 flex items-center justify-center p-2">
+                        <div className="bg-stone-900/95 border border-stone-500 text-stone-100 rounded-xl px-3 py-1.5 text-xs font-bold uppercase tracking-wider rotate-[-12deg] shadow-2xl">
+                          Sudah Digunakan
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 <div className="font-mono text-xs font-bold text-[#1a3a34] bg-[#faf8f5] py-2 px-3 rounded-lg border border-[#e8e2d9] mb-3">
                   {showQrModal}
                 </div>
 
-                {activeQrDataUrl && (
+                {!isPending && activeQrDataUrl && (
                   <button
                     type="button"
                     onClick={() => {
@@ -1219,7 +1327,7 @@ export default function DashboardWisatawanPage() {
                   onClick={() => setShowQrModal(null)}
                   className="w-full py-2.5 sm:py-3 rounded-full bg-[#1a3a34] text-white text-[12px] font-semibold uppercase tracking-wider hover:bg-[#122a25] transition-colors"
                 >
-                  Tutup QR Code
+                  Tutup Jendela
                 </button>
               </div>
             </div>

@@ -27,9 +27,13 @@ import {
   Tag,
   Check,
   Camera,
+  Eye,
+  Clock,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { fallbackDestinations } from "@/lib/destinations";
+import { unpackTicketAddons } from "@/lib/ticketMeta";
+import { downloadCsvFile, generateCustomerCode, parseRupiah } from "@/lib/analytics";
 
 export default function SuperadminDashboardPage() {
   const router = useRouter();
@@ -279,17 +283,20 @@ export default function SuperadminDashboardPage() {
   const defaultTransactions: any[] = [];
 
   const [recentTransactions, setRecentTransactions] = useState<any[]>(defaultTransactions);
+  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
+  const [viewingProofTx, setViewingProofTx] = useState<any | null>(null);
 
   // Sync Transactions from LocalStorage & Supabase tickets
-  useEffect(() => {
-    let list: any[] = [];
+  const fetchTransactionsData = async () => {
+    setIsLoadingTransactions(true);
+    let localList: any[] = [];
     if (typeof window !== "undefined") {
       try {
         const storedTrx = localStorage.getItem("sindar_transactions");
         if (storedTrx) {
           const parsed = JSON.parse(storedTrx);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            list = parsed;
+          if (Array.isArray(parsed)) {
+            localList = parsed;
           }
         }
       } catch (e) {
@@ -298,38 +305,90 @@ export default function SuperadminDashboardPage() {
     }
 
     if (isSupabaseConfigured && supabase) {
-      supabase
-        .from("tickets")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mapped = data.map((d: any) => ({
-              trxId: `TRX-${d.booking_code}`,
-              traveler: "Wisatawan Terverifikasi",
-              item: `${d.visitors}x ${d.destination_name}`,
+      try {
+        const { data, error } = await supabase
+          .from("tickets")
+          .select("*")
+          .order("created_at", { ascending: false });
+
+        if (!error && data && data.length > 0) {
+          const localByTrxId = new Map(localList.map((l: any) => [l.trxId, l]));
+          const mapped = data.map((d: any) => {
+            const trxId = `TRX-${d.booking_code}`;
+            const localMatch = localByTrxId.get(trxId);
+            const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
+            const createdIso = meta.purchasedAt || d.created_at || new Date().toISOString();
+            const createdDate = new Date(createdIso);
+            const travelerName =
+              meta.customerName || localMatch?.traveler || "Wisatawan";
+            const customerPhone = meta.customerPhone || localMatch?.customerPhone || "-";
+            const customerEmail = meta.customerEmail || localMatch?.customerEmail || "";
+            const customerCode =
+              meta.customerCode ||
+              localMatch?.customerCode ||
+              generateCustomerCode(customerEmail || customerPhone || travelerName);
+            const rawStatus = (d.status || "").toLowerCase();
+
+            return {
+              trxId,
+              bookingCode: d.booking_code,
+              dateISO: createdIso,
+              dateFormatted: createdDate.toLocaleDateString("id-ID", {
+                day: "2-digit",
+                month: "short",
+                year: "numeric",
+              }),
+              time:
+                createdDate.toLocaleTimeString("id-ID", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }) + " WIB",
+              customerCode,
+              traveler: travelerName,
+              customerEmail,
+              customerPhone,
+              item: `${d.visitors}x ${d.destination_name}${
+                cleanAddons.length > 0 ? " + " + cleanAddons[0] : ""
+              }`,
+              grossAmount: Number(d.total_paid) || 0,
               amount: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
-              channel: "QRIS Dinamis",
-              escrowStatus: d.status?.includes("Selesai")
+              channel: meta.paymentChannel || localMatch?.channel || "QRIS Resmi SINDAR TOBA",
+              acquisitionChannel:
+                meta.acquisitionChannel ||
+                localMatch?.acquisitionChannel ||
+                "Website Langsung",
+              referenceNote: meta.paymentRef || localMatch?.referenceNote || "-",
+              proofDataUrl: meta.proofDataUrl || localMatch?.proofDataUrl || "",
+              escrowStatus: rawStatus.includes("selesai")
                 ? "Siap Dicairkan ke Mitra"
-                : d.status?.includes("Menunggu")
-                ? "Menunggu Verifikasi Transfer"
+                : rawStatus.includes("ditolak")
+                ? "Pembayaran Ditolak"
+                : rawStatus.includes("menunggu")
+                ? "Menunggu Verifikasi Admin"
                 : "Tertahan di Escrow",
-              time: "Baru saja",
-            }));
-            const existing = new Set(list.map((l: any) => l.trxId));
-            const combined = [...list];
-            mapped.forEach((m: any) => {
-              if (!existing.has(m.trxId)) combined.push(m);
-            });
-            setRecentTransactions(combined);
-          } else {
-            setRecentTransactions(list);
-          }
-        });
-    } else {
-      setRecentTransactions(list);
+            };
+          });
+
+          const remoteIds = new Set(mapped.map((m: any) => m.trxId));
+          const combined = [
+            ...mapped,
+            ...localList.filter((l: any) => !remoteIds.has(l.trxId)),
+          ];
+          setRecentTransactions(combined);
+          setIsLoadingTransactions(false);
+          return;
+        }
+      } catch (err) {
+        console.error("Supabase transactions fetch error:", err);
+      }
     }
+
+    setRecentTransactions(localList);
+    setIsLoadingTransactions(false);
+  };
+
+  useEffect(() => {
+    fetchTransactionsData();
   }, []);
 
   const handleApprovePartner = (id: string) => {
@@ -353,6 +412,9 @@ export default function SuperadminDashboardPage() {
         tx.trxId === trxId ? { ...tx, escrowStatus: "Tertahan di Escrow" } : tx
       )
     );
+    if (viewingProofTx?.trxId === trxId) {
+      setViewingProofTx(null);
+    }
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -383,8 +445,126 @@ export default function SuperadminDashboardPage() {
       }
     }
 
-    showToast(`Pembayaran ${bookingCode} berhasil diverifikasi Lunas!`);
+    showToast(`Pembayaran ${bookingCode} berhasil diverifikasi Lunas! QR E-Tiket aktif.`);
   };
+
+  const handleRejectPayment = async (trxId: string) => {
+    const bookingCode = trxId.replace(/^TRX-/, "");
+    if (!window.confirm(`Tolak bukti pembayaran untuk pesanan ${bookingCode}?`)) return;
+
+    setRecentTransactions((prev) =>
+      prev.map((tx) =>
+        tx.trxId === trxId ? { ...tx, escrowStatus: "Pembayaran Ditolak" } : tx
+      )
+    );
+    if (viewingProofTx?.trxId === trxId) {
+      setViewingProofTx(null);
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        await supabase
+          .from("tickets")
+          .update({ status: "Pembayaran Ditolak (Bukti Tidak Valid)" })
+          .eq("booking_code", bookingCode);
+      } catch (err) {
+        console.error("Reject payment Supabase error:", err);
+      }
+    }
+
+    if (typeof window !== "undefined") {
+      try {
+        const storedTkt = JSON.parse(localStorage.getItem("sindar_purchased_tickets") || "[]");
+        const updatedTkt = storedTkt.map((t: any) =>
+          t.bookingCode === bookingCode
+            ? { ...t, status: "Pembayaran Ditolak (Bukti Tidak Valid)" }
+            : t
+        );
+        localStorage.setItem("sindar_purchased_tickets", JSON.stringify(updatedTkt));
+
+        const storedTrx = JSON.parse(localStorage.getItem("sindar_transactions") || "[]");
+        const updatedTrx = storedTrx.map((tx: any) =>
+          tx.trxId === trxId ? { ...tx, escrowStatus: "Pembayaran Ditolak" } : tx
+        );
+        localStorage.setItem("sindar_transactions", JSON.stringify(updatedTrx));
+      } catch (err) {
+        console.error(err);
+      }
+    }
+
+    showToast(`Pesanan ${bookingCode} ditandai Pembayaran Ditolak.`);
+  };
+
+  const handleExportTransactionsCsv = () => {
+    if (recentTransactions.length === 0) {
+      showToast("Belum ada data transaksi untuk diunduh.");
+      return;
+    }
+    const headers = [
+      "Tanggal",
+      "Waktu",
+      "ID Transaksi",
+      "Kode Booking",
+      "Kode Pelanggan",
+      "Nama Pelanggan",
+      "No WhatsApp",
+      "Produk / Layanan",
+      "Nominal (Rp)",
+      "Metode Pembayaran",
+      "Ref Pengirim",
+      "Channel Akuisisi",
+      "Status",
+    ];
+    const rows = recentTransactions.map((tx) => [
+      tx.dateFormatted || "-",
+      tx.time || "-",
+      tx.trxId,
+      tx.bookingCode || tx.trxId.replace(/^TRX-/, ""),
+      tx.customerCode || "-",
+      tx.traveler || "-",
+      tx.customerPhone || "-",
+      tx.item || "-",
+      parseRupiah(tx.amount),
+      tx.channel || "QRIS Resmi SINDAR TOBA",
+      tx.referenceNote || "-",
+      tx.acquisitionChannel || "Website Langsung",
+      tx.escrowStatus || "-",
+    ]);
+    const todayStr = new Date().toISOString().split("T")[0];
+    downloadCsvFile(`Rekap_Penjualan_SINDAR_TOBA_${todayStr}.csv`, headers, rows);
+    showToast("Rekap transaksi berhasil diunduh dalam format CSV!");
+  };
+
+  // Real-time computed metrics (no hardcoded fake numbers)
+  const validTransactions = recentTransactions.filter(
+    (tx) => !tx.escrowStatus?.toLowerCase().includes("ditolak")
+  );
+  const paidTransactions = validTransactions.filter(
+    (tx) => !tx.escrowStatus?.toLowerCase().includes("menunggu")
+  );
+  const pendingTransactions = recentTransactions.filter((tx) =>
+    tx.escrowStatus?.toLowerCase().includes("menunggu")
+  );
+  const totalGrossRevenue = paidTransactions.reduce(
+    (sum, tx) => sum + parseRupiah(tx.amount),
+    0
+  );
+  const platformMargin = Math.round(totalGrossRevenue * 0.1);
+
+  const customerOrderCounts = new Map<string, number>();
+  validTransactions.forEach((tx) => {
+    const key = (tx.customerCode || tx.traveler || "guest").toUpperCase();
+    customerOrderCounts.set(key, (customerOrderCounts.get(key) || 0) + 1);
+  });
+  const uniqueCustomersCount = customerOrderCounts.size;
+  const repeatBuyersCount = Array.from(customerOrderCounts.values()).filter(
+    (cnt) => cnt >= 2
+  ).length;
+
+  const approvedPartnersCount = partners.filter((p) => p.status === "Disetujui").length;
+  const pendingPartnersCount = partners.filter(
+    (p) => p.status === "Menunggu Verifikasi"
+  ).length;
 
   const filteredPartners =
     partnerFilter === "all"
@@ -478,24 +658,69 @@ export default function SuperadminDashboardPage() {
           </div>
         )}
 
-        {/* 7-Item Responsive Admin Metric Cards */}
+        {/* 7-Item Real-Time Admin Metric Cards */}
         <section className="space-y-2.5 sm:space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-cinzel text-[11px] font-bold text-[#575e5b] tracking-[2px] uppercase">
-              Metrik Ekosistem Kawasan Danau Toba
+              Ringkasan Operasional Real-Time SINDAR TOBA
             </h2>
-            <span className="text-[10.5px] sm:text-[11px] text-[#575e5b]">Real-Time (November 2026)</span>
+            <span className="text-[10.5px] sm:text-[11px] text-[#575e5b]">
+              Data Aktual Tersinkronisasi
+            </span>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-3">
             {[
-              { label: "Total GMV", value: "Rp 482,5 Jt", change: "+24.5%", icon: TrendingUp, color: "text-emerald-700" },
-              { label: "Transaksi", value: "3.240 Trx", change: "Bulan Ini", icon: CreditCard, color: "text-[#1a3a34]" },
-              { label: "Mitra Aktif", value: "152 Mitra", change: "+8 Baru", icon: Building, color: "text-[#c29d59]" },
-              { label: "Wisatawan", value: "12.850 Org", change: "+1.2k Aktif", icon: Users, color: "text-[#3d6b75]" },
-              { label: "Retribusi", value: "Rp 48,2 Jt", change: "Kas Pemda", icon: ShieldCheck, color: "text-emerald-800" },
-              { label: "Laporan", value: "2 Kasus", change: "Respons Cepat", icon: AlertTriangle, color: "text-amber-700" },
-              { label: "Geosite", value: `${destinations.length} Destinasi`, change: "Tersinkron", icon: Compass, color: "text-[#1a3a34]" },
+              {
+                label: "Pendapatan Lunas",
+                value: `Rp ${totalGrossRevenue.toLocaleString("id-ID")}`,
+                change: `${paidTransactions.length} Trx Lunas`,
+                icon: TrendingUp,
+                color: "text-emerald-700",
+              },
+              {
+                label: "Total Pesanan",
+                value: `${recentTransactions.length} Trx`,
+                change: `${validTransactions.length} Pesanan Sah`,
+                icon: CreditCard,
+                color: "text-[#1a3a34]",
+              },
+              {
+                label: "Perlu Verifikasi",
+                value: `${pendingTransactions.length} Bukti`,
+                change:
+                  pendingTransactions.length > 0 ? "Cek Mutasi QRIS" : "Semua Terverifikasi",
+                icon: Clock,
+                color: "text-amber-700",
+              },
+              {
+                label: "Pelanggan Unik",
+                value: `${uniqueCustomersCount} Orang`,
+                change: `${repeatBuyersCount} Repeat Buyer`,
+                icon: Users,
+                color: "text-[#3d6b75]",
+              },
+              {
+                label: "Margin Platform",
+                value: `Rp ${platformMargin.toLocaleString("id-ID")}`,
+                change: "Estimasi Komisi 10%",
+                icon: ShieldCheck,
+                color: "text-emerald-800",
+              },
+              {
+                label: "Mitra UMKM",
+                value: `${approvedPartnersCount} Aktif`,
+                change: `${pendingPartnersCount} Menunggu`,
+                icon: Building,
+                color: "text-[#c29d59]",
+              },
+              {
+                label: "Katalog Layanan",
+                value: `${destinations.length} Produk`,
+                change: "Tersinkron Cloud",
+                icon: Compass,
+                color: "text-[#1a3a34]",
+              },
             ].map((m, idx) => {
               const Icon = m.icon;
               return (
@@ -790,79 +1015,230 @@ export default function SuperadminDashboardPage() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#e8e2d9] mb-4">
               <div>
                 <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block mb-0.5">
-                  Audit Arus Kas
+                  Audit Arus Kas &amp; Bukti QRIS
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
-                  Monitoring Transaksi Real-Time
+                  Verifikasi Pembayaran &amp; Log Penjualan Real-Time
                 </h3>
               </div>
-              <button
-                onClick={() => alert("Mengunduh rekap transaksi format Excel dinas...")}
-                className="self-start sm:self-auto flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Unduh Rekap</span>
-              </button>
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <button
+                  type="button"
+                  onClick={fetchTransactionsData}
+                  disabled={isLoadingTransactions}
+                  className="p-2 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] transition-colors"
+                  title="Muat Ulang Transaksi dari Supabase"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isLoadingTransactions ? "animate-spin" : ""}`}
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportTransactionsCsv}
+                  className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#c29d59]" />
+                  <span>Unduh Rekap (CSV)</span>
+                </button>
+              </div>
             </div>
 
             {/* Table with responsive horizontal scroll or empty state */}
             {recentTransactions.length === 0 ? (
               <div className="p-8 text-center bg-[#faf8f5] rounded-2xl border border-dashed border-[#e8e2d9] space-y-2">
                 <Database className="w-8 h-8 text-[#c29d59] mx-auto opacity-70" />
-                <h4 className="font-semibold text-sm text-[#1a3a34]">Belum Ada Transaksi Escrow</h4>
+                <h4 className="font-semibold text-sm text-[#1a3a34]">Belum Ada Transaksi Tercatat</h4>
                 <p className="text-xs text-[#575e5b] max-w-sm mx-auto">
-                  Rekening escrow SINDAR TOBA aktif dan siap menampung pembayaran tiket wisatawan. Transaksi baru akan tercatat di sini secara real-time.
+                  QRIS resmi SINDAR TOBA (NMID: ID1026553447081) aktif. Setiap pesanan dan foto bukti bayar pelanggan akan langsung muncul di tabel ini untuk diverifikasi.
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto no-scrollbar w-full">
-                <table className="w-full text-left text-[12px] min-w-[580px]">
+                <table className="w-full text-left text-[12px] min-w-[760px]">
                   <thead>
                     <tr className="border-b border-[#e8e2d9] text-[#575e5b] uppercase text-[10px] tracking-wider">
-                      <th className="pb-2.5">ID Transaksi</th>
-                      <th className="pb-2.5">Wisatawan</th>
-                      <th className="pb-2.5">Layanan</th>
+                      <th className="pb-2.5">Tanggal &amp; ID</th>
+                      <th className="pb-2.5">Pelanggan</th>
+                      <th className="pb-2.5">Produk / Layanan</th>
                       <th className="pb-2.5">Nominal</th>
-                      <th className="pb-2.5">Kanal</th>
-                      <th className="pb-2.5 text-right">Status</th>
+                      <th className="pb-2.5">Channel &amp; Bukti Bayar</th>
+                      <th className="pb-2.5 text-right">Status &amp; Verifikasi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e8e2d9]/60">
-                    {recentTransactions.map((tx) => (
-                      <tr key={tx.trxId} className="hover:bg-[#faf8f5]">
-                        <td className="py-2.5 font-mono font-bold text-[#1a3a34]">{tx.trxId}</td>
-                        <td className="py-2.5 font-semibold text-[#1a3a34]">{tx.traveler}</td>
-                        <td className="py-2.5 text-[#575e5b] max-w-[160px] truncate">{tx.item}</td>
-                        <td className="py-2.5 font-bold text-[#1a3a34]">{tx.amount}</td>
-                        <td className="py-2.5 text-[#575e5b]">{tx.channel}</td>
-                        <td className="py-2.5 text-right">
-                          <div className="inline-flex items-center gap-2 justify-end">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${
-                                tx.escrowStatus?.toLowerCase().includes("menunggu")
-                                  ? "bg-amber-50 text-amber-800 border border-amber-200"
-                                  : "bg-emerald-50 text-emerald-800"
-                              }`}
-                            >
-                              {tx.escrowStatus}
+                    {recentTransactions.map((tx) => {
+                      const isPending = tx.escrowStatus?.toLowerCase().includes("menunggu");
+                      const isRejected = tx.escrowStatus?.toLowerCase().includes("ditolak");
+                      return (
+                        <tr key={tx.trxId} className="hover:bg-[#faf8f5]">
+                          <td className="py-3 pr-2">
+                            <span className="font-mono font-bold text-[#1a3a34] block">
+                              {tx.trxId}
                             </span>
-                            {tx.escrowStatus?.toLowerCase().includes("menunggu") && (
-                              <button
-                                type="button"
-                                onClick={() => handleVerifyPayment(tx.trxId)}
-                                className="px-2.5 py-1 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[9.5px] font-bold uppercase tracking-wider transition-colors"
+                            <span className="text-[10.5px] text-[#575e5b]">
+                              {tx.dateFormatted || "Hari ini"} • {tx.time}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-2">
+                            <span className="font-semibold text-[#1a3a34] block">
+                              {tx.traveler}
+                            </span>
+                            <span className="text-[10.5px] text-[#575e5b] font-mono">
+                              {tx.customerCode || "-"}
+                              {tx.customerPhone && tx.customerPhone !== "-"
+                                ? ` • ${tx.customerPhone}`
+                                : ""}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-2 text-[#2c3531] max-w-[190px]">
+                            <span className="line-clamp-2">{tx.item}</span>
+                          </td>
+                          <td className="py-3 pr-2 font-bold text-[#1a3a34] whitespace-nowrap">
+                            {tx.amount}
+                          </td>
+                          <td className="py-3 pr-2">
+                            <div className="space-y-1">
+                              <span className="inline-block px-2 py-0.5 rounded-full bg-stone-100 border border-[#e8e2d9] text-[10px] font-semibold text-[#1a3a34]">
+                                {tx.acquisitionChannel || "Website Langsung"}
+                              </span>
+                              {tx.referenceNote && tx.referenceNote !== "-" && (
+                                <span className="block text-[10.5px] text-[#575e5b] truncate max-w-[180px]">
+                                  Ref: {tx.referenceNote}
+                                </span>
+                              )}
+                              {tx.proofDataUrl && (
+                                <button
+                                  type="button"
+                                  onClick={() => setViewingProofTx(tx)}
+                                  className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[#b8653a] hover:underline"
+                                >
+                                  <Eye className="w-3 h-3" />
+                                  <span>Lihat Foto Bukti</span>
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="inline-flex flex-wrap items-center gap-1.5 justify-end">
+                              <span
+                                className={`px-2.5 py-0.5 rounded-full text-[9.5px] font-bold ${
+                                  isPending
+                                    ? "bg-amber-50 text-amber-800 border border-amber-200"
+                                    : isRejected
+                                    ? "bg-red-50 text-red-700 border border-red-200"
+                                    : "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                                }`}
                               >
-                                Verifikasi Lunas
-                              </button>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                                {tx.escrowStatus}
+                              </span>
+                              {isPending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleVerifyPayment(tx.trxId)}
+                                    className="px-2.5 py-1 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[9.5px] font-bold uppercase tracking-wider transition-colors"
+                                  >
+                                    Verifikasi Lunas
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => handleRejectPayment(tx.trxId)}
+                                    className="px-2 py-1 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[9.5px] font-bold uppercase tracking-wider transition-colors"
+                                  >
+                                    Tolak
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* MODAL: LIHAT FOTO BUKTI PEMBAYARAN QRIS */}
+        {viewingProofTx && (
+          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-[#c29d59]/40 space-y-4 max-h-[90vh] overflow-y-auto">
+              <div className="flex items-center justify-between pb-2.5 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#b8653a] block">
+                    Pemeriksaan Bukti Transfer QRIS
+                  </span>
+                  <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
+                    {viewingProofTx.trxId}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setViewingProofTx(null)}
+                  className="p-1 rounded-full hover:bg-stone-100 text-stone-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-xs space-y-1">
+                <div className="flex justify-between">
+                  <span className="text-[#575e5b]">Pemesan:</span>
+                  <span className="font-semibold text-[#1a3a34]">
+                    {viewingProofTx.traveler} ({viewingProofTx.customerCode})
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#575e5b]">Tagihan Kode Unik:</span>
+                  <span className="font-bold text-emerald-800">{viewingProofTx.amount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-[#575e5b]">Ref Pengirim:</span>
+                  <span className="font-semibold text-[#1a3a34]">
+                    {viewingProofTx.referenceNote || "-"}
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-2xl overflow-hidden border border-[#e8e2d9] bg-stone-100 flex items-center justify-center">
+                <img
+                  src={viewingProofTx.proofDataUrl}
+                  alt={`Bukti Bayar ${viewingProofTx.trxId}`}
+                  className="w-full max-h-[420px] object-contain"
+                />
+              </div>
+
+              {viewingProofTx.escrowStatus?.toLowerCase().includes("menunggu") ? (
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handleVerifyPayment(viewingProofTx.trxId)}
+                    className="flex-1 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider flex items-center justify-center gap-1.5"
+                  >
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Setujui &amp; Aktifkan Tiket</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleRejectPayment(viewingProofTx.trxId)}
+                    className="px-4 py-2.5 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-xs font-bold uppercase tracking-wider"
+                  >
+                    Tolak
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setViewingProofTx(null)}
+                  className="w-full py-2.5 rounded-full bg-[#1a3a34] text-white text-xs font-bold uppercase tracking-wider"
+                >
+                  Tutup Pratinjau
+                </button>
+              )}
+            </div>
           </div>
         )}
 
