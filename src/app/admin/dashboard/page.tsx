@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
   TrendingUp,
@@ -31,9 +32,26 @@ import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { fallbackDestinations } from "@/lib/destinations";
 
 export default function SuperadminDashboardPage() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<"destinasi" | "mitra" | "transaksi">("destinasi");
   const [partnerFilter, setPartnerFilter] = useState("all");
   const [weatherAlertActive, setWeatherAlertActive] = useState(false);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const session = localStorage.getItem("sindar_admin_session");
+      if (session !== "authenticated") {
+        router.replace("/admin/login");
+      }
+    }
+  }, [router]);
+
+  const handleAdminLogout = () => {
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("sindar_admin_session");
+    }
+    router.push("/admin/login");
+  };
 
   // Toast Notification State
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -141,7 +159,7 @@ export default function SuperadminDashboardPage() {
       price: rawNum,
       price_unit: newPriceUnit,
       image: newImage || "/images/destinations/bukit-holbung.jpg",
-      description: newDescription.trim() || "Destinasi terverifikasi BPODT Danau Toba.",
+      description: newDescription.trim() || "Destinasi terkurasi SINDAR TOBA Danau Toba.",
       tags: [newCategory, newRegency],
     };
 
@@ -390,14 +408,14 @@ export default function SuperadminDashboardPage() {
         <div className="max-w-[1440px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-[#122a25] border border-[#c29d59] flex items-center justify-center font-cinzel font-bold text-xs text-[#c29d59] shrink-0">
-              BP
+              ST
             </div>
             <div>
               <span className="font-cinzel text-xs sm:text-sm font-bold tracking-widest block text-white truncate">
-                PUSAT KENDALI BPODT — SINDAR TOBA
+                DASHBOARD ADMIN — SINDAR TOBA
               </span>
               <span className="text-[9.5px] sm:text-[10px] text-[#c29d59] tracking-wider uppercase block">
-                Otorita Danau Toba • Marketplace UMKM
+                Tim Operasional • Ekosistem Pariwisata &amp; UMKM
               </span>
             </div>
           </div>
@@ -421,16 +439,17 @@ export default function SuperadminDashboardPage() {
               </Link>
 
               <span className="text-white/70 hidden sm:inline">
-                Admin: <strong>Otorita BPODT</strong>
+                Admin: <strong>Pengelola SINDAR TOBA</strong>
               </span>
 
-              <Link
-                href="/admin/login"
+              <button
+                type="button"
+                onClick={handleAdminLogout}
                 className="p-1.5 rounded-lg hover:bg-white/10 text-white/70 hover:text-white transition-colors"
-                title="Keluar Konsol"
+                title="Keluar Dashboard Admin"
               >
                 <LogOut className="w-4 h-4" />
-              </Link>
+              </button>
             </div>
           </div>
         </div>
@@ -792,7 +811,7 @@ export default function SuperadminDashboardPage() {
                 <Database className="w-8 h-8 text-[#c29d59] mx-auto opacity-70" />
                 <h4 className="font-semibold text-sm text-[#1a3a34]">Belum Ada Transaksi Escrow</h4>
                 <p className="text-xs text-[#575e5b] max-w-sm mx-auto">
-                  Rekening bersama BPODT aktif dan siap menampung pembayaran tiket wisatawan secara otomatis. Transaksi baru akan tercatat di sini secara real-time.
+                  Rekening escrow SINDAR TOBA aktif dan siap menampung pembayaran tiket wisatawan. Transaksi baru akan tercatat di sini secara real-time.
                 </p>
               </div>
             ) : (

@@ -3,16 +3,33 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ShieldCheck, Lock, UserCheck, ArrowRight, ArrowLeft, KeyRound, AlertTriangle } from "lucide-react";
+import { ShieldCheck, Lock, UserCheck, ArrowRight, ArrowLeft, AlertCircle } from "lucide-react";
+
+const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || "admin@sindartoba.id";
+const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "sindartoba2026";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [adminId, setAdminId] = useState("BPODT-ADM-018");
-  const [password, setPassword] = useState("••••••••••••");
-  const [securityPin, setSecurityPin] = useState("892014");
+  const [adminId, setAdminId] = useState("");
+  const [password, setPassword] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
+    setErrorMessage(null);
+
+    const cleanId = adminId.trim().toLowerCase();
+    const validId =
+      cleanId === ADMIN_EMAIL.toLowerCase() || cleanId === "admin-sindartoba";
+
+    if (!validId || password !== ADMIN_PASSWORD) {
+      setErrorMessage("Email/ID Admin atau kata sandi tidak sesuai.");
+      return;
+    }
+
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sindar_admin_session", "authenticated");
+    }
     router.push("/admin/dashboard");
   };
 
@@ -41,7 +58,7 @@ export default function AdminLoginPage() {
             <span className="font-cinzel text-xs font-bold text-[#c29d59]">ST</span>
           </div>
           <span className="font-cinzel text-sm font-semibold tracking-widest text-white">
-            BPODT CONSOLE
+            SINDAR TOBA ADMIN
           </span>
         </div>
       </header>
@@ -52,78 +69,63 @@ export default function AdminLoginPage() {
           <div className="text-center mb-8">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c29d59]/20 border border-[#c29d59]/40 text-[#c29d59] text-[10px] font-bold tracking-widest uppercase mb-3">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Akses Khusus Pengelola</span>
+              <span>Internal Tim Pengelola</span>
             </div>
             <h1 className="font-newsreader text-3xl font-semibold text-white tracking-tight">
-              Konsol Superadmin BPODT
+              Dashboard Admin SINDAR TOBA
             </h1>
             <p className="text-[12px] text-white/70 mt-2 leading-relaxed">
-              Pusat kendali ekosistem pariwisata kaldera, verifikasi mitra UMKM, dan audit transaksi resmi Danau Toba.
+              Halaman khusus tim operasional SINDAR TOBA untuk mengelola destinasi, mitra UMKM, dan verifikasi transaksi pelanggan.
             </p>
           </div>
+
+          {errorMessage && (
+            <div className="mb-4 p-3 rounded-xl bg-red-950/70 border border-red-400/40 text-red-200 text-xs flex items-center gap-2">
+              <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
               <label className="text-[11px] font-bold text-white/75 uppercase tracking-wider block mb-1">
-                NIP / ID Administrator
+                Email / ID Admin
               </label>
               <div className="relative">
                 <UserCheck className="w-4 h-4 text-[#c29d59] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   required
+                  placeholder="admin@sindartoba.id"
                   value={adminId}
                   onChange={(e) => setAdminId(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white focus:outline-none focus:border-[#c29d59]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#c29d59]"
                 />
               </div>
             </div>
 
             <div>
               <label className="text-[11px] font-bold text-white/75 uppercase tracking-wider block mb-1">
-                Kata Sandi Pengelola
+                Kata Sandi Admin
               </label>
               <div className="relative">
                 <Lock className="w-4 h-4 text-[#c29d59] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="password"
                   required
+                  placeholder="Masukkan kata sandi pengelola"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white focus:outline-none focus:border-[#c29d59]"
+                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#c29d59]"
                 />
               </div>
-            </div>
-
-            <div>
-              <label className="text-[11px] font-bold text-white/75 uppercase tracking-wider block mb-1">
-                Kode Keamanan 2FA / OTP
-              </label>
-              <div className="relative">
-                <KeyRound className="w-4 h-4 text-[#c29d59] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  required
-                  placeholder="6 Digit Kode OTP"
-                  value={securityPin}
-                  onChange={(e) => setSecurityPin(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white tracking-widest font-mono focus:outline-none focus:border-[#c29d59]"
-                />
-              </div>
-            </div>
-
-            <div className="p-3 rounded-xl bg-black/20 border border-white/10 flex items-start gap-2.5 text-[11px] text-white/70">
-              <AlertTriangle className="w-4 h-4 text-[#c29d59] shrink-0 mt-0.5" />
-              <span>
-                Setiap aktivitas di dalam konsol ini tercatat secara terenkripsi dalam log audit pemerintah.
-              </span>
             </div>
 
             <button
               type="submit"
               className="w-full py-3.5 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-bold text-[12px] uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-2 mt-4"
             >
-              <span>Otorisasi & Masuk Konsol</span>
+              <span>Masuk ke Dashboard Admin</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
@@ -132,7 +134,7 @@ export default function AdminLoginPage() {
 
       {/* Footer */}
       <footer className="py-4 text-center text-[11px] text-white/50 relative z-10">
-        Badan Pelaksana Otorita Danau Toba (BPODT) • Kementerian Pariwisata dan Ekonomi Kreatif RI
+        Internal Operasional SINDAR TOBA • Akses Terbatas Tim Pengelola
       </footer>
     </div>
   );

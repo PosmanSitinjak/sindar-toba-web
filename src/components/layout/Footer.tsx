@@ -123,7 +123,7 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Links Column 3: Ekosistem Mitra & Admin */}
+          {/* Links Column 3: Ekosistem Mitra */}
           <div>
             <h4 className="font-cinzel text-[12px] sm:text-[13px] font-semibold tracking-wider text-[#c29d59] uppercase mb-4">
               Ekosistem Mitra
@@ -144,11 +144,6 @@ export default function Footer() {
                   Login Mitra Usaha
                 </Link>
               </li>
-              <li>
-                <Link href="/admin/login" className="text-white/50 hover:text-white transition-colors block py-0.5 text-[12px]">
-                  Konsol BPODT (Admin)
-                </Link>
-              </li>
             </ul>
           </div>
         </div>
@@ -160,7 +155,7 @@ export default function Footer() {
           <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-6">
             <span className="text-[#c29d59] flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4 text-[#c29d59]" />
-              Didukung Resmi BPODT & Kemenparekraf
+              Ekosistem Pariwisata &amp; UMKM Kaldera Danau Toba
             </span>
           </div>
         </div>
