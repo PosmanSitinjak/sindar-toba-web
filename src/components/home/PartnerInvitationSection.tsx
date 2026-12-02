@@ -6,7 +6,7 @@ export default function PartnerInvitationSection() {
   const benefits = [
     "Jangkau ribuan wisatawan nusantara & mancanegara setiap bulan",
     "Pencairan dana otomatis & pembukuan transparan tanpa ribet",
-    "Verifikasi kurasi resmi berstandar BPODT & Kemenparekraf",
+    "Verifikasi kurasi mutu layanan ekosistem SINDAR TOBA",
     "Bantuan pelatihan hospitality dan digitalisasi usaha lokal",
   ];
 
@@ -95,7 +95,7 @@ export default function PartnerInvitationSection() {
             </div>
             <div className="flex justify-between items-center py-1.5">
               <span className="text-white/70">Dukungan</span>
-              <span className="font-semibold">Pendampingan BPODT</span>
+              <span className="font-semibold">Pendampingan Tim SINDAR TOBA</span>
             </div>
           </div>
         </div>

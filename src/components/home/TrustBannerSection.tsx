@@ -24,7 +24,7 @@ export default function TrustBannerSection() {
     {
       value: "100%",
       label: "Otentik & Terpercaya",
-      description: "Sistem reservasi berstandar resmi BPODT",
+      description: "Sistem reservasi aman dengan Escrow SINDAR TOBA",
       icon: ShieldCheck,
     },
   ];

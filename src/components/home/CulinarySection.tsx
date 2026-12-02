@@ -65,7 +65,7 @@ export default function CulinarySection() {
 
           <div className="flex items-center gap-2 text-[11.5px] sm:text-[12px] text-[#1a3a34] bg-white px-3.5 py-1.5 rounded-full border border-[#e8e2d9] shadow-sm self-start md:self-end">
             <ShieldCheck className="w-4 h-4 text-[#c29d59] shrink-0" />
-            <span className="font-medium">100% Produk Otentik Terverifikasi BPODT</span>
+            <span className="font-medium">100% Produk Otentik Terkurasi SINDAR TOBA</span>
           </div>
         </div>
 

@@ -105,7 +105,7 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Fallback ke transfer manual / QRIS BPODT terverifikasi (tanpa mode demo palsu)
+    // Fallback ke QRIS resmi SINDAR TOBA dengan nominal kode unik verifikasi
     const uniqueCode = Math.floor(100 + Math.random() * 899);
     return NextResponse.json({
       ok: true,

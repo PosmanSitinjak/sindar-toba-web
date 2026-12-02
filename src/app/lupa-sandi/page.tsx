@@ -285,7 +285,7 @@ export default function LupaSandiPage() {
 
       {/* Footer */}
       <footer className="text-center text-[11px] text-[#575e5b]">
-        © 2026 SINDAR TOBA • BPODT (Badan Pelaksana Otorita Danau Toba)
+        © 2026 SINDAR TOBA • Ekosistem Pariwisata &amp; UMKM Kaldera Danau Toba
       </footer>
     </div>
   );

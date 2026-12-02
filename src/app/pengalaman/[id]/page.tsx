@@ -345,7 +345,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
 
             <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-emerald-800 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>100% didampingi pemandu lokal terverifikasi BPODT</span>
+              <span>100% didampingi pemandu lokal terverifikasi SINDAR TOBA</span>
             </div>
           </div>
         </div>
@@ -402,7 +402,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
                 Masuk untuk Melanjutkan Pemesanan
               </h3>
               <p className="text-xs text-[#575e5b] leading-relaxed mb-5">
-                Untuk menerbitkan E-Tiket berbarcode resmi BPODT atas nama Anda serta keamanan dana transaksi, silakan masuk ke akun wisatawan terlebih dahulu.
+                Untuk menerbitkan E-Tiket berbarcode resmi SINDAR TOBA atas nama Anda serta keamanan dana transaksi, silakan masuk ke akun wisatawan terlebih dahulu.
               </p>
 
               <div className="space-y-2.5">

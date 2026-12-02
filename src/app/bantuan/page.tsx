@@ -12,7 +12,7 @@ export default function BantuanPage() {
   const faqs = [
     {
       q: "Bagaimana cara melakukan reservasi dan mendapatkan E-Tiket?",
-      a: "Pilih destinasi atau pengalaman yang Anda inginkan, tentukan tanggal kunjungan dan jumlah tiket pada kartu reservasi, lalu selesaikan pembayaran melalui QRIS atau Virtual Account bank. Setelah pembayaran terverifikasi, E-Tiket berbarcode/QR Code resmi BPODT akan langsung muncul di Dashboard Wisatawan Anda dan dikirimkan otomatis ke WhatsApp Anda.",
+      a: "Pilih destinasi atau pengalaman yang Anda inginkan, tentukan tanggal kunjungan dan jumlah tiket pada kartu reservasi, lalu selesaikan pembayaran melalui QRIS resmi SINDAR TOBA. Setelah pembayaran terverifikasi, E-Tiket berbarcode/QR Code resmi SINDAR TOBA akan langsung muncul di Dashboard Wisatawan Anda.",
     },
     {
       q: "Bagaimana jadwal kapal feri penyeberangan ke Pulau Samosir?",
@@ -43,7 +43,7 @@ export default function BantuanPage() {
               Pusat Bantuan & Layanan Informasi
             </h1>
             <p className="text-white/80 text-[14px] sm:text-[15px] max-w-2xl leading-relaxed">
-              Tim Concierge BPODT & SINDAR TOBA siap membantu kelancaran perjalanan, informasi penyeberangan feri, dan keamanan berwisata Anda di Danau Toba.
+              Tim Layanan SINDAR TOBA siap membantu kelancaran perjalanan, informasi penyeberangan feri, dan kenyamanan berwisata Anda di Danau Toba.
             </p>
           </div>
         </section>

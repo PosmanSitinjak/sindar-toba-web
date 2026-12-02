@@ -56,7 +56,7 @@ export default function PendaftaranMitraPage() {
   const handleNext = () => {
     if (step < 3) setStep(step + 1);
     else {
-      const generatedCode = `MIT-BPODT-${Math.floor(1000 + Math.random() * 9000)}`;
+      const generatedCode = `MIT-ST-${Math.floor(1000 + Math.random() * 9000)}`;
       const newMitra = {
         name: formData.businessName || "Mitra Baru Kaldera Toba",
         owner: formData.ownerName || "Pelaku Usaha Lokal",
@@ -66,7 +66,7 @@ export default function PendaftaranMitraPage() {
         phone: formData.phone || "6281234567890",
         email: formData.email || "mitra@sindartoba.id",
         code: generatedCode,
-        verifiedDate: "Baru Terdaftar (Verifikasi Instan BPODT)",
+        verifiedDate: "Baru Terdaftar (Mitra SINDAR TOBA)",
         bank: formData.bankName || "Bank Sumut",
         accountNumber: formData.accountNumber || "102.04.88.192841-0",
         accountHolder: formData.accountHolder || formData.ownerName,
@@ -271,7 +271,7 @@ export default function PendaftaranMitraPage() {
               <div className="p-4 rounded-2xl bg-amber-50/60 border border-amber-200/80 text-[12px] text-amber-900 flex items-start gap-3">
                 <ShieldCheck className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
                 <span>
-                  Bagi UMKM mikro dan kelompok pengrajin lokal yang belum memiliki NIB (Nomor Induk Berusaha), tim fasilitasi BPODT akan membantu proses penerbitan izin gratis setelah pendaftaran ini.
+                  Bagi UMKM mikro dan kelompok pengrajin lokal yang belum memiliki NIB (Nomor Induk Berusaha), Anda tetap dapat mendaftar menggunakan NIK KTP penanggung jawab usaha.
                 </span>
               </div>
             </div>

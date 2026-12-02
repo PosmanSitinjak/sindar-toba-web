@@ -712,7 +712,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                       {currentDest.manager || "Dikelola oleh Pokdarwis Resmi Kaldera Toba"}
                     </h4>
                     <p className="text-[11.5px] text-[#575e5b]">
-                      Mitra Resmi Terverifikasi BPODT sejak 2022 • Standar CHSE Pariwisata Bersih
+                      Mitra Resmi Terverifikasi SINDAR TOBA • Standar CHSE Pariwisata Bersih
                     </p>
                   </div>
                 </div>
@@ -1296,7 +1296,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 Masuk untuk Melanjutkan Pemesanan
               </h3>
               <p className="text-xs text-[#575e5b] leading-relaxed mb-5">
-                Untuk menerbitkan E-Tiket resmi berbarcode BPODT atas nama Anda serta keamanan transaksi, Anda harus masuk ke akun wisatawan terlebih dahulu.
+                Untuk menerbitkan E-Tiket resmi berbarcode SINDAR TOBA atas nama Anda serta keamanan transaksi, Anda harus masuk ke akun wisatawan terlebih dahulu.
               </p>
 
               {/* Order Summary Snapshot */}

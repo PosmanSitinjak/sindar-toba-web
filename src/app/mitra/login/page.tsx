@@ -20,7 +20,7 @@ export default function MitraLoginPage() {
   const router = useRouter();
   const [identifier, setIdentifier] = useState("homestay.rurabatak@gmail.com");
   const [password, setPassword] = useState("••••••••••••");
-  const [partnerCode, setPartnerCode] = useState("MIT-BPODT-0482");
+  const [partnerCode, setPartnerCode] = useState("MIT-ST-0482");
 
   const loginWithMitra = (mitraObj: MitraProfile | any) => {
     if (typeof window !== "undefined") {
@@ -53,7 +53,7 @@ export default function MitraLoginPage() {
       name: cleanName.includes("Homestay") ? "Homestay Rura Batak & Tour Samosir" : cleanName,
       owner: "Pelaku Usaha Terverifikasi",
       regency: "Kabupaten Samosir",
-      code: partnerCode || `MIT-BPODT-${Math.floor(1000 + Math.random() * 9000)}`,
+      code: partnerCode || `MIT-ST-${Math.floor(1000 + Math.random() * 9000)}`,
       category: "Layanan Wisata Kaldera",
       verifiedDate: "Terverifikasi 2026",
       bank: "Bank Sumut",
@@ -149,10 +149,10 @@ export default function MitraLoginPage() {
               </div>
             </div>
 
-            {/* Kode Mitra BPODT */}
+            {/* Kode Mitra SINDAR TOBA */}
             <div>
               <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1">
-                Kode Kemitraan BPODT (Opsional)
+                Kode Kemitraan SINDAR TOBA (Opsional)
               </label>
               <div className="relative">
                 <ShieldCheck className="w-4 h-4 text-[#c29d59] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -160,7 +160,7 @@ export default function MitraLoginPage() {
                   type="text"
                   value={partnerCode}
                   onChange={(e) => setPartnerCode(e.target.value)}
-                  placeholder="Contoh: MIT-BPODT-0482"
+                  placeholder="Contoh: MIT-ST-0482"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-mono text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
                 />
               </div>
@@ -213,14 +213,14 @@ export default function MitraLoginPage() {
           {/* Verification Badge */}
           <div className="p-3.5 rounded-2xl bg-[#f2ede5] border border-[#e8e2d9] flex items-center gap-3 text-[11.5px] text-[#575e5b]">
             <CheckCircle2 className="w-4 h-4 text-[#c29d59] shrink-0" />
-            <span>Terhubung langsung ke sistem pencairan Bank Sumut resmi BPODT</span>
+            <span>Terhubung ke sistem pencairan Escrow resmi SINDAR TOBA</span>
           </div>
         </div>
       </main>
 
       {/* Footer */}
       <footer className="py-4 text-center text-[11.5px] text-[#575e5b]">
-        SINDAR TOBA PARTNERS • Badan Pelaksana Otorita Danau Toba (BPODT)
+        SINDAR TOBA PARTNERS • Ekosistem Pariwisata &amp; UMKM Kaldera Danau Toba
       </footer>
     </div>
   );

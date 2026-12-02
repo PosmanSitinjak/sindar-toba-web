@@ -385,7 +385,7 @@ export default function RencanaPerjalananPage() {
 
               <div className="mt-4 pt-3.5 border-t border-[#e8e2d9]/60 flex items-center gap-2 text-[11px] text-emerald-800">
                 <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                <span>Rute terdaftar di BPODT & dilindungi asuransi</span>
+                <span>Rute terkurasi SINDAR TOBA &amp; didampingi mitra lokal</span>
               </div>
             </div>
           </div>

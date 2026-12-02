@@ -52,7 +52,7 @@ export default function DashboardMitraPage() {
     name: "Homestay Rura Batak & Tour Samosir",
     owner: "Mangatur Sitinjak",
     regency: "Kabupaten Samosir",
-    code: "MIT-BPODT-0482",
+    code: "MIT-ST-0482",
     category: "Homestay & Penginapan",
     verifiedDate: "15 Januari 2024",
     bank: "Bank Sumut",
@@ -344,7 +344,7 @@ export default function DashboardMitraPage() {
           price: rawNum,
           price_unit: newUnit.replace(/\//g, "").trim(),
           image: finalImage,
-          description: newDesc.trim() || `Layanan resmi terverifikasi BPODT oleh ${business.name}.`,
+          description: newDesc.trim() || `Layanan resmi terkurasi SINDAR TOBA oleh ${business.name}.`,
           tags: [newCategory, "Mitra Resmi"],
         });
 
@@ -602,7 +602,7 @@ export default function DashboardMitraPage() {
       }
     }
 
-    showToast(`Tamu (${code}) BERHASIL check-in! Status Escrow BPODT cair ke rekening Anda.`);
+    showToast(`Tamu (${code}) BERHASIL check-in! Status Escrow SINDAR TOBA siap dicairkan ke rekening Anda.`);
   };
 
   return (
@@ -963,25 +963,25 @@ export default function DashboardMitraPage() {
               </div>
             </div>
 
-            {/* BPODT Assistance Box */}
+            {/* SINDAR TOBA Assistance Box */}
             <div className="bg-[#1a3a34] text-white rounded-3xl p-5 sm:p-6 shadow-sm">
               <div className="flex items-center gap-2.5 mb-2.5">
                 <ShieldCheck className="w-5 h-5 text-[#c29d59]" />
                 <h4 className="font-cinzel text-xs sm:text-sm font-semibold tracking-wide">
-                  Dukungan Pendamping BPODT
+                  Dukungan Tim SINDAR TOBA
                 </h4>
               </div>
               <p className="text-[12px] text-white/80 leading-relaxed mb-4">
-                Butuh bantuan pengambilan foto profesional, penerbitan NIB UMKM, atau promosi
-                paket tur Anda di pameran pariwisata?
+                Butuh bantuan kurasi foto layanan, pengaturan paket tur, atau promosi
+                usaha Anda melalui media sosial SINDAR TOBA?
               </p>
               <a
-                href="https://wa.me/6281234567899?text=Halo%20BPODT,%20saya%20mitra%20Homestay%20Rura%20Batak%20butuh%20pendampingan"
+                href="https://wa.me/6281260002026?text=Horas%20Tim%20SINDAR%20TOBA,%20saya%20mitra%20usaha%20butuh%20pendampingan"
                 target="_blank"
                 rel="noreferrer"
                 className="w-full py-2.5 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-sm text-center"
               >
-                <span>Hubungi Pendamping Mitra</span>
+                <span>Hubungi Tim SINDAR TOBA</span>
               </a>
             </div>
           </div>
@@ -998,7 +998,7 @@ export default function DashboardMitraPage() {
             <div className="bg-[#1a3a34] text-white p-5 sm:p-6 flex items-start justify-between border-b border-[#c29d59]/30">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
-                  Portal Mitra BPODT
+                  Portal Mitra SINDAR TOBA
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-bold">
                   Tambah Layanan Wisata Baru
@@ -1408,7 +1408,7 @@ export default function DashboardMitraPage() {
                     {business.name}
                   </h4>
                   <p className="text-xs text-[#575e5b]">
-                    Kode Mitra: <strong>{business.code}</strong> (BPODT Terverifikasi)
+                    Kode Mitra: <strong>{business.code}</strong> (Mitra Terverifikasi SINDAR TOBA)
                   </p>
                   <span className="text-[10.5px] text-emerald-700 font-semibold mt-0.5 block">
                     Aktif sejak {business.verifiedDate}
@@ -1552,7 +1552,7 @@ export default function DashboardMitraPage() {
               </div>
 
               <p className="text-xs text-[#575e5b] leading-relaxed">
-                Rekening Bank Sumut ini telah terintegrasi dengan sistem settlement otomatis SINDAR TOBA dan disahkan oleh BPODT untuk pembayaran reservasi tamu.
+                Rekening ini terintegrasi dengan sistem pencairan Escrow SINDAR TOBA setelah tiket reservasi tamu tervalidasi di lokasi.
               </p>
 
               <div className="pt-2 flex justify-end">
@@ -1633,7 +1633,7 @@ export default function DashboardMitraPage() {
                     <QrCode className="w-12 h-12 text-[#1a3a34] mx-auto mb-1 opacity-70" />
                     <p className="font-semibold text-[#1a3a34]">Menggunakan QRIS Nasional SINDAR TOBA</p>
                     <p className="text-[11px] text-[#575e5b] mt-0.5">
-                      NMID: ID1024350123456 • Terhubung Escrow BPODT
+                      NMID: ID1026553447081 • Terhubung Escrow SINDAR TOBA
                     </p>
                   </div>
                 )}
@@ -1693,7 +1693,7 @@ export default function DashboardMitraPage() {
               </h3>
             </div>
             <p className="text-xs text-[#575e5b] mb-4">
-              Setiap mitra memiliki akses yang setara ke dashboard, saldo terpisah, dan alat scanner tiket gerbang BPODT.
+              Setiap mitra memiliki akses yang setara ke dashboard, saldo terpisah, dan alat scanner tiket gerbang SINDAR TOBA.
             </p>
 
             <div className="space-y-2.5 max-h-[60vh] overflow-y-auto no-scrollbar">

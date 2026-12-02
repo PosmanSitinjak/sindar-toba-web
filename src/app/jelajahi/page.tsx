@@ -267,7 +267,7 @@ export default function JelajahiPage() {
                 Jelajahi Sebaran Geosite & Sentra UMKM di Sekeliling Danau
               </h3>
               <p className="text-white/80 text-[13px] sm:text-[14px] leading-relaxed mb-6">
-                Buka peta digital interaktif dengan titik koordinat resmi BPODT untuk merencanakan rute pelayaran atau berkendara lingkar kaldera.
+                Buka peta digital interaktif dengan titik koordinat terkurasi SINDAR TOBA untuk merencanakan rute pelayaran atau berkendara lingkar kaldera.
               </p>
               <button
                 onClick={() => setIsMapModalOpen(true)}

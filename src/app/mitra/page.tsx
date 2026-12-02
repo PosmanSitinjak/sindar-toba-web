@@ -15,8 +15,8 @@ export default function MitraPage() {
     },
     {
       step: "02",
-      title: "Verifikasi Kurasi BPODT",
-      desc: "Tim otorita kaldera memvalidasi kelayakan, kepatuhan harga, dan standar mutu CHSE.",
+      title: "Verifikasi Kurasi SINDAR TOBA",
+      desc: "Tim kurasi memvalidasi kelayakan layanan, transparansi harga, dan standar kenyamanan tamu.",
     },
     {
       step: "03",
@@ -106,7 +106,7 @@ export default function MitraPage() {
               </div>
               <div>
                 <h4 className="font-newsreader text-lg sm:text-xl font-semibold text-[#1a3a34]">
-                  Standar Mutu CHSE & BPODT
+                  Standar Mutu Layanan SINDAR TOBA
                 </h4>
                 <p className="text-[12.5px] sm:text-[13px] text-[#575e5b] mt-0.5">
                   Setiap mitra mendapatkan lencana resmi & pendampingan tata kelola pariwisata berstandar nasional.

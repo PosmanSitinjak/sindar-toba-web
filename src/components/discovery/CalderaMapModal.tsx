@@ -863,7 +863,7 @@ export default function CalderaMapModal({
                     3 Rute Perjalanan Tematik Mengelilingi Danau Toba
                   </h3>
                   <p className="text-[12.5px] text-white/70 mt-1">
-                    Rute kurasi tim BPODT dan pemandu lokal untuk eksplorasi darat dan pelayaran kaldera.
+                    Rute kurasi tim SINDAR TOBA dan pemandu lokal untuk eksplorasi darat dan pelayaran kaldera.
                   </p>
                 </div>
 

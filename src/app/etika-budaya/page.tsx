@@ -69,7 +69,7 @@ export default function EtikaBudayaPage() {
             <Sparkles className="w-6 h-6 text-[#c29d59] shrink-0 mt-1" />
             <div>
               <h4 className="font-cinzel text-sm font-bold text-[#1a3a34] uppercase tracking-wide mb-1">
-                Komitmen Wisata Berkelanjutan BPODT
+                Komitmen Wisata Berkelanjutan SINDAR TOBA
               </h4>
               <p className="text-[13px] text-[#575e5b] leading-relaxed">
                 Dengan menghormati adat dan alam Danau Toba, Anda turut serta melestarikan warisan peradaban dunia UNESCO untuk generasi mendatang.
