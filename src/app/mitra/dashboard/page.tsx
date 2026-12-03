@@ -976,7 +976,7 @@ export default function DashboardMitraPage() {
                 usaha Anda melalui media sosial SINDAR TOBA?
               </p>
               <a
-                href="https://wa.me/6281260002026?text=Horas%20Tim%20SINDAR%20TOBA,%20saya%20mitra%20usaha%20butuh%20pendampingan"
+                href="https://wa.me/6281373517459?text=Horas%20Tim%20SINDAR%20TOBA,%20saya%20mitra%20usaha%20butuh%20pendampingan"
                 target="_blank"
                 rel="noreferrer"
                 className="w-full py-2.5 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] text-[11px] font-bold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors shadow-sm text-center"

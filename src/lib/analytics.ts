@@ -92,7 +92,9 @@ export function captureAcquisitionChannelFromUrl(): AcquisitionChannel {
     const params = new URLSearchParams(window.location.search);
     const utm = (
       params.get("utm_source") ||
+      params.get("utm_medium") ||
       params.get("src") ||
+      params.get("source") ||
       params.get("channel") ||
       ""
     )
@@ -110,26 +112,40 @@ export function captureAcquisitionChannelFromUrl(): AcquisitionChannel {
 
     if (detected) {
       sessionStorage.setItem(CHANNEL_STORAGE_KEY, detected);
+      localStorage.setItem(CHANNEL_STORAGE_KEY, detected);
       return detected;
     }
 
-    const stored = sessionStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
-    if (stored && ACQUISITION_CHANNELS.includes(stored)) {
-      return stored;
+    const storedSession = sessionStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
+    if (storedSession && ACQUISITION_CHANNELS.includes(storedSession)) {
+      return storedSession;
+    }
+
+    const storedLocal = localStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
+    if (storedLocal && ACQUISITION_CHANNELS.includes(storedLocal)) {
+      sessionStorage.setItem(CHANNEL_STORAGE_KEY, storedLocal);
+      return storedLocal;
     }
 
     const docRef = (document.referrer || "").toLowerCase();
     if (docRef.includes("instagram.com") || docRef.includes("l.instagram.com")) {
       sessionStorage.setItem(CHANNEL_STORAGE_KEY, "Instagram");
+      localStorage.setItem(CHANNEL_STORAGE_KEY, "Instagram");
       return "Instagram";
     }
     if (docRef.includes("tiktok.com")) {
       sessionStorage.setItem(CHANNEL_STORAGE_KEY, "TikTok");
+      localStorage.setItem(CHANNEL_STORAGE_KEY, "TikTok");
       return "TikTok";
     }
     if (docRef.includes("whatsapp.com") || docRef.includes("wa.me")) {
       sessionStorage.setItem(CHANNEL_STORAGE_KEY, "WhatsApp");
+      localStorage.setItem(CHANNEL_STORAGE_KEY, "WhatsApp");
       return "WhatsApp";
+    }
+
+    if (localStorage.getItem("sindar_applied_referral")) {
+      return "Referral Teman";
     }
   } catch {
     // Ignore storage error
@@ -140,8 +156,10 @@ export function captureAcquisitionChannelFromUrl(): AcquisitionChannel {
 export function getSavedAcquisitionChannel(): AcquisitionChannel {
   if (typeof window === "undefined") return "Website Langsung";
   try {
-    const stored = sessionStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
-    if (stored && ACQUISITION_CHANNELS.includes(stored)) return stored;
+    const storedSession = sessionStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
+    if (storedSession && ACQUISITION_CHANNELS.includes(storedSession)) return storedSession;
+    const storedLocal = localStorage.getItem(CHANNEL_STORAGE_KEY) as AcquisitionChannel | null;
+    if (storedLocal && ACQUISITION_CHANNELS.includes(storedLocal)) return storedLocal;
   } catch {
     // Ignore
   }

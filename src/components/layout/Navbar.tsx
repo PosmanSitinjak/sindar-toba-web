@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { clearActiveUserSession } from "@/lib/auth";
+import { captureAcquisitionChannelFromUrl } from "@/lib/analytics";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   Globe,
@@ -39,8 +40,10 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Sync auth state based on current route or localStorage
+  // Sync auth state & capture acquisition channel globally across navigation
   useEffect(() => {
+    captureAcquisitionChannelFromUrl();
+
     const syncAuthData = () => {
       if (typeof window !== "undefined") {
         const storedName = localStorage.getItem("sindar_user_name");

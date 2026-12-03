@@ -1354,7 +1354,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             totalAmount: totalPrice,
             location: currentDest.location,
             organizerName: currentDest.manager || "Pokdarwis Danau Toba",
-            organizerPhone: "6281234567890",
+            organizerPhone: "6281373517459",
           }}
         />
       </main>

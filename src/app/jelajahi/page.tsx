@@ -308,7 +308,7 @@ export default function JelajahiPage() {
             </div>
 
             <a
-              href="https://wa.me/6281234567890?text=Halo%20Sindar%20Toba,%20saya%20ingin%20konsultasi%20wisata"
+              href="https://wa.me/6281373517459?text=Halo%20Sindar%20Toba,%20saya%20ingin%20konsultasi%20wisata"
               target="_blank"
               rel="noreferrer"
               className="w-full sm:w-auto px-6 py-3 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[12px] uppercase tracking-wider transition-colors shrink-0 shadow-sm flex items-center justify-center gap-2 active:scale-95 text-center"

@@ -4,7 +4,8 @@ import React, { useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import { HelpCircle, Phone, Mail, MessageCircle, ChevronDown, ShieldCheck, MapPin } from "lucide-react";
+import { HelpCircle, Phone, Instagram, MessageCircle, ChevronDown, ShieldCheck, MapPin } from "lucide-react";
+import { SITE_CONFIG } from "@/lib/config";
 
 export default function BantuanPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
@@ -56,28 +57,35 @@ export default function BantuanPage() {
                 <MessageCircle className="w-6 h-6" />
               </div>
               <div>
-                <h4 className="font-semibold text-sm text-[#1a3a34]">WhatsApp Concierge</h4>
-                <p className="text-[12px] text-[#575e5b] mt-0.5 mb-2">Konsultasi liburan & darurat</p>
+                <h4 className="font-semibold text-sm text-[#1a3a34]">WhatsApp Admin SINDAR TOBA</h4>
+                <p className="text-[12px] text-[#575e5b] mt-0.5 mb-2">Konsultasi liburan &amp; verifikasi tiket</p>
                 <a
-                  href="https://wa.me/6281234567890"
+                  href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
+                    "Horas Tim SINDAR TOBA, saya butuh bantuan seputar pemesanan."
+                  )}`}
                   target="_blank"
                   rel="noreferrer"
                   className="font-bold text-[13px] text-emerald-800 hover:underline"
                 >
-                  +62 812-3456-7890
+                  {SITE_CONFIG.whatsappDisplay}
                 </a>
               </div>
             </div>
 
             <div className="bg-white border border-[#e8e2d9] rounded-2xl p-6 shadow-sm flex items-start gap-4">
               <div className="w-12 h-12 rounded-xl bg-[#1a3a34]/5 text-[#1a3a34] flex items-center justify-center shrink-0">
-                <Mail className="w-6 h-6 text-[#c29d59]" />
+                <Instagram className="w-6 h-6 text-[#c29d59]" />
               </div>
               <div>
-                <h4 className="font-semibold text-sm text-[#1a3a34]">Email Bantuan</h4>
-                <p className="text-[12px] text-[#575e5b] mt-0.5 mb-2">Pertanyaan resmi & kerjasama</p>
-                <a href="mailto:info@sindartoba.id" className="font-bold text-[13px] text-[#1a3a34] hover:underline">
-                  info@sindartoba.id
+                <h4 className="font-semibold text-sm text-[#1a3a34]">Instagram Resmi</h4>
+                <p className="text-[12px] text-[#575e5b] mt-0.5 mb-2">Info promo, rute, &amp; DM langsung</p>
+                <a
+                  href={SITE_CONFIG.instagramUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-bold text-[13px] text-[#1a3a34] hover:underline"
+                >
+                  {SITE_CONFIG.instagramHandle}
                 </a>
               </div>
             </div>

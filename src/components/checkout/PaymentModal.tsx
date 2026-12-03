@@ -501,7 +501,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
   };
 
   const adminWhatsappNumber =
-    SITE_CONFIG.whatsappNumber || item.organizerPhone || "6281260002026";
+    SITE_CONFIG.whatsappNumber || item.organizerPhone || "6281373517459";
 
   const whatsappConfirmUrl = issuedTicket
     ? `https://wa.me/${adminWhatsappNumber}?text=${encodeURIComponent(

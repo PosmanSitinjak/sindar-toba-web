@@ -449,7 +449,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
             totalAmount: totalCost,
             location: exp.location,
             organizerName: exp.host || "Mitra Pengalaman Toba",
-            organizerPhone: "6281234567890",
+            organizerPhone: "6281373517459",
           }}
         />
       </main>

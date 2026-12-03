@@ -936,7 +936,7 @@ export default function CalderaMapModal({
                         </div>
 
                         <a
-                          href="https://wa.me/6281234567890?text=Halo%20Sindar%20Toba,%20saya%20tertarik%20dengan%20rute%20wisata%20"
+                          href="https://wa.me/6281373517459?text=Halo%20Sindar%20Toba,%20saya%20tertarik%20dengan%20rute%20wisata%20"
                           target="_blank"
                           rel="noreferrer"
                           className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] uppercase tracking-wider transition-colors shrink-0 flex items-center gap-1.5"

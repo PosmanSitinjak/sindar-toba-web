@@ -6,6 +6,7 @@ import Image from "next/image";
 import { ArrowRight, Lock, Mail, User, Phone, ArrowLeft, CheckCircle2, Gift, Sparkles, AlertCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { registerTraveler } from "@/lib/auth";
+import { captureAcquisitionChannelFromUrl } from "@/lib/analytics";
 
 export default function DaftarPage() {
   const router = useRouter();
@@ -20,8 +21,9 @@ export default function DaftarPage() {
   const [referralValid, setReferralValid] = useState(false);
   const [redirectPath, setRedirectPath] = useState<string | null>(null);
 
-  // Auto-detect referral code from query string: ?ref=KODE & redirect
+  // Auto-detect referral code & acquisition channel from query string
   useEffect(() => {
+    captureAcquisitionChannelFromUrl();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const refParam = params.get("ref");

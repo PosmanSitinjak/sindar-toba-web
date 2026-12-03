@@ -1,7 +1,8 @@
 import React from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Mail, Phone, MapPin, Instagram, Facebook, Youtube, ShieldCheck } from "lucide-react";
+import { Instagram, MessageCircle, ShieldCheck } from "lucide-react";
+import { SITE_CONFIG } from "@/lib/config";
 
 export default function Footer() {
   return (
@@ -40,27 +41,28 @@ export default function Footer() {
               &ldquo;Dari Toba, Untuk Masa Depan&rdquo;
             </p>
 
-            <div className="flex items-center gap-3 mt-1 text-white/80">
+            <div className="flex flex-wrap items-center gap-2.5 mt-1 text-white/85">
               <a
-                href="#"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#c29d59] hover:text-[#1a3a34] flex items-center justify-center transition-all"
-                aria-label="Instagram"
+                href={SITE_CONFIG.instagramUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/10 hover:bg-[#c29d59] hover:text-[#1a3a34] text-[12px] font-medium transition-all"
+                aria-label="Instagram SINDAR TOBA"
               >
-                <Instagram className="w-4 h-4" />
+                <Instagram className="w-4 h-4 shrink-0" />
+                <span>{SITE_CONFIG.instagramHandle}</span>
               </a>
               <a
-                href="#"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#c29d59] hover:text-[#1a3a34] flex items-center justify-center transition-all"
-                aria-label="Facebook"
+                href={`https://wa.me/${SITE_CONFIG.whatsappNumber}?text=${encodeURIComponent(
+                  "Horas Tim SINDAR TOBA, saya ingin bertanya tentang layanan wisata Danau Toba."
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-emerald-800/70 hover:bg-emerald-600 text-white text-[12px] font-medium transition-all"
+                aria-label="WhatsApp SINDAR TOBA"
               >
-                <Facebook className="w-4 h-4" />
-              </a>
-              <a
-                href="#"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-[#c29d59] hover:text-[#1a3a34] flex items-center justify-center transition-all"
-                aria-label="YouTube"
-              >
-                <Youtube className="w-4 h-4" />
+                <MessageCircle className="w-4 h-4 shrink-0" />
+                <span>WhatsApp Resmi</span>
               </a>
             </div>
           </div>

@@ -423,7 +423,7 @@ export default function RencanaPerjalananPage() {
           totalAmount: 3180000,
           location: "Kawasan Kaldera Danau Toba",
           organizerName: "Concierge Resmi SINDAR TOBA",
-          organizerPhone: "6281234567890",
+          organizerPhone: "6281373517459",
         }}
       />
 

@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Lock, Mail, ArrowLeft, CheckCircle2, AlertCircle, LogIn } from "lucide-react";
 import { getLastRegisteredEmail, findRegisteredUser, loginTraveler } from "@/lib/auth";
+import { captureAcquisitionChannelFromUrl } from "@/lib/analytics";
 
 export default function MasukPage() {
   const router = useRouter();
@@ -18,6 +19,7 @@ export default function MasukPage() {
   const [redirectPath, setRedirectPath] = useState<string | null>(null);
 
   useEffect(() => {
+    captureAcquisitionChannelFromUrl();
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
       const redirect = params.get("redirect");

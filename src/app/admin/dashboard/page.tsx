@@ -29,16 +29,26 @@ import {
   Camera,
   Eye,
   Clock,
+  Receipt,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { fallbackDestinations } from "@/lib/destinations";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
-import { downloadCsvFile, generateCustomerCode, parseRupiah } from "@/lib/analytics";
+import {
+  ACQUISITION_CHANNELS,
+  AcquisitionChannel,
+  downloadCsvFile,
+  generateCustomerCode,
+  parseRupiah,
+} from "@/lib/analytics";
+import { openPrintableReceipt } from "@/lib/receipt";
+import { generateQrDataUrl } from "@/lib/qris";
 
 export default function SuperadminDashboardPage() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<"destinasi" | "mitra" | "transaksi">("destinasi");
   const [partnerFilter, setPartnerFilter] = useState("all");
+  const [channelFilter, setChannelFilter] = useState<"all" | AcquisitionChannel>("all");
   const [weatherAlertActive, setWeatherAlertActive] = useState(false);
 
   useEffect(() => {
@@ -350,6 +360,10 @@ export default function SuperadminDashboardPage() {
               item: `${d.visitors}x ${d.destination_name}${
                 cleanAddons.length > 0 ? " + " + cleanAddons[0] : ""
               }`,
+              destinationName: d.destination_name,
+              visitDate: meta.visitDateDisplay || d.visit_date,
+              visitorsLabel: `${d.visitors} Orang`,
+              addons: cleanAddons,
               grossAmount: Number(d.total_paid) || 0,
               amount: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
               channel: meta.paymentChannel || localMatch?.channel || "QRIS Resmi SINDAR TOBA",
@@ -496,8 +510,15 @@ export default function SuperadminDashboardPage() {
   };
 
   const handleExportTransactionsCsv = () => {
-    if (recentTransactions.length === 0) {
-      showToast("Belum ada data transaksi untuk diunduh.");
+    const sourceList =
+      channelFilter === "all"
+        ? recentTransactions
+        : recentTransactions.filter(
+            (tx) => (tx.acquisitionChannel || "Website Langsung") === channelFilter
+          );
+
+    if (sourceList.length === 0) {
+      showToast("Belum ada data transaksi pada filter ini untuk diunduh.");
       return;
     }
     const headers = [
@@ -515,7 +536,7 @@ export default function SuperadminDashboardPage() {
       "Channel Akuisisi",
       "Status",
     ];
-    const rows = recentTransactions.map((tx) => [
+    const rows = sourceList.map((tx) => [
       tx.dateFormatted || "-",
       tx.time || "-",
       tx.trxId,
@@ -531,8 +552,38 @@ export default function SuperadminDashboardPage() {
       tx.escrowStatus || "-",
     ]);
     const todayStr = new Date().toISOString().split("T")[0];
-    downloadCsvFile(`Rekap_Penjualan_SINDAR_TOBA_${todayStr}.csv`, headers, rows);
-    showToast("Rekap transaksi berhasil diunduh dalam format CSV!");
+    const suffix =
+      channelFilter === "all"
+        ? "Semua_Channel"
+        : channelFilter.replace(/[^a-zA-Z0-9]+/g, "_");
+    downloadCsvFile(`Rekap_Penjualan_SINDAR_TOBA_${suffix}_${todayStr}.csv`, headers, rows);
+    showToast(`Rekap ${sourceList.length} transaksi berhasil diunduh dalam format CSV!`);
+  };
+
+  const handlePrintAdminReceipt = async (tx: any) => {
+    const bookingCode = tx.bookingCode || tx.trxId.replace(/^TRX-/, "");
+    const statusLower = (tx.escrowStatus || "").toLowerCase();
+    const isLunas = !statusLower.includes("menunggu") && !statusLower.includes("ditolak");
+    const qrUrl = isLunas ? await generateQrDataUrl(bookingCode, 240) : undefined;
+    openPrintableReceipt({
+      bookingCode,
+      trxId: tx.trxId,
+      customerCode: tx.customerCode,
+      customerName: tx.traveler,
+      customerEmail: tx.customerEmail,
+      customerPhone: tx.customerPhone !== "-" ? tx.customerPhone : undefined,
+      destination: tx.destinationName || tx.item,
+      visitDate: tx.visitDate || tx.dateFormatted || "-",
+      visitors: tx.visitorsLabel || `${tx.quantity || 1} Orang`,
+      addons: tx.addons,
+      grossAmount: parseRupiah(tx.amount),
+      totalPaid: tx.amount,
+      paymentChannel: tx.channel || "QRIS Resmi SINDAR TOBA",
+      acquisitionChannel: tx.acquisitionChannel || "Website Langsung",
+      status: tx.escrowStatus || "Menunggu Verifikasi",
+      purchasedAt: tx.dateISO,
+      qrDataUrl: qrUrl,
+    });
   };
 
   // Real-time computed metrics (no hardcoded fake numbers)
@@ -565,6 +616,27 @@ export default function SuperadminDashboardPage() {
   const pendingPartnersCount = partners.filter(
     (p) => p.status === "Menunggu Verifikasi"
   ).length;
+
+  const channelSummary = ACQUISITION_CHANNELS.map((ch) => {
+    const list = recentTransactions.filter(
+      (tx) => (tx.acquisitionChannel || "Website Langsung") === ch
+    );
+    const revenue = list
+      .filter(
+        (tx) =>
+          !tx.escrowStatus?.toLowerCase().includes("menunggu") &&
+          !tx.escrowStatus?.toLowerCase().includes("ditolak")
+      )
+      .reduce((sum, tx) => sum + parseRupiah(tx.amount), 0);
+    return { channel: ch, count: list.length, revenue };
+  });
+
+  const filteredTransactions =
+    channelFilter === "all"
+      ? recentTransactions
+      : recentTransactions.filter(
+          (tx) => (tx.acquisitionChannel || "Website Langsung") === channelFilter
+        );
 
   const filteredPartners =
     partnerFilter === "all"
@@ -1044,18 +1116,76 @@ export default function SuperadminDashboardPage() {
               </div>
             </div>
 
+            {/* Rekap & Filter Channel Akuisisi */}
+            <div className="mb-4 pb-4 border-b border-[#e8e2d9]">
+              <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#575e5b] block mb-2">
+                Rekap &amp; Filter Asal Channel Promosi:
+              </span>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setChannelFilter("all")}
+                  className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all ${
+                    channelFilter === "all"
+                      ? "bg-[#1a3a34] text-white border-[#1a3a34] shadow-sm"
+                      : "bg-[#faf8f5] text-[#1a3a34] border-[#e8e2d9] hover:border-[#c29d59]"
+                  }`}
+                >
+                  Semua Channel ({recentTransactions.length})
+                </button>
+                {channelSummary.map((item) => (
+                  <button
+                    key={item.channel}
+                    type="button"
+                    onClick={() => setChannelFilter(item.channel)}
+                    className={`px-3 py-1.5 rounded-xl text-[11px] font-semibold border transition-all flex items-center gap-1.5 ${
+                      channelFilter === item.channel
+                        ? "bg-[#1a3a34] text-white border-[#1a3a34] shadow-sm"
+                        : "bg-[#faf8f5] text-[#1a3a34] border-[#e8e2d9] hover:border-[#c29d59]"
+                    }`}
+                  >
+                    <span>{item.channel}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                        channelFilter === item.channel
+                          ? "bg-[#c29d59] text-[#1a3a34]"
+                          : "bg-white text-[#b8653a] border border-[#e8e2d9]"
+                      }`}
+                    >
+                      {item.count}
+                    </span>
+                    {item.revenue > 0 && (
+                      <span
+                        className={`text-[10px] ${
+                          channelFilter === item.channel ? "text-emerald-300" : "text-emerald-700"
+                        }`}
+                      >
+                        • Rp {item.revenue.toLocaleString("id-ID")}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {/* Table with responsive horizontal scroll or empty state */}
-            {recentTransactions.length === 0 ? (
+            {filteredTransactions.length === 0 ? (
               <div className="p-8 text-center bg-[#faf8f5] rounded-2xl border border-dashed border-[#e8e2d9] space-y-2">
                 <Database className="w-8 h-8 text-[#c29d59] mx-auto opacity-70" />
-                <h4 className="font-semibold text-sm text-[#1a3a34]">Belum Ada Transaksi Tercatat</h4>
+                <h4 className="font-semibold text-sm text-[#1a3a34]">
+                  {recentTransactions.length === 0
+                    ? "Belum Ada Transaksi Tercatat"
+                    : `Belum Ada Transaksi dari Channel "${channelFilter}"`}
+                </h4>
                 <p className="text-xs text-[#575e5b] max-w-sm mx-auto">
-                  QRIS resmi SINDAR TOBA (NMID: ID1026553447081) aktif. Setiap pesanan dan foto bukti bayar pelanggan akan langsung muncul di tabel ini untuk diverifikasi.
+                  {recentTransactions.length === 0
+                    ? "QRIS resmi SINDAR TOBA (NMID: ID1026553447081) aktif. Setiap pesanan dan foto bukti bayar pelanggan akan langsung muncul di tabel ini untuk diverifikasi."
+                    : "Klik 'Semua Channel' di atas untuk melihat seluruh transaksi yang masuk."}
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto no-scrollbar w-full">
-                <table className="w-full text-left text-[12px] min-w-[760px]">
+                <table className="w-full text-left text-[12px] min-w-[780px]">
                   <thead>
                     <tr className="border-b border-[#e8e2d9] text-[#575e5b] uppercase text-[10px] tracking-wider">
                       <th className="pb-2.5">Tanggal &amp; ID</th>
@@ -1063,11 +1193,11 @@ export default function SuperadminDashboardPage() {
                       <th className="pb-2.5">Produk / Layanan</th>
                       <th className="pb-2.5">Nominal</th>
                       <th className="pb-2.5">Channel &amp; Bukti Bayar</th>
-                      <th className="pb-2.5 text-right">Status &amp; Verifikasi</th>
+                      <th className="pb-2.5 text-right">Status &amp; Aksi</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#e8e2d9]/60">
-                    {recentTransactions.map((tx) => {
+                    {filteredTransactions.map((tx) => {
                       const isPending = tx.escrowStatus?.toLowerCase().includes("menunggu");
                       const isRejected = tx.escrowStatus?.toLowerCase().includes("ditolak");
                       return (
@@ -1132,6 +1262,15 @@ export default function SuperadminDashboardPage() {
                               >
                                 {tx.escrowStatus}
                               </span>
+                              <button
+                                type="button"
+                                onClick={() => handlePrintAdminReceipt(tx)}
+                                className="px-2 py-1 rounded-full border border-[#e8e2d9] hover:bg-stone-100 text-[#1a3a34] text-[9.5px] font-semibold inline-flex items-center gap-1 transition-colors"
+                                title="Cetak / Simpan Kuitansi Digital"
+                              >
+                                <Receipt className="w-3 h-3 text-[#c29d59]" />
+                                <span>Kuitansi</span>
+                              </button>
                               {isPending && (
                                 <>
                                   <button

@@ -2,17 +2,14 @@ export const SITE_CONFIG = {
   brandName: "SINDAR TOBA",
   tagline: "Dari Toba, Untuk Masa Depan",
   whatsappNumber:
-    process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6281260002026",
+    process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "6281373517459",
   whatsappDisplay:
-    process.env.NEXT_PUBLIC_WHATSAPP_DISPLAY || "+62 812-6000-2026",
+    process.env.NEXT_PUBLIC_WHATSAPP_DISPLAY || "+62 813-7351-7459",
   email: process.env.NEXT_PUBLIC_CONTACT_EMAIL || "halo@sindartoba.id",
   instagramUrl:
-    process.env.NEXT_PUBLIC_INSTAGRAM_URL || "https://instagram.com/sindartoba",
-  instagramHandle: "@sindartoba",
-  facebookUrl:
-    process.env.NEXT_PUBLIC_FACEBOOK_URL || "https://facebook.com/sindartoba",
-  youtubeUrl:
-    process.env.NEXT_PUBLIC_YOUTUBE_URL || "https://youtube.com/@sindartoba",
+    process.env.NEXT_PUBLIC_INSTAGRAM_URL ||
+    "https://www.instagram.com/by.sindartoba?knvt=dHpjbGZ5ZHprb2Nz",
+  instagramHandle: "@by.sindartoba",
   siteUrl:
     process.env.NEXT_PUBLIC_SITE_URL || "https://sindar-toba-web.vercel.app",
 };

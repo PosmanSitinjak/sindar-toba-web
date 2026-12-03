@@ -10,6 +10,7 @@ import { clearActiveUserSession, normalizePhone } from "@/lib/auth";
 import { generateQrDataUrl } from "@/lib/qris";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { openPrintableReceipt } from "@/lib/receipt";
+import { generateCustomerCode } from "@/lib/analytics";
 import {
   Ticket,
   Calendar,
@@ -274,7 +275,7 @@ export default function DashboardWisatawanPage() {
                   purchasedAt: meta.purchasedAt || d.created_at,
                   status: d.status || "Menunggu Verifikasi Pembayaran",
                   location: d.location || "Danau Toba",
-                  organizerPhone: d.organizer_phone || "6281260002026",
+                  organizerPhone: d.organizer_phone || "6281373517459",
                   organizerName: d.organizer_name || "Mitra SINDAR TOBA",
                 };
               });
@@ -351,6 +352,15 @@ export default function DashboardWisatawanPage() {
                   <h1 className="font-newsreader text-xl sm:text-2xl md:text-3xl font-semibold text-[#1a3a34]">
                     {userProfile.name}
                   </h1>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#faf8f5] border border-[#c29d59]/60 text-[#b8653a] font-mono text-[10.5px] font-bold">
+                    {generateCustomerCode(
+                      userProfile.email !== "wisatawan@gmail.com"
+                        ? userProfile.email
+                        : userProfile.phone !== "-"
+                        ? userProfile.phone
+                        : userProfile.name
+                    )}
+                  </span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
                     {userProfile.membership}
                   </span>
@@ -489,9 +499,16 @@ export default function DashboardWisatawanPage() {
                           <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] tracking-wider block">
                             KODE BOOKING
                           </span>
-                          <span className="text-[13px] sm:text-sm font-bold text-[#1a3a34]">
-                            {tkt.bookingCode}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-[13px] sm:text-sm font-bold text-[#1a3a34] font-mono">
+                              {tkt.bookingCode}
+                            </span>
+                            {tkt.customerCode && tkt.customerCode !== "-" && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#faf8f5] border border-[#e8e2d9] font-mono text-[10px] font-semibold text-[#575e5b]">
+                                {tkt.customerCode}
+                              </span>
+                            )}
+                          </div>
                         </div>
                         <span
                           className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${
@@ -590,7 +607,13 @@ export default function DashboardWisatawanPage() {
                       </a>
 
                       <button
-                        onClick={() =>
+                        onClick={async () => {
+                          const isPendingStatus = (tkt.status || "")
+                            .toLowerCase()
+                            .includes("menunggu");
+                          const qrUrl = !isPendingStatus
+                            ? await generateQrDataUrl(tkt.bookingCode, 240)
+                            : undefined;
                           openPrintableReceipt({
                             bookingCode: tkt.bookingCode,
                             customerCode: tkt.customerCode,
@@ -606,8 +629,9 @@ export default function DashboardWisatawanPage() {
                             acquisitionChannel: tkt.acquisitionChannel,
                             status: tkt.status,
                             purchasedAt: tkt.purchasedAt,
-                          })
-                        }
+                            qrDataUrl: qrUrl,
+                          });
+                        }}
                         className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] transition-colors"
                         title="Cetak / Simpan Kuitansi PDF"
                       >
