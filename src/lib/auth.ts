@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { recordReferralWithSync } from "@/lib/userData";
 
 export interface RegisteredUser {
   name: string;
@@ -100,13 +101,60 @@ export function getLastRegisteredEmail(): string {
   return localStorage.getItem(LAST_REGISTERED_EMAIL_KEY) || "";
 }
 
+function buildOwnReferralCode(name: string): string {
+  const slug = name.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  return `TOBA-${(slug || "WISATA").slice(0, 10)}`;
+}
+
+async function upsertSupabaseProfile(
+  userId: string,
+  profile: {
+    name: string;
+    email: string;
+    phone?: string;
+    referredBy?: string | null;
+  }
+): Promise<void> {
+  if (!isSupabaseConfigured || !supabase || !userId) return;
+  try {
+    await supabase.from("profiles").upsert(
+      {
+        id: userId,
+        name: profile.name,
+        email: profile.email.toLowerCase(),
+        phone: profile.phone || "-",
+        role: "wisatawan",
+        referral_code: buildOwnReferralCode(profile.name),
+        referred_by: profile.referredBy || null,
+        updated_at: new Date().toISOString(),
+      },
+      { onConflict: "id" }
+    );
+  } catch (err) {
+    console.warn("Supabase profile upsert skipped:", err);
+  }
+}
+
+async function findRemoteEmailByPhone(phoneInput: string): Promise<string | null> {
+  const norm = normalizePhone(phoneInput);
+  if (norm.length < 8 || !isSupabaseConfigured || !supabase) return null;
+  try {
+    const { data, error } = await supabase.from("profiles").select("email, phone");
+    if (error || !Array.isArray(data)) return null;
+    const match = data.find((p: any) => normalizePhone(p.phone || "") === norm);
+    return match?.email ? String(match.email).toLowerCase() : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function registerTraveler(input: {
   name: string;
   email: string;
   phone: string;
   password: string;
   referralCode?: string;
-}): Promise<{ ok: boolean; error?: string }> {
+}): Promise<{ ok: boolean; error?: string; needsEmailConfirmation?: boolean }> {
   const trimmedName = input.name.trim();
   const trimmedEmail = input.email.trim().toLowerCase();
   const trimmedPhone = input.phone.trim();
@@ -133,8 +181,18 @@ export async function registerTraveler(input: {
     };
   }
 
+  let needsEmailConfirmation = false;
+
   if (isSupabaseConfigured && supabase) {
     try {
+      const existingRemoteEmail = await findRemoteEmailByPhone(trimmedPhone);
+      if (existingRemoteEmail) {
+        return {
+          ok: false,
+          error: "Nomor WhatsApp ini sudah terdaftar di akun lain. Silakan masuk menggunakan akun Anda.",
+        };
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email: trimmedEmail,
         password: input.password,
@@ -163,6 +221,27 @@ export async function registerTraveler(input: {
           ok: false,
           error: "Email ini sudah terdaftar di sistem. Silakan masuk.",
         };
+      }
+
+      if (data?.user?.id && data?.session) {
+        await upsertSupabaseProfile(data.user.id, {
+          name: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
+          referredBy: refCode || null,
+        });
+      }
+
+      if (data?.user && !data?.session) {
+        needsEmailConfirmation = true;
+      }
+
+      if (refCode) {
+        await recordReferralWithSync({
+          referrerCode: refCode,
+          refereeName: trimmedName,
+          refereePhone: trimmedPhone,
+        });
       }
     } catch (err) {
       console.error("Supabase auth signup error:", err);
@@ -219,7 +298,7 @@ export async function registerTraveler(input: {
     }
   }
 
-  return { ok: true };
+  return { ok: true, needsEmailConfirmation };
 }
 
 export async function loginTraveler(input: {
@@ -231,32 +310,58 @@ export async function loginTraveler(input: {
     return { ok: false, error: "Masukkan email/nomor WhatsApp dan kata sandi Anda." };
   }
 
-  // 1. Coba autentikasi via Supabase Auth jika format email dan Supabase aktif
-  let supabaseAuthSuccessful = false;
+  // 1. Coba autentikasi via Supabase Auth (dukungan Email maupun Nomor WA lewat lookup profiles)
   let supabaseErrorMessage: string | null = null;
 
-  if (isSupabaseConfigured && supabase && cleanIdentifier.includes("@")) {
+  if (isSupabaseConfigured && supabase) {
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: cleanIdentifier.toLowerCase(),
-        password: input.password,
-      });
+      let emailToLogin = cleanIdentifier.includes("@")
+        ? cleanIdentifier.toLowerCase()
+        : await findRemoteEmailByPhone(cleanIdentifier);
 
-      if (!error && data?.user) {
-        supabaseAuthSuccessful = true;
-        const meta = data.user.user_metadata || {};
-        const matchedLocal = findRegisteredUser(cleanIdentifier);
-        setActiveUserSession({
-          name: meta.full_name || matchedLocal?.name || cleanIdentifier.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
-          email: data.user.email || cleanIdentifier.toLowerCase(),
-          phone: meta.phone || matchedLocal?.phone || "-",
-        });
-        return { ok: true };
+      if (!emailToLogin && !cleanIdentifier.includes("@")) {
+        const localByPhone = findRegisteredUser(cleanIdentifier);
+        if (localByPhone?.email) emailToLogin = localByPhone.email.toLowerCase();
       }
 
-      if (error) {
-        supabaseErrorMessage = error.message;
-        console.warn("Supabase auth response:", error.message);
+      if (emailToLogin) {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: emailToLogin,
+          password: input.password,
+        });
+
+        if (!error && data?.user) {
+          const meta = data.user.user_metadata || {};
+          const matchedLocal = findRegisteredUser(emailToLogin);
+          const resolvedName =
+            meta.full_name ||
+            matchedLocal?.name ||
+            emailToLogin
+              .split("@")[0]
+              .replace(/[._-]/g, " ")
+              .replace(/\b\w/g, (c) => c.toUpperCase());
+          const resolvedEmail = data.user.email || emailToLogin;
+          const resolvedPhone = meta.phone || matchedLocal?.phone || "-";
+
+          await upsertSupabaseProfile(data.user.id, {
+            name: resolvedName,
+            email: resolvedEmail,
+            phone: resolvedPhone,
+            referredBy: meta.referral_code || null,
+          });
+
+          setActiveUserSession({
+            name: resolvedName,
+            email: resolvedEmail,
+            phone: resolvedPhone,
+          });
+          return { ok: true };
+        }
+
+        if (error) {
+          supabaseErrorMessage = error.message;
+          console.warn("Supabase auth response:", error.message);
+        }
       }
     } catch (err) {
       console.error("Supabase login error:", err);

@@ -23,6 +23,10 @@ CREATE POLICY "Profil dapat dibaca oleh publik"
   ON public.profiles FOR SELECT 
   USING (true);
 
+CREATE POLICY "Pengguna dapat membuat profil sendiri"
+  ON public.profiles FOR INSERT
+  WITH CHECK (auth.uid() = id);
+
 CREATE POLICY "Pengguna dapat mengedit profil sendiri" 
   ON public.profiles FOR UPDATE 
   USING (auth.uid() = id);

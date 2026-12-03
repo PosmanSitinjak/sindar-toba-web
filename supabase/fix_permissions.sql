@@ -12,6 +12,8 @@ ALTER TABLE IF EXISTS public.referrals DISABLE ROW LEVEL SECURITY;
 ALTER TABLE IF EXISTS public.reviews DISABLE ROW LEVEL SECURITY;
 
 -- Opsi 2 (Opsional jika RLS diaktifkan kembali di masa mendatang):
+DROP POLICY IF EXISTS "Pengguna dapat membuat profil sendiri" ON public.profiles;
+CREATE POLICY "Pengguna dapat membuat profil sendiri" ON public.profiles FOR INSERT WITH CHECK (auth.uid() = id);
 DROP POLICY IF EXISTS "Destinasi dapat dibaca siapa saja" ON public.destinations;
 DROP POLICY IF EXISTS "Akses penuh destinasi" ON public.destinations;
 CREATE POLICY "Akses penuh destinasi" ON public.destinations FOR ALL USING (true) WITH CHECK (true);

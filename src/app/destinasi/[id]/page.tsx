@@ -7,6 +7,7 @@ import PaymentModal from "@/components/checkout/PaymentModal";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { fetchWishlistWithSync, saveWishlistWithSync } from "@/lib/userData";
 import {
   MapPin,
   Star,
@@ -329,12 +330,14 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         setUserName(savedName);
       }
 
-      // Load persisted reviews per destination if available
+      // Load persisted reviews per destination (local + Supabase)
+      let localReviews: any[] = [];
       try {
         const stored = localStorage.getItem(`sindar_reviews_${destId}`);
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
+            localReviews = parsed;
             setReviews(parsed);
           }
         }
@@ -342,15 +345,89 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         console.error(e);
       }
 
-      // Sync wishlist state from localStorage
-      try {
-        const storedWishlist = JSON.parse(localStorage.getItem("sindar_wishlist") || "[]");
-        if (Array.isArray(storedWishlist)) {
-          setIsWishlisted(storedWishlist.some((item: any) => item.id === destId));
-        }
-      } catch (e) {
-        console.error(e);
+      if (isSupabaseConfigured && supabase && destId) {
+        (async () => {
+          try {
+            const { data } = await supabase
+              .from("reviews")
+              .select("*")
+              .or(`destination_id.eq.${destId},destination_id.is.null`)
+              .order("created_at", { ascending: false })
+              .limit(150);
+
+            if (Array.isArray(data) && data.length > 0) {
+              const remoteReviews: any[] = [];
+              for (const row of data) {
+                if (row.destination_id === destId) {
+                  let tripType = "Wisatawan Terverifikasi";
+                  let commentText = row.comment || "";
+                  if (typeof commentText === "string" && commentText.startsWith("{")) {
+                    try {
+                      const p = JSON.parse(commentText);
+                      if (p?.__dest_review__) {
+                        tripType = p.tripType || tripType;
+                        commentText = p.comment || "";
+                      } else {
+                        continue;
+                      }
+                    } catch {
+                      // Keep raw text if malformed
+                    }
+                  }
+                  remoteReviews.push({
+                    id: String(row.id),
+                    author: row.author_name || "Wisatawan",
+                    tripType,
+                    date: row.date || "Baru saja",
+                    rating: Number(row.rating) || 5,
+                    comment: commentText,
+                    verified: true,
+                    likes: 0,
+                  });
+                } else if (row.destination_id === null && typeof row.comment === "string" && row.comment.startsWith("{")) {
+                  try {
+                    const p = JSON.parse(row.comment);
+                    if (p?.__dest_review__ && p.destinationId === destId) {
+                      remoteReviews.push({
+                        id: String(row.id),
+                        author: row.author_name || "Wisatawan",
+                        tripType: p.tripType || "Wisatawan Terverifikasi",
+                        date: row.date || "Baru saja",
+                        rating: Number(row.rating) || 5,
+                        comment: p.comment || "",
+                        verified: true,
+                        likes: 0,
+                      });
+                    }
+                  } catch {
+                    // Ignore non-JSON rows
+                  }
+                }
+              }
+
+              if (remoteReviews.length > 0) {
+                setReviews((prev) => {
+                  const base = localReviews.length > 0 ? localReviews : prev;
+                  const seen = new Set(remoteReviews.map((r) => `${r.author}|${r.comment}`));
+                  return [
+                    ...remoteReviews,
+                    ...base.filter((b) => !seen.has(`${b.author}|${b.comment}`)),
+                  ];
+                });
+              }
+            }
+          } catch (err) {
+            console.error("Supabase review fetch error:", err);
+          }
+        })();
       }
+
+      // Sync wishlist state from localStorage + Supabase
+      fetchWishlistWithSync()
+        .then((list) => {
+          setIsWishlisted(list.some((item: any) => item.id === destId));
+        })
+        .catch(() => {});
     }
 
     return () => {
@@ -431,12 +508,11 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     }
   };
 
-  const handleToggleWishlist = () => {
+  const handleToggleWishlist = async () => {
     if (typeof window === "undefined") return;
     try {
       const targetId = currentDest.id || destId;
-      const existing = JSON.parse(localStorage.getItem("sindar_wishlist") || "[]");
-      const list = Array.isArray(existing) ? existing : [];
+      const list = await fetchWishlistWithSync();
       const alreadySaved = list.some((item: any) => item.id === targetId);
       let updatedList;
       if (alreadySaved) {
@@ -455,24 +531,30 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         setIsWishlisted(true);
         showToast(`${currentDest.title} disimpan ke Wishlist Anda!`);
       }
-      localStorage.setItem("sindar_wishlist", JSON.stringify(updatedList));
+      await saveWishlistWithSync(updatedList);
     } catch {
       showToast("Gagal memperbarui daftar simpan destinasi.");
     }
   };
 
-  const handleReviewSubmit = (e: React.FormEvent) => {
+  const handleReviewSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newComment.trim()) {
       showToast("Mohon tuliskan ulasan pengalaman Anda!");
       return;
     }
 
+    const formattedDate = new Date().toLocaleDateString("id-ID", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+
     const newRev = {
       id: `rev-${Date.now()}`,
       author: userName || "Wisatawan",
       tripType: newTripType,
-      date: "Baru saja",
+      date: formattedDate,
       rating: newRating,
       comment: newComment.trim(),
       verified: true,
@@ -483,6 +565,36 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     setReviews(updated);
     if (typeof window !== "undefined") {
       localStorage.setItem(`sindar_reviews_${destId}`, JSON.stringify(updated));
+    }
+
+    if (isSupabaseConfigured && supabase) {
+      const payload = JSON.stringify({
+        __dest_review__: true,
+        destinationId: destId,
+        tripType: newTripType,
+        comment: newRev.comment,
+      });
+
+      try {
+        const { error: fkErr } = await supabase.from("reviews").insert({
+          destination_id: destId,
+          author_name: newRev.author,
+          rating: newRev.rating,
+          date: formattedDate,
+          comment: payload,
+        });
+        if (fkErr) {
+          await supabase.from("reviews").insert({
+            destination_id: null,
+            author_name: newRev.author,
+            rating: newRev.rating,
+            date: formattedDate,
+            comment: payload,
+          });
+        }
+      } catch (err) {
+        console.error("Supabase review insert error:", err);
+      }
     }
 
     setNewComment("");

@@ -68,9 +68,10 @@ export default function DaftarPage() {
       return;
     }
 
+    const confirmParam = result.needsEmailConfirmation ? "&confirm=1" : "";
     const targetUrl = redirectPath
-      ? `/masuk?registered=true&redirect=${encodeURIComponent(redirectPath)}`
-      : "/masuk?registered=true";
+      ? `/masuk?registered=true${confirmParam}&redirect=${encodeURIComponent(redirectPath)}`
+      : `/masuk?registered=true${confirmParam}`;
     router.push(targetUrl);
   };
 

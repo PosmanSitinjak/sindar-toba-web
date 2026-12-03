@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
+import { fetchItinerariesWithSync, saveItinerariesWithSync } from "@/lib/userData";
 import Link from "next/link";
 import {
   Clock,
@@ -88,10 +89,9 @@ export default function RencanaPerjalananPage() {
 
     if (typeof window !== "undefined") {
       try {
-        const existing = JSON.parse(localStorage.getItem("sindar_itineraries") || "[]");
-        const list = Array.isArray(existing) ? existing : [];
+        const list = await fetchItinerariesWithSync();
         const filtered = list.filter((it: any) => it.id !== itineraryId);
-        localStorage.setItem("sindar_itineraries", JSON.stringify([newItinerary, ...filtered]));
+        await saveItinerariesWithSync([newItinerary, ...filtered]);
       } catch (err) {
         console.error(err);
       }

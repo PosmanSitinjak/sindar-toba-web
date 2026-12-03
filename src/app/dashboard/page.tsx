@@ -7,6 +7,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { clearActiveUserSession, normalizePhone } from "@/lib/auth";
+import {
+  fetchItinerariesWithSync,
+  fetchReferralsWithSync,
+  fetchWishlistWithSync,
+  saveItinerariesWithSync,
+  saveWishlistWithSync,
+} from "@/lib/userData";
 import { generateQrDataUrl } from "@/lib/qris";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { openPrintableReceipt } from "@/lib/receipt";
@@ -137,9 +144,10 @@ export default function DashboardWisatawanPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const storedName = localStorage.getItem("sindar_user_name");
+      const slug = storedName ? storedName.toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+      const activeRefCode = slug ? `TOBA-${slug.slice(0, 10)}` : "TOBA-WISATA";
       if (storedName) {
-        const slug = storedName.toUpperCase().replace(/\s+/g, "");
-        setReferralCode(`TOBA-${slug.slice(0, 10)}`);
+        setReferralCode(activeRefCode);
       }
 
       const storedBalance = localStorage.getItem("sindar_referral_balance");
@@ -147,17 +155,15 @@ export default function DashboardWisatawanPage() {
         setReferralBalance(parseInt(storedBalance, 10));
       }
 
-      const storedReferrals = localStorage.getItem("sindar_referrals_data");
-      if (storedReferrals) {
-        try {
-          const parsed = JSON.parse(storedReferrals);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setReferralList((prev) => [...parsed, ...prev]);
+      fetchReferralsWithSync(activeRefCode)
+        .then((mergedRefs) => {
+          if (mergedRefs.length > 0) {
+            setReferralList(mergedRefs);
+            const computedTotal = mergedRefs.reduce((acc, r) => acc + (r.commission || 25000), 0);
+            setReferralBalance((prev) => Math.max(prev, computedTotal));
           }
-        } catch (e) {
-          console.error(e);
-        }
-      }
+        })
+        .catch((err) => console.error(err));
     }
   }, [router]);
 
@@ -361,30 +367,30 @@ export default function DashboardWisatawanPage() {
   const [savedItineraries, setSavedItineraries] = useState<any[]>([]);
   const [wishlistItems, setWishlistItems] = useState<any[]>([]);
 
-  // Sync saved itineraries & wishlist from localStorage
+  // Sync saved itineraries & wishlist from localStorage + Supabase
   useEffect(() => {
     if (typeof window !== "undefined") {
-      try {
-        const storedItin = localStorage.getItem("sindar_itineraries");
-        if (storedItin) {
-          const parsed = JSON.parse(storedItin);
-          if (Array.isArray(parsed)) setSavedItineraries(parsed);
-        } else {
-          setSavedItineraries([]);
-        }
+      fetchItinerariesWithSync()
+        .then((list) => setSavedItineraries(list))
+        .catch(() => setSavedItineraries([]));
 
-        const storedWish = localStorage.getItem("sindar_wishlist");
-        if (storedWish) {
-          const parsed = JSON.parse(storedWish);
-          if (Array.isArray(parsed)) setWishlistItems(parsed);
-        } else {
-          setWishlistItems([]);
-        }
-      } catch (e) {
-        console.error(e);
-      }
+      fetchWishlistWithSync()
+        .then((list) => setWishlistItems(list))
+        .catch(() => setWishlistItems([]));
     }
   }, [router]);
+
+  const handleRemoveItinerary = async (id: string) => {
+    const updated = savedItineraries.filter((it) => it.id !== id);
+    setSavedItineraries(updated);
+    await saveItinerariesWithSync(updated);
+  };
+
+  const handleRemoveWishlist = async (id: string) => {
+    const updated = wishlistItems.filter((w) => w.id !== id);
+    setWishlistItems(updated);
+    await saveWishlistWithSync(updated);
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">
@@ -847,12 +853,20 @@ export default function DashboardWisatawanPage() {
 
                     <div className="pt-3 border-t border-[#e8e2d9]/60 flex items-center justify-between text-[12px]">
                       <span className="text-[#575e5b]">Perkiraan: {itin.estimatedCost}</span>
-                      <Link
-                        href="/rencana-perjalanan"
-                        className="font-semibold text-[#1a3a34] hover:text-[#b8653a]"
-                      >
-                        Lihat Rute →
-                      </Link>
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => handleRemoveItinerary(itin.id)}
+                          className="text-[11px] font-medium text-red-600 hover:underline"
+                        >
+                          Hapus
+                        </button>
+                        <Link
+                          href="/rencana-perjalanan"
+                          className="font-semibold text-[#1a3a34] hover:text-[#b8653a]"
+                        >
+                          Lihat Rute →
+                        </Link>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -910,12 +924,20 @@ export default function DashboardWisatawanPage() {
                       </div>
                       <div className="pt-2 border-t border-[#e8e2d9]/60 flex justify-between items-center text-[12px]">
                         <span className="font-bold text-[#1a3a34]">{item.price}</span>
-                        <Link
-                          href={`/destinasi/${item.id}`}
-                          className="font-semibold text-[#b8653a] hover:underline"
-                        >
-                          Buka Detail
-                        </Link>
+                        <div className="flex items-center gap-2.5">
+                          <button
+                            onClick={() => handleRemoveWishlist(item.id)}
+                            className="text-[11px] font-medium text-red-600 hover:underline"
+                          >
+                            Hapus
+                          </button>
+                          <Link
+                            href={`/destinasi/${item.id}`}
+                            className="font-semibold text-[#b8653a] hover:underline"
+                          >
+                            Buka Detail
+                          </Link>
+                        </div>
                       </div>
                     </div>
                   </div>
