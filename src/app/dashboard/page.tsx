@@ -10,9 +10,13 @@ import { clearActiveUserSession, normalizePhone } from "@/lib/auth";
 import {
   fetchItinerariesWithSync,
   fetchReferralsWithSync,
+  fetchReferralWithdrawalsWithSync,
   fetchWishlistWithSync,
+  recordReferralWithdrawalWithSync,
+  ReferralWithdrawalEntry,
   saveItinerariesWithSync,
   saveWishlistWithSync,
+  updateTravelerProfileWithSync,
 } from "@/lib/userData";
 import { generateQrDataUrl } from "@/lib/qris";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
@@ -54,10 +58,12 @@ import {
   Lock,
   Star,
   Tag,
+  Edit,
 } from "lucide-react";
 
 export default function DashboardWisatawanPage() {
   const router = useRouter();
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [activeTab, setActiveTab] = useState("tiket");
   const [showQrModal, setShowQrModal] = useState<string | null>(null);
   const [activeQrDataUrl, setActiveQrDataUrl] = useState<string>("");
@@ -123,14 +129,18 @@ export default function DashboardWisatawanPage() {
     }
   }, [showQrModal]);
 
-  // Referral & Commission States (Reset to 0 for fresh new user)
+  // Referral & Commission States
   const [referralCode, setReferralCode] = useState("TOBA-WISATA");
+  const [grossReferralEarned, setGrossReferralEarned] = useState(0);
+  const [referralWithdrawals, setReferralWithdrawals] = useState<ReferralWithdrawalEntry[]>([]);
   const [referralBalance, setReferralBalance] = useState(0);
   const [totalWithdrawn, setTotalWithdrawn] = useState(0);
   const [copiedCode, setCopiedCode] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [isWithdrawModalOpen, setIsWithdrawModalOpen] = useState(false);
   const [withdrawSuccess, setWithdrawSuccess] = useState(false);
+  const [withdrawError, setWithdrawError] = useState<string | null>(null);
+  const [isSubmittingWithdraw, setIsSubmittingWithdraw] = useState(false);
   const [withdrawForm, setWithdrawForm] = useState({
     method: "BCA",
     accountNumber: "",
@@ -139,8 +149,18 @@ export default function DashboardWisatawanPage() {
   });
 
   const [referralList, setReferralList] = useState<any[]>([]);
+  const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
+  const [editProfileName, setEditProfileName] = useState("");
+  const [editProfilePhone, setEditProfilePhone] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [dashboardToast, setDashboardToast] = useState<string | null>(null);
 
-  // Sync profile & referral from localStorage
+  const showDashboardToast = (msg: string) => {
+    setDashboardToast(msg);
+    setTimeout(() => setDashboardToast(null), 4000);
+  };
+
+  // Sync referral earnings & withdrawal history
   useEffect(() => {
     if (typeof window !== "undefined") {
       const storedName = localStorage.getItem("sindar_user_name");
@@ -150,22 +170,36 @@ export default function DashboardWisatawanPage() {
         setReferralCode(activeRefCode);
       }
 
-      const storedBalance = localStorage.getItem("sindar_referral_balance");
-      if (storedBalance) {
-        setReferralBalance(parseInt(storedBalance, 10));
-      }
+      const storedBalance = parseInt(localStorage.getItem("sindar_referral_balance") || "0", 10) || 0;
 
-      fetchReferralsWithSync(activeRefCode)
-        .then((mergedRefs) => {
+      Promise.all([
+        fetchReferralsWithSync(activeRefCode),
+        fetchReferralWithdrawalsWithSync(),
+      ])
+        .then(([mergedRefs, mergedWds]) => {
+          setReferralWithdrawals(mergedWds);
+          const withdrawnSum = mergedWds.reduce((sum, w) => sum + (w.amount || 0), 0);
+          setTotalWithdrawn(withdrawnSum);
+
           if (mergedRefs.length > 0) {
             setReferralList(mergedRefs);
-            const computedTotal = mergedRefs.reduce((acc, r) => acc + (r.commission || 25000), 0);
-            setReferralBalance((prev) => Math.max(prev, computedTotal));
           }
+          const earnedFromRefs = mergedRefs.reduce((acc, r) => acc + (r.commission || 25000), 0);
+          setGrossReferralEarned(Math.max(storedBalance + withdrawnSum, earnedFromRefs));
         })
         .catch((err) => console.error(err));
     }
   }, [router]);
+
+  useEffect(() => {
+    const withdrawnSum = referralWithdrawals.reduce((sum, w) => sum + (w.amount || 0), 0);
+    setTotalWithdrawn(withdrawnSum);
+    const nextBalance = Math.max(0, grossReferralEarned - withdrawnSum);
+    setReferralBalance(nextBalance);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("sindar_referral_balance", nextBalance.toString());
+    }
+  }, [grossReferralEarned, referralWithdrawals]);
 
   const handleCopyCode = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -194,25 +228,58 @@ export default function DashboardWisatawanPage() {
     window.open(`https://wa.me/?text=${text}`, "_blank");
   };
 
-  const handleWithdrawSubmit = (e: React.FormEvent) => {
+  const handleWithdrawSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setWithdrawError(null);
     const withdrawAmt = parseInt(withdrawForm.amount.replace(/\D/g, ""), 10) || 0;
-    if (withdrawAmt > referralBalance) {
-      alert("Saldo komisi Anda tidak mencukupi untuk penarikan sejumlah ini.");
+    if (withdrawAmt < 50000) {
+      setWithdrawError("Batas penarikan minimum komisi adalah Rp 50.000.");
       return;
     }
-    if (withdrawAmt < 50000) {
-      alert("Batas penarikan minimum komisi adalah Rp 50.000.");
+    if (withdrawAmt > referralBalance) {
+      setWithdrawError("Saldo komisi Anda tidak mencukupi untuk penarikan sejumlah ini.");
       return;
     }
 
-    const newBalance = referralBalance - withdrawAmt;
-    setReferralBalance(newBalance);
-    setTotalWithdrawn((prev) => prev + withdrawAmt);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("sindar_referral_balance", newBalance.toString());
+    setIsSubmittingWithdraw(true);
+    try {
+      const updatedWds = await recordReferralWithdrawalWithSync({
+        method: withdrawForm.method,
+        accountNumber: withdrawForm.accountNumber.trim(),
+        accountName: withdrawForm.accountName.trim(),
+        amount: withdrawAmt,
+      });
+      setReferralWithdrawals(updatedWds);
+      setWithdrawSuccess(true);
+    } finally {
+      setIsSubmittingWithdraw(false);
     }
-    setWithdrawSuccess(true);
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editProfileName.trim().length < 2) {
+      showDashboardToast("Nama lengkap minimal 2 karakter.");
+      return;
+    }
+    setIsSavingProfile(true);
+    try {
+      await updateTravelerProfileWithSync({
+        name: editProfileName.trim(),
+        phone: editProfilePhone.trim(),
+      });
+      setUserProfile((prev) => ({
+        ...prev,
+        name: editProfileName.trim(),
+        phone: editProfilePhone.trim() || "-",
+      }));
+      const slug = editProfileName.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (slug) setReferralCode(`TOBA-${slug.slice(0, 10)}`);
+      setIsEditProfileOpen(false);
+      showDashboardToast("Profil wisatawan berhasil diperbarui!");
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleLogout = () => {
@@ -227,9 +294,9 @@ export default function DashboardWisatawanPage() {
     name: "Wisatawan",
     email: "wisatawan@gmail.com",
     phone: "-",
-    membership: "Wisatawan Baru SINDAR TOBA",
+    membership: "Wisatawan Terverifikasi SINDAR TOBA",
     avatar: "",
-    memberSince: "November 2026",
+    memberSince: "Anggota SINDAR TOBA",
   });
 
   // Default empty tickets for fresh start (no purchases yet)
@@ -245,9 +312,26 @@ export default function DashboardWisatawanPage() {
         router.replace("/masuk");
         return;
       }
+      setIsAuthChecked(true);
       const storedName = localStorage.getItem("sindar_user_name");
       const storedEmail = localStorage.getItem("sindar_user_email");
       const storedPhone = localStorage.getItem("sindar_user_phone");
+
+      let resolvedSince = "Anggota SINDAR TOBA";
+      try {
+        const regUsers = JSON.parse(localStorage.getItem("sindar_registered_users") || "[]");
+        const matched = Array.isArray(regUsers)
+          ? regUsers.find((u: any) => u.email?.toLowerCase() === (storedEmail || "").toLowerCase())
+          : null;
+        if (matched?.createdAt) {
+          resolvedSince = new Date(matched.createdAt).toLocaleDateString("id-ID", {
+            month: "long",
+            year: "numeric",
+          });
+        }
+      } catch {
+        // Ignore
+      }
 
       if (storedName || storedEmail || storedPhone) {
         setUserProfile((prev) => ({
@@ -255,6 +339,7 @@ export default function DashboardWisatawanPage() {
           name: storedName || prev.name,
           email: storedEmail || prev.email,
           phone: storedPhone || prev.phone,
+          memberSince: resolvedSince,
         }));
       }
 
@@ -392,9 +477,33 @@ export default function DashboardWisatawanPage() {
     await saveWishlistWithSync(updated);
   };
 
+  const completedTickets = activeTickets.filter((tkt) => {
+    const s = (tkt.status || "").toLowerCase();
+    return (
+      s.includes("sudah digunakan") ||
+      s.includes("telah digunakan") ||
+      (s.includes("selesai") && !s.includes("siap") && !s.includes("lunas"))
+    );
+  });
+
+  if (!isAuthChecked) {
+    return (
+      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center text-[#1a3a34] text-sm font-medium">
+        Memeriksa sesi akun wisatawan...
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">
       <Navbar />
+
+      {dashboardToast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#1a3a34] text-white px-4 py-3 rounded-xl shadow-lg border border-[#c29d59]/40 flex items-center gap-2.5 text-xs font-medium max-w-sm">
+          <CheckCircle2 className="w-4 h-4 text-[#c29d59] shrink-0" />
+          <span>{dashboardToast}</span>
+        </div>
+      )}
 
       <main className="flex-grow max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
         {/* Profile Header Card (Responsive) */}
@@ -440,6 +549,21 @@ export default function DashboardWisatawanPage() {
                   <span>{userProfile.email}</span>
                   <span className="hidden sm:inline">•</span>
                   <span>{userProfile.phone}</span>
+                  <span className="hidden sm:inline">•</span>
+                  <span className="text-[11px] text-[#575e5b]/80">{userProfile.memberSince}</span>
+                  <span className="hidden sm:inline">•</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditProfileName(userProfile.name);
+                      setEditProfilePhone(userProfile.phone === "-" ? "" : userProfile.phone);
+                      setIsEditProfileOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#1a3a34] hover:text-[#c29d59] transition-colors"
+                  >
+                    <Edit className="w-3 h-3" />
+                    <span>Edit Profil</span>
+                  </button>
                   <span className="hidden sm:inline">•</span>
                   <button
                     onClick={handleLogout}
@@ -949,14 +1073,114 @@ export default function DashboardWisatawanPage() {
 
         {/* TAB 4: RIWAYAT */}
         {activeTab === "riwayat" && (
-          <div className="bg-white border border-[#e8e2d9] rounded-2xl p-8 text-center text-[#575e5b]">
-            <History className="w-10 h-10 text-[#c29d59] mx-auto mb-3" />
-            <h3 className="font-newsreader text-lg sm:text-xl font-semibold text-[#1a3a34] mb-1">
-              Riwayat Kunjungan yang Selesai
-            </h3>
-            <p className="text-[12.5px] max-w-md mx-auto">
-              Setelah Anda mengunjungi destinasi dan melakukan scan QR E-Tiket di lokasi, ulasan serta kenangan perjalanan Anda akan tersimpan di sini.
-            </p>
+          <div className="space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <h2 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                Riwayat Kunjungan Selesai ({completedTickets.length})
+              </h2>
+              <span className="text-[12px] text-[#575e5b]">
+                Catatan perjalanan Anda yang telah selesai check-in di lokasi
+              </span>
+            </div>
+
+            {completedTickets.length === 0 ? (
+              <div className="bg-white border border-[#e8e2d9] rounded-3xl p-8 sm:p-10 text-center text-[#575e5b] space-y-3 shadow-sm">
+                <History className="w-10 h-10 text-[#c29d59] mx-auto" />
+                <h3 className="font-newsreader text-lg sm:text-xl font-semibold text-[#1a3a34]">
+                  Belum Ada Kunjungan Selesai
+                </h3>
+                <p className="text-[12.5px] max-w-md mx-auto">
+                  Setelah Anda mengunjungi destinasi dan melakukan scan QR E-Tiket di lokasi, riwayat serta ulasan perjalanan Anda akan tersimpan otomatis di sini.
+                </p>
+                <div className="pt-1">
+                  <Link
+                    href="/jelajahi"
+                    className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-xs font-semibold uppercase tracking-wider"
+                  >
+                    <span>Jelajahi Destinasi</span>
+                    <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
+                  </Link>
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                {completedTickets.map((tkt) => {
+                  const fb = submittedFeedbacks.find((f) => f.bookingCode === tkt.bookingCode);
+                  return (
+                    <div
+                      key={tkt.id}
+                      className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-6 shadow-sm space-y-3.5 flex flex-col justify-between"
+                    >
+                      <div>
+                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-[#e8e2d9]/70">
+                          <span className="font-mono text-xs font-bold text-[#1a3a34]">
+                            {tkt.bookingCode}
+                          </span>
+                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+                            ✓ Selesai Berkunjung
+                          </span>
+                        </div>
+                        <h3 className="font-newsreader text-xl font-semibold text-[#1a3a34] mt-3">
+                          {tkt.destination}
+                        </h3>
+                        <p className="text-xs text-[#575e5b] mt-0.5">
+                          {tkt.date} • {tkt.visitors} • {tkt.totalPaid}
+                        </p>
+                        {fb && (
+                          <div className="mt-3 p-3 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs space-y-1">
+                            <div className="font-semibold text-[#1a3a34] flex items-center justify-between">
+                              <span>Ulasan Anda:</span>
+                              <span className="text-[#b8653a]">★ {fb.rating}/5</span>
+                            </div>
+                            <p className="text-[#575e5b] italic">&ldquo;{fb.comment}&rdquo;</p>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="pt-2 border-t border-[#e8e2d9]/60 flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenFeedback(tkt)}
+                          className="text-xs font-semibold text-[#b8653a] hover:underline"
+                        >
+                          {fb ? "Ubah Ulasan" : "+ Beri Ulasan"}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const qrUrl = await generateQrDataUrl(tkt.bookingCode, 240);
+                            openPrintableReceipt({
+                              bookingCode: tkt.bookingCode,
+                              customerCode: tkt.customerCode,
+                              customerName: tkt.customerName || userProfile.name,
+                              customerEmail: tkt.customerEmail || userProfile.email,
+                              customerPhone: tkt.customerPhone || userProfile.phone,
+                              destination: tkt.destination,
+                              visitDate: tkt.date,
+                              visitors: tkt.visitors,
+                              addons: tkt.addons,
+                              grossAmount: tkt.grossAmount,
+                              discountAmount: tkt.discountAmount,
+                              promoCode: tkt.promoCode,
+                              totalPaid: tkt.totalPaid,
+                              paymentChannel: tkt.paymentChannel || "QRIS Resmi SINDAR TOBA",
+                              acquisitionChannel: tkt.acquisitionChannel,
+                              status: tkt.status,
+                              purchasedAt: tkt.purchasedAt,
+                              qrDataUrl: qrUrl,
+                            });
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[11px] font-semibold text-[#1a3a34]"
+                        >
+                          <Download className="w-3.5 h-3.5" />
+                          <span>Kuitansi</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
 
@@ -979,6 +1203,7 @@ export default function DashboardWisatawanPage() {
 
               <button
                 onClick={() => {
+                  setWithdrawError(null);
                   setWithdrawSuccess(false);
                   setIsWithdrawModalOpen(true);
                 }}
@@ -1086,6 +1311,7 @@ export default function DashboardWisatawanPage() {
                 </div>
                 <button
                   onClick={() => {
+                    setWithdrawError(null);
                     setWithdrawSuccess(false);
                     setIsWithdrawModalOpen(true);
                   }}
@@ -1208,44 +1434,84 @@ export default function DashboardWisatawanPage() {
                 </span>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-[12.5px]">
-                  <thead>
-                    <tr className="border-b border-[#e8e2d9] text-[10.5px] font-bold text-[#575e5b] uppercase tracking-wider">
-                      <th className="py-3 px-3">Nama Pengguna</th>
-                      <th className="py-3 px-3">Tanggal Bergabung</th>
-                      <th className="py-3 px-3">Aktivitas</th>
-                      <th className="py-3 px-3">Komisi Diterima</th>
-                      <th className="py-3 px-3 text-right">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#e8e2d9]/60">
-                    {referralList.map((item, idx) => (
-                      <tr key={idx} className="hover:bg-[#faf8f5] transition-colors">
-                        <td className="py-3.5 px-3">
-                          <div className="font-semibold text-[#1a3a34]">{item.name}</div>
-                          <div className="text-[10.5px] text-[#575e5b]">ID: {item.id}</div>
-                        </td>
-                        <td className="py-3.5 px-3 text-[#575e5b] whitespace-nowrap">
-                          {item.date}
-                        </td>
-                        <td className="py-3.5 px-3 text-[#1a3a34]">
-                          {item.reward}
-                        </td>
-                        <td className="py-3.5 px-3 font-semibold text-emerald-700 whitespace-nowrap">
-                          + Rp {item.commission.toLocaleString("id-ID")}
-                        </td>
-                        <td className="py-3.5 px-3 text-right">
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
-                            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                            <span>{item.status}</span>
-                          </span>
-                        </td>
+              {referralList.length === 0 ? (
+                <div className="p-6 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center space-y-2">
+                  <Users className="w-8 h-8 text-[#c29d59] mx-auto opacity-75" />
+                  <h5 className="font-semibold text-sm text-[#1a3a34]">
+                    Belum Ada Teman yang Bergabung
+                  </h5>
+                  <p className="text-xs text-[#575e5b] max-w-md mx-auto">
+                    Bagikan kode <strong className="font-mono text-[#1a3a34]">{referralCode}</strong> di WhatsApp atau media sosial Anda. Setiap teman yang mendaftar menghasilkan komisi Rp 25.000.
+                  </p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-[12.5px]">
+                    <thead>
+                      <tr className="border-b border-[#e8e2d9] text-[10.5px] font-bold text-[#575e5b] uppercase tracking-wider">
+                        <th className="py-3 px-3">Nama Pengguna</th>
+                        <th className="py-3 px-3">Tanggal Bergabung</th>
+                        <th className="py-3 px-3">Aktivitas</th>
+                        <th className="py-3 px-3">Komisi Diterima</th>
+                        <th className="py-3 px-3 text-right">Status</th>
                       </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e8e2d9]/60">
+                      {referralList.map((item, idx) => (
+                        <tr key={idx} className="hover:bg-[#faf8f5] transition-colors">
+                          <td className="py-3.5 px-3">
+                            <div className="font-semibold text-[#1a3a34]">{item.name}</div>
+                            <div className="text-[10.5px] text-[#575e5b]">ID: {item.id}</div>
+                          </td>
+                          <td className="py-3.5 px-3 text-[#575e5b] whitespace-nowrap">
+                            {item.date}
+                          </td>
+                          <td className="py-3.5 px-3 text-[#1a3a34]">
+                            {item.reward || "Pendaftaran Akun Baru"}
+                          </td>
+                          <td className="py-3.5 px-3 font-semibold text-emerald-700 whitespace-nowrap">
+                            + Rp {(item.commission || 25000).toLocaleString("id-ID")}
+                          </td>
+                          <td className="py-3.5 px-3 text-right">
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+                              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                              <span>{item.status}</span>
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {referralWithdrawals.length > 0 && (
+                <div className="mt-6 pt-5 border-t border-[#e8e2d9] space-y-2.5">
+                  <h5 className="font-cinzel text-xs font-bold text-[#1a3a34] uppercase tracking-wider">
+                    Riwayat Pencairan Komisi ({referralWithdrawals.length})
+                  </h5>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    {referralWithdrawals.map((wd) => (
+                      <div
+                        key={wd.id}
+                        className="p-3 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] flex items-center justify-between text-xs"
+                      >
+                        <div>
+                          <strong className="text-[#1a3a34] block">
+                            Rp {wd.amount.toLocaleString("id-ID")} • {wd.method}
+                          </strong>
+                          <span className="text-[10.5px] text-[#575e5b]">
+                            {wd.id} • {wd.createdAt.split("T")[0]}
+                          </span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-semibold">
+                          {wd.status}
+                        </span>
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1279,6 +1545,12 @@ export default function DashboardWisatawanPage() {
                   </div>
 
                   <form onSubmit={handleWithdrawSubmit} className="space-y-3.5">
+                    {withdrawError && (
+                      <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 text-xs flex items-start gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+                        <span>{withdrawError}</span>
+                      </div>
+                    )}
                     <div>
                       <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1">
                         Metode Pencairan (Bank / E-Wallet)
@@ -1357,9 +1629,10 @@ export default function DashboardWisatawanPage() {
 
                     <button
                       type="submit"
-                      className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-colors shadow-md mt-4"
+                      disabled={isSubmittingWithdraw}
+                      className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-colors shadow-md mt-4 disabled:opacity-50"
                     >
-                      Konfirmasi Pencairan Dana
+                      {isSubmittingWithdraw ? "Memproses..." : "Konfirmasi Pencairan Dana"}
                     </button>
                   </form>
                 </>
@@ -1382,6 +1655,77 @@ export default function DashboardWisatawanPage() {
                   </button>
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* Modal Edit Profil Wisatawan */}
+        {isEditProfileOpen && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+              <button
+                onClick={() => setIsEditProfileOpen(false)}
+                className="absolute right-5 top-5 p-1.5 rounded-full hover:bg-gray-100 text-[#575e5b]"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div className="mb-5">
+                <span className="font-cinzel text-[10.5px] font-bold text-[#c29d59] uppercase tracking-wider block">
+                  Pengaturan Akun
+                </span>
+                <h3 className="font-newsreader text-2xl font-bold text-[#1a3a34]">
+                  Edit Profil Wisatawan
+                </h3>
+                <p className="text-xs text-[#575e5b] mt-0.5">
+                  Perbarui nama dan nomor WhatsApp aktif untuk kemudahan konfirmasi E-Tiket.
+                </p>
+              </div>
+
+              <form onSubmit={handleSaveProfile} className="space-y-4">
+                <div>
+                  <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1">
+                    Nama Lengkap
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editProfileName}
+                    onChange={(e) => setEditProfileName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                  />
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1">
+                    Nomor WhatsApp Aktif
+                  </label>
+                  <input
+                    type="tel"
+                    placeholder="Contoh: 081234567890"
+                    value={editProfilePhone}
+                    onChange={(e) => setEditProfilePhone(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                  />
+                </div>
+
+                <div className="pt-2 flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsEditProfileOpen(false)}
+                    className="px-4 py-2 rounded-full border border-[#e8e2d9] text-xs font-semibold text-[#575e5b] hover:bg-[#faf8f5]"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSavingProfile}
+                    className="px-5 py-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-xs font-semibold uppercase tracking-wider disabled:opacity-50"
+                  >
+                    {isSavingProfile ? "Menyimpan..." : "Simpan Profil"}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

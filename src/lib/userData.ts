@@ -20,14 +20,27 @@ export interface ReferralEntry {
   id: string;
   name: string;
   date: string;
+  reward?: string;
   commission: number;
   status: string;
   phone?: string;
 }
 
+export interface ReferralWithdrawalEntry {
+  id: string;
+  userKey: string;
+  method: string;
+  accountNumber: string;
+  accountName: string;
+  amount: number;
+  status: string;
+  createdAt: string;
+}
+
 const WISHLIST_KEY = "sindar_wishlist";
 const ITINERARIES_KEY = "sindar_itineraries";
 const REFERRALS_KEY = "sindar_referrals_data";
+const REFERRAL_WITHDRAWALS_KEY = "sindar_referral_withdrawals";
 
 /**
  * Computes an anonymous deterministic scope key from an email or phone number
@@ -274,6 +287,7 @@ export async function fetchReferralsWithSync(referrerCode: string): Promise<Refe
               })
             : "-",
           commission: Number(row.commission_amount) || 25000,
+          reward: row.reward_description || "Pendaftaran Akun Baru",
           status: row.status || "Komisi Masuk",
           phone: row.referee_phone || undefined,
         });
@@ -302,6 +316,7 @@ export async function fetchReferralsWithSync(referrerCode: string): Promise<Refe
               name: parsed.name || "Wisatawan",
               date: parsed.date || "-",
               commission: Number(parsed.commission) || 25000,
+              reward: parsed.reward || "Pendaftaran Akun Baru",
               status: parsed.status || "Komisi Masuk",
             });
           }
@@ -324,4 +339,158 @@ export async function fetchReferralsWithSync(referrerCode: string): Promise<Refe
     }
   }
   return merged;
+}
+
+export async function recordReferralWithdrawalWithSync(input: {
+  method: string;
+  accountNumber: string;
+  accountName: string;
+  amount: number;
+}): Promise<ReferralWithdrawalEntry[]> {
+  const { email, phone } = getActiveUserIdentifiers();
+  const userKey = (await computeUserScopeKey(email, phone)) || "local";
+
+  const entry: ReferralWithdrawalEntry = {
+    id: `REFWD-${Date.now().toString().slice(-6)}`,
+    userKey,
+    method: input.method,
+    accountNumber: input.accountNumber,
+    accountName: input.accountName,
+    amount: input.amount,
+    status: "Diproses (1x24 Jam)",
+    createdAt: new Date().toISOString(),
+  };
+
+  const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
+  const updated = [entry, ...local];
+  writeLocalArray(REFERRAL_WITHDRAWALS_KEY, updated);
+
+  if (isSupabaseConfigured && supabase && userKey !== "local") {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Pencairan Komisi Wisatawan",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __referral_withdraw__: true,
+          id: entry.id,
+          userKey,
+          method: entry.method,
+          amount: entry.amount,
+          status: entry.status,
+          createdAt: entry.createdAt,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase referral withdrawal sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function fetchReferralWithdrawalsWithSync(): Promise<ReferralWithdrawalEntry[]> {
+  const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
+  const { email, phone } = getActiveUserIdentifiers();
+  const userKey = await computeUserScopeKey(email, phone);
+  if (!userKey || !isSupabaseConfigured || !supabase) return local;
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment, created_at")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    if (error || !Array.isArray(data)) return local;
+
+    const remote: ReferralWithdrawalEntry[] = [];
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__referral_withdraw__ && parsed.userKey === userKey && parsed.id) {
+          remote.push({
+            id: String(parsed.id),
+            userKey,
+            method: parsed.method || "Bank/E-Wallet",
+            accountNumber: "-",
+            accountName: "-",
+            amount: Number(parsed.amount) || 0,
+            status: parsed.status || "Diproses (1x24 Jam)",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const byId = new Map<string, ReferralWithdrawalEntry>();
+    [...local, ...remote].forEach((item) => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    });
+    const merged = Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+    writeLocalArray(REFERRAL_WITHDRAWALS_KEY, merged);
+    return merged;
+  } catch {
+    return local;
+  }
+}
+
+export async function updateTravelerProfileWithSync(input: {
+  name: string;
+  phone: string;
+}): Promise<void> {
+  const cleanName = input.name.trim();
+  const cleanPhone = input.phone.trim();
+
+  if (typeof window !== "undefined") {
+    localStorage.setItem("sindar_user_name", cleanName);
+    localStorage.setItem("sindar_user_phone", cleanPhone || "-");
+
+    const email = (localStorage.getItem("sindar_user_email") || "").toLowerCase();
+    try {
+      const users = JSON.parse(localStorage.getItem("sindar_registered_users") || "[]");
+      if (Array.isArray(users) && email) {
+        const updatedUsers = users.map((u: any) =>
+          u.email?.toLowerCase() === email
+            ? { ...u, name: cleanName, phone: cleanPhone || u.phone }
+            : u
+        );
+        localStorage.setItem("sindar_registered_users", JSON.stringify(updatedUsers));
+      }
+    } catch {
+      // Ignore
+    }
+    window.dispatchEvent(new Event("sindar_mitra_changed"));
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user) {
+        await supabase.auth.updateUser({
+          data: {
+            full_name: cleanName,
+            phone: cleanPhone || "-",
+          },
+        });
+        await supabase
+          .from("profiles")
+          .update({
+            name: cleanName,
+            phone: cleanPhone || "-",
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", authData.user.id);
+      }
+    } catch (err) {
+      console.warn("Supabase traveler profile update error:", err);
+    }
+  }
 }
