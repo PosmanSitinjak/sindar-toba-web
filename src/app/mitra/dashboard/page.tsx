@@ -35,7 +35,14 @@ import {
 import PhotoUploadField, {
   compressImageToDataUrl,
 } from "@/components/mitra/PhotoUploadField";
-import { logoutMitraSession } from "@/lib/mitra";
+import {
+  fetchMitraProfileOverridesWithSync,
+  fetchMitraWithdrawalsWithSync,
+  logoutMitraSession,
+  MitraWithdrawalRecord,
+  recordMitraWithdrawalWithSync,
+  updateMitraProfileWithSync,
+} from "@/lib/mitra";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { fetchAllFeedbacksWithSync } from "@/lib/analytics";
 
@@ -70,7 +77,13 @@ export default function DashboardMitraPage() {
   const [business, setBusiness] = useState(defaultBusiness);
 
   // State: Balance & Listings (Reset to Rp 0 for fresh partner account)
+  const [grossReadyBalance, setGrossReadyBalance] = useState<number>(0);
   const [balance, setBalance] = useState<number>(0);
+  const [withdrawHistory, setWithdrawHistory] = useState<MitraWithdrawalRecord[]>([]);
+  const [isWithdrawing, setIsWithdrawing] = useState(false);
+  const [editOwner, setEditOwner] = useState("");
+  const [editRegency, setEditRegency] = useState("");
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [listings, setListings] = useState<ListingItem[]>([
     {
       id: "LIST-01",
@@ -194,6 +207,28 @@ export default function DashboardMitraPage() {
 
     if (!isAuthChecked) return;
 
+    fetchMitraWithdrawalsWithSync(business.code)
+      .then((list) => setWithdrawHistory(list))
+      .catch(() => {});
+
+    fetchMitraProfileOverridesWithSync(business.code)
+      .then((ovr) => {
+        if (ovr.owner || ovr.regency) {
+          setBusiness((prev) => ({
+            ...prev,
+            ...(ovr.owner ? { owner: ovr.owner } : {}),
+            ...(ovr.regency ? { regency: ovr.regency } : {}),
+          }));
+        }
+        if (ovr.gallery && ovr.gallery.length > 0) {
+          setBusinessGallery(ovr.gallery);
+        }
+        if (ovr.qrisImage !== undefined) {
+          setMitraQrisImage(ovr.qrisImage);
+        }
+      })
+      .catch(() => {});
+
     if (isSupabaseConfigured && supabase) {
       supabase
         .from("destinations")
@@ -272,10 +307,10 @@ export default function DashboardMitraPage() {
       if (uploadedUrls.length > 0) {
         const updated = [...uploadedUrls, ...businessGallery].slice(0, 8);
         setBusinessGallery(updated);
-        if (typeof window !== "undefined") {
-          localStorage.setItem(`sindar_mitra_gallery_${business.code}`, JSON.stringify(updated));
-        }
-        showToast(`${uploadedUrls.length} foto properti berhasil ditambahkan ke galeri mitra!`);
+        await updateMitraProfileWithSync(business.code, business.name, {
+          gallery: updated,
+        });
+        showToast(`${uploadedUrls.length} foto properti berhasil ditambahkan & disinkronkan!`);
       }
     } catch {
       showToast("Gagal memproses unggahan foto.");
@@ -285,11 +320,34 @@ export default function DashboardMitraPage() {
     }
   };
 
-  const handleRemoveGalleryPhoto = (index: number) => {
+  const handleRemoveGalleryPhoto = async (index: number) => {
     const updated = businessGallery.filter((_, i) => i !== index);
     setBusinessGallery(updated);
-    if (typeof window !== "undefined") {
-      localStorage.setItem(`sindar_mitra_gallery_${business.code}`, JSON.stringify(updated));
+    await updateMitraProfileWithSync(business.code, business.name, {
+      gallery: updated,
+    });
+  };
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanOwner = editOwner.trim() || business.owner;
+    const cleanRegency = editRegency.trim() || business.regency;
+    setIsSavingProfile(true);
+    try {
+      await updateMitraProfileWithSync(business.code, business.name, {
+        owner: cleanOwner,
+        regency: cleanRegency,
+        gallery: businessGallery,
+      });
+      setBusiness((prev) => ({
+        ...prev,
+        owner: cleanOwner,
+        regency: cleanRegency,
+      }));
+      setIsProfileModalOpen(false);
+      showToast("Profil & galeri mitra berhasil disimpan ke Supabase!");
+    } finally {
+      setIsSavingProfile(false);
     }
   };
 
@@ -477,12 +535,17 @@ export default function DashboardMitraPage() {
     }
   };
 
-  // Handle Withdraw Submit
-  const handleWithdraw = (e: React.FormEvent) => {
+  useEffect(() => {
+    const totalWithdrawn = withdrawHistory.reduce((sum, w) => sum + (w.amount || 0), 0);
+    setBalance(Math.max(0, grossReadyBalance - totalWithdrawn));
+  }, [grossReadyBalance, withdrawHistory]);
+
+  // Handle Withdraw Submit (Persisted to Supabase + LocalStorage)
+  const handleWithdraw = async (e: React.FormEvent) => {
     e.preventDefault();
-    const amountNum = parseInt(withdrawAmount.replace(/\D/g, "")) || 0;
-    if (amountNum <= 0) {
-      showToast("Nominal penarikan tidak valid!");
+    const amountNum = parseInt(withdrawAmount.replace(/\D/g, ""), 10) || 0;
+    if (amountNum < 50000) {
+      showToast("Nominal penarikan minimal Rp 50.000.");
       return;
     }
     if (amountNum > balance) {
@@ -490,13 +553,69 @@ export default function DashboardMitraPage() {
       return;
     }
 
-    setBalance(balance - amountNum);
-    setIsWithdrawModalOpen(false);
-    showToast(
-      `Pengajuan penarikan Rp ${amountNum.toLocaleString(
-        "id-ID"
-      )} ke rekening ${business.bank} berhasil diajukan!`
-    );
+    setIsWithdrawing(true);
+    try {
+      const updated = await recordMitraWithdrawalWithSync({
+        mitraCode: business.code,
+        mitraName: business.name,
+        amount: amountNum,
+        bank: business.bank || "Bank Sumut",
+        accountNumber: business.accountNumber || "-",
+        accountHolder: business.accountHolder || business.owner,
+      });
+      setWithdrawHistory(updated);
+      setIsWithdrawModalOpen(false);
+      showToast(
+        `Pengajuan penarikan Rp ${amountNum.toLocaleString(
+          "id-ID"
+        )} ke rekening ${business.bank} berhasil dicatat ke Supabase!`
+      );
+    } finally {
+      setIsWithdrawing(false);
+    }
+  };
+
+  const handleDownloadMitraReportCsv = () => {
+    const escapeCsv = (val: unknown) => {
+      const s = String(val ?? "");
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+
+    const totalWithdrawn = withdrawHistory.reduce((sum, w) => sum + (w.amount || 0), 0);
+    const lines: string[] = [
+      ["LAPORAN KEUANGAN MITRA SINDAR TOBA"].map(escapeCsv).join(","),
+      ["Nama Usaha", business.name].map(escapeCsv).join(","),
+      ["Kode Mitra", business.code].map(escapeCsv).join(","),
+      ["Rekening", `${business.bank} - ${business.accountNumber} (a.n. ${business.accountHolder})`].map(escapeCsv).join(","),
+      ["Total Pendapatan Check-In", grossReadyBalance].map(escapeCsv).join(","),
+      ["Total Sudah Diajukan Tarik", totalWithdrawn].map(escapeCsv).join(","),
+      ["Saldo Siap Tarik Saat Ini", balance].map(escapeCsv).join(","),
+      ["Dana Tertahan di Escrow", escrowPendingAmount].map(escapeCsv).join(","),
+      "",
+      ["RINCIAN PESANAN & TAMU"].map(escapeCsv).join(","),
+      ["Kode Booking", "Nama Tamu", "Layanan", "Tanggal", "Jumlah Tamu", "Nominal", "Status"].map(escapeCsv).join(","),
+      ...recentBookings.map((b) =>
+        [b.code, b.guest, b.service, b.checkIn, b.guests, b.total, b.status].map(escapeCsv).join(",")
+      ),
+      "",
+      ["RIWAYAT PENGAJUAN TARIK DANA"].map(escapeCsv).join(","),
+      ["ID Pengajuan", "Tanggal", "Bank", "No Rekening", "Nominal (Rp)", "Status"].map(escapeCsv).join(","),
+      ...withdrawHistory.map((w) =>
+        [w.id, w.createdAt.split("T")[0], w.bank, w.accountNumber, w.amount, w.status].map(escapeCsv).join(",")
+      ),
+    ];
+
+    const csvContent = "\uFEFF" + lines.join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `laporan-keuangan-${business.code}-${new Date().toISOString().split("T")[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast("File CSV Laporan Keuangan Mitra berhasil diunduh!");
   };
 
   // Default empty bookings for fresh start
@@ -564,7 +683,7 @@ export default function DashboardMitraPage() {
         }
       });
 
-      setBalance(readyToWithdraw);
+      setGrossReadyBalance(readyToWithdraw);
       setEscrowPendingAmount(heldInEscrow);
     };
 
@@ -708,7 +827,7 @@ export default function DashboardMitraPage() {
       prev.map((b) => (b.code === code ? { ...b, status: "Selesai (Sudah Digunakan)" } : b))
     );
     if (checkedAmt > 0) {
-      setBalance((prev) => prev + checkedAmt);
+      setGrossReadyBalance((prev) => prev + checkedAmt);
       setEscrowPendingAmount((prev) => Math.max(0, prev - checkedAmt));
     }
 
@@ -1074,7 +1193,11 @@ export default function DashboardMitraPage() {
               </h4>
               <div className="space-y-2 text-[12.5px] sm:text-[13px]">
                 <button
-                  onClick={() => setIsProfileModalOpen(true)}
+                  onClick={() => {
+                    setEditOwner(business.owner || "");
+                    setEditRegency(business.regency || "");
+                    setIsProfileModalOpen(true);
+                  }}
                   className="w-full text-left p-2.5 sm:p-3 rounded-xl hover:bg-[#faf8f5] border border-[#e8e2d9]/60 hover:border-[#c29d59] flex items-center justify-between transition-colors"
                 >
                   <span className="font-medium text-[#1a3a34]">Profil & Foto Properti</span>
@@ -1084,7 +1207,9 @@ export default function DashboardMitraPage() {
                   onClick={() => setIsBankModalOpen(true)}
                   className="w-full text-left p-2.5 sm:p-3 rounded-xl hover:bg-[#faf8f5] border border-[#e8e2d9]/60 hover:border-[#c29d59] flex items-center justify-between transition-colors"
                 >
-                  <span className="font-medium text-[#1a3a34]">Rekening Bank Sumut</span>
+                  <span className="font-medium text-[#1a3a34]">
+                    Rekening {business.bank || "Bank Sumut"}
+                  </span>
                   <ArrowUpRight className="w-4 h-4 text-[#575e5b]" />
                 </button>
                 <button
@@ -1102,14 +1227,10 @@ export default function DashboardMitraPage() {
                   <ArrowUpRight className="w-4 h-4 text-[#575e5b]" />
                 </button>
                 <button
-                  onClick={() =>
-                    showToast(
-                      "Laporan keuangan periode berjalan (PDF/Excel) sedang diunduh..."
-                    )
-                  }
+                  onClick={handleDownloadMitraReportCsv}
                   className="w-full text-left p-2.5 sm:p-3 rounded-xl hover:bg-[#faf8f5] border border-[#e8e2d9]/60 hover:border-[#c29d59] flex items-center justify-between transition-colors"
                 >
-                  <span className="font-medium text-[#1a3a34]">Unduh Laporan Keuangan</span>
+                  <span className="font-medium text-[#1a3a34]">Unduh Laporan Keuangan (CSV)</span>
                   <ArrowUpRight className="w-4 h-4 text-[#575e5b]" />
                 </button>
               </div>
@@ -1506,8 +1627,36 @@ export default function DashboardMitraPage() {
               </div>
 
               <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] leading-snug">
-                Pencairan dana langsung diproses melalui transfer kliring Bank Sumut dalam 1x24 jam kerja tanpa biaya admin platform.
+                Pencairan dana langsung diproses melalui transfer kliring {business.bank || "Bank Sumut"} dalam 1x24 jam kerja tanpa biaya admin platform.
               </div>
+
+              {withdrawHistory.length > 0 && (
+                <div className="pt-2 border-t border-[#e8e2d9] space-y-1.5">
+                  <span className="text-[10.5px] font-bold text-[#575e5b] uppercase tracking-wider block">
+                    Riwayat Pengajuan Terakhir ({withdrawHistory.length})
+                  </span>
+                  <div className="max-h-28 overflow-y-auto space-y-1.5">
+                    {withdrawHistory.slice(0, 4).map((wd) => (
+                      <div
+                        key={wd.id}
+                        className="flex items-center justify-between text-[11px] px-3 py-1.5 rounded-lg bg-[#faf8f5] border border-[#e8e2d9]"
+                      >
+                        <div>
+                          <strong className="text-[#1a3a34]">
+                            Rp {wd.amount.toLocaleString("id-ID")}
+                          </strong>
+                          <span className="text-[#575e5b] ml-1.5">
+                            ({wd.id})
+                          </span>
+                        </div>
+                        <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                          {wd.status}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#e8e2d9]">
                 <button
@@ -1519,9 +1668,10 @@ export default function DashboardMitraPage() {
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-sm active:scale-95"
+                  disabled={isWithdrawing}
+                  className="px-5 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider transition-all shadow-sm active:scale-95 disabled:opacity-50"
                 >
-                  Konfirmasi Tarik Dana
+                  {isWithdrawing ? "Menyimpan..." : "Konfirmasi Tarik Dana"}
                 </button>
               </div>
             </form>
@@ -1550,10 +1700,16 @@ export default function DashboardMitraPage() {
               </button>
             </div>
 
-            <div className="p-5 sm:p-6 space-y-4">
+            <form onSubmit={handleSaveProfile} className="p-5 sm:p-6 space-y-4">
               <div className="flex items-center gap-4">
                 <div className="w-16 h-16 rounded-2xl bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] flex items-center justify-center font-cinzel text-xl font-bold shadow-sm shrink-0">
-                  HR
+                  {business.name
+                    .split(" ")
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map((w: string) => w[0])
+                    .join("")
+                    .toUpperCase() || "MT"}
                 </div>
                 <div>
                   <h4 className="font-newsreader text-lg font-bold text-[#1a3a34]">
@@ -1575,7 +1731,9 @@ export default function DashboardMitraPage() {
                   </label>
                   <input
                     type="text"
-                    defaultValue={business.owner}
+                    required
+                    value={editOwner}
+                    onChange={(e) => setEditOwner(e.target.value)}
                     className="w-full px-3.5 py-2 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34]"
                   />
                 </div>
@@ -1586,7 +1744,10 @@ export default function DashboardMitraPage() {
                   </label>
                   <input
                     type="text"
-                    defaultValue="Kabupaten Samosir, Sumatera Utara"
+                    required
+                    value={editRegency}
+                    onChange={(e) => setEditRegency(e.target.value)}
+                    placeholder="Contoh: Kabupaten Samosir"
                     className="w-full px-3.5 py-2 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34]"
                   />
                 </div>
@@ -1646,22 +1807,20 @@ export default function DashboardMitraPage() {
 
               <div className="pt-2 flex justify-end gap-3 border-t border-[#e8e2d9]">
                 <button
-                  onClick={() => {
-                    setIsProfileModalOpen(false);
-                    showToast("Profil mitra berhasil diperbarui!");
-                  }}
-                  className="px-5 py-2 rounded-full bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] text-xs font-bold uppercase tracking-wider"
+                  type="submit"
+                  disabled={isSavingProfile}
+                  className="px-5 py-2 rounded-full bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] text-xs font-bold uppercase tracking-wider disabled:opacity-50"
                 >
-                  Simpan Perubahan
+                  {isSavingProfile ? "Menyimpan..." : "Simpan Perubahan"}
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 5: REKENING BANK SUMUT                             */}
+      {/* MODAL 5: REKENING BANK MITRA                             */}
       {/* ======================================================== */}
       {isBankModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
@@ -1671,7 +1830,9 @@ export default function DashboardMitraPage() {
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
                   Rekening Mitra Resmi
                 </span>
-                <h3 className="font-newsreader text-xl font-bold">Rekening Bank Sumut</h3>
+                <h3 className="font-newsreader text-xl font-bold">
+                  Rekening {business.bank || "Bank Sumut"}
+                </h3>
               </div>
               <button
                 onClick={() => setIsBankModalOpen(false)}
@@ -1685,7 +1846,7 @@ export default function DashboardMitraPage() {
               <div className="p-4 rounded-2xl bg-gradient-to-br from-[#1a3a34] to-[#122a25] text-white border border-[#c29d59]/40 shadow-md">
                 <div className="flex justify-between items-start mb-3">
                   <span className="font-cinzel text-xs font-bold text-[#c29d59] tracking-widest uppercase">
-                    BANK SUMUT
+                    {(business.bank || "BANK SUMUT").toUpperCase()}
                   </span>
                   <span className="text-[9.5px] bg-emerald-500/20 text-emerald-300 border border-emerald-400/40 px-2 py-0.5 rounded-full font-semibold">
                     AKTIF
@@ -1766,13 +1927,11 @@ export default function DashboardMitraPage() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => {
+                      onClick={async () => {
                         setMitraQrisImage(null);
-                        if (typeof window !== "undefined") {
-                          localStorage.removeItem(`sindar_mitra_qris_${business.code}`);
-                          localStorage.removeItem("sindar_mitra_qris_default");
-                          localStorage.removeItem("sindar_mitra_qris");
-                        }
+                        await updateMitraProfileWithSync(business.code, business.name, {
+                          qrisImage: null,
+                        });
                         showToast("Kembali menggunakan QRIS Standar Nasional SINDAR TOBA.");
                       }}
                       className="text-xs text-red-600 hover:underline block mx-auto font-medium"
@@ -1799,12 +1958,12 @@ export default function DashboardMitraPage() {
                 <PhotoUploadField
                   label="Unggah Foto Barcode QRIS Usaha Anda"
                   value={mitraQrisImage || ""}
-                  onChange={(val) => {
+                  onChange={async (val) => {
                     setMitraQrisImage(val);
-                    if (typeof window !== "undefined" && val) {
-                      localStorage.setItem(`sindar_mitra_qris_${business.code}`, val);
-                      localStorage.setItem("sindar_mitra_qris_default", val);
-                      localStorage.setItem("sindar_mitra_qris", val);
+                    if (val) {
+                      await updateMitraProfileWithSync(business.code, business.name, {
+                        qrisImage: val,
+                      });
                     }
                   }}
                   helperText="Format JPG/PNG foto cetakan QRIS di meja loket atau unduhan dari m-banking."

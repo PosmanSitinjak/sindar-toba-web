@@ -15,6 +15,25 @@ export interface MitraProfile {
   balance: number;
 }
 
+export interface MitraWithdrawalRecord {
+  id: string;
+  mitraCode: string;
+  mitraName: string;
+  amount: number;
+  bank: string;
+  accountNumber: string;
+  accountHolder: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface MitraProfileOverrides {
+  owner?: string;
+  regency?: string;
+  gallery?: string[];
+  qrisImage?: string | null;
+}
+
 export interface RegisteredMitraRecord {
   id: string;
   code: string;
@@ -402,4 +421,221 @@ export async function verifyMitraLogin(input: {
       };
 
   return { ok: true, mitra: profile };
+}
+
+export async function recordMitraWithdrawalWithSync(input: {
+  mitraCode: string;
+  mitraName: string;
+  amount: number;
+  bank: string;
+  accountNumber: string;
+  accountHolder: string;
+}): Promise<MitraWithdrawalRecord[]> {
+  const storageKey = `sindar_mitra_withdrawals_${input.mitraCode}`;
+  const entry: MitraWithdrawalRecord = {
+    id: `WD-${Date.now().toString().slice(-6)}`,
+    mitraCode: input.mitraCode,
+    mitraName: input.mitraName,
+    amount: input.amount,
+    bank: input.bank,
+    accountNumber: input.accountNumber,
+    accountHolder: input.accountHolder,
+    status: "Menunggu Proses Transfer",
+    createdAt: new Date().toISOString(),
+  };
+
+  let updated: MitraWithdrawalRecord[] = [entry];
+  if (typeof window !== "undefined") {
+    try {
+      const existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      updated = [entry, ...(Array.isArray(existing) ? existing : [])];
+      localStorage.setItem(storageKey, JSON.stringify(updated));
+    } catch {
+      updated = [entry];
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: input.mitraName,
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __mitra_withdraw__: true,
+          ...entry,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase mitra withdrawal sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function fetchMitraWithdrawalsWithSync(
+  mitraCode: string
+): Promise<MitraWithdrawalRecord[]> {
+  const storageKey = `sindar_mitra_withdrawals_${mitraCode}`;
+  let localList: MitraWithdrawalRecord[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (Array.isArray(parsed)) localList = parsed;
+    } catch {
+      localList = [];
+    }
+  }
+
+  if (!isSupabaseConfigured || !supabase || !mitraCode) return localList;
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment, created_at")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    if (error || !Array.isArray(data)) return localList;
+
+    const remoteList: MitraWithdrawalRecord[] = [];
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__mitra_withdraw__ && parsed.mitraCode === mitraCode && parsed.id) {
+          remoteList.push({
+            id: parsed.id,
+            mitraCode: parsed.mitraCode,
+            mitraName: parsed.mitraName || "Mitra SINDAR TOBA",
+            amount: Number(parsed.amount) || 0,
+            bank: parsed.bank || "Bank Sumut",
+            accountNumber: parsed.accountNumber || "-",
+            accountHolder: parsed.accountHolder || "-",
+            status: parsed.status || "Menunggu Proses Transfer",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const byId = new Map<string, MitraWithdrawalRecord>();
+    [...remoteList, ...localList].forEach((item) => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    });
+
+    const merged = Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify(merged));
+      } catch {
+        // Ignore
+      }
+    }
+    return merged;
+  } catch {
+    return localList;
+  }
+}
+
+export async function updateMitraProfileWithSync(
+  mitraCode: string,
+  mitraName: string,
+  updates: MitraProfileOverrides
+): Promise<void> {
+  if (typeof window !== "undefined") {
+    try {
+      const currentRaw = localStorage.getItem("sindar_current_mitra");
+      if (currentRaw) {
+        const currentObj = JSON.parse(currentRaw);
+        if (currentObj && currentObj.code === mitraCode) {
+          const nextObj = {
+            ...currentObj,
+            ...(updates.owner !== undefined ? { owner: updates.owner } : {}),
+            ...(updates.regency !== undefined ? { regency: updates.regency } : {}),
+          };
+          localStorage.setItem("sindar_current_mitra", JSON.stringify(nextObj));
+        }
+      }
+      if (updates.gallery !== undefined) {
+        localStorage.setItem(`sindar_mitra_gallery_${mitraCode}`, JSON.stringify(updates.gallery));
+      }
+      if (updates.qrisImage !== undefined) {
+        if (updates.qrisImage) {
+          localStorage.setItem(`sindar_mitra_qris_${mitraCode}`, updates.qrisImage);
+          localStorage.setItem("sindar_mitra_qris_default", updates.qrisImage);
+          localStorage.setItem("sindar_mitra_qris", updates.qrisImage);
+        } else {
+          localStorage.removeItem(`sindar_mitra_qris_${mitraCode}`);
+          localStorage.removeItem("sindar_mitra_qris_default");
+          localStorage.removeItem("sindar_mitra_qris");
+        }
+      }
+    } catch (err) {
+      console.error("Local mitra profile update error:", err);
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: mitraName || "Mitra SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __mitra_profile_update__: true,
+          mitraCode,
+          ...updates,
+          updatedAt: new Date().toISOString(),
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase mitra profile update error:", err);
+    }
+  }
+}
+
+export async function fetchMitraProfileOverridesWithSync(
+  mitraCode: string
+): Promise<MitraProfileOverrides> {
+  if (!isSupabaseConfigured || !supabase || !mitraCode) return {};
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    if (error || !Array.isArray(data)) return {};
+
+    const merged: MitraProfileOverrides = {};
+    // Oldest-to-newest merge or newest-wins for each field
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__mitra_profile_update__ && parsed.mitraCode === mitraCode) {
+          if (merged.owner === undefined && parsed.owner !== undefined) merged.owner = parsed.owner;
+          if (merged.regency === undefined && parsed.regency !== undefined) merged.regency = parsed.regency;
+          if (merged.gallery === undefined && Array.isArray(parsed.gallery)) merged.gallery = parsed.gallery;
+          if (merged.qrisImage === undefined && parsed.qrisImage !== undefined) merged.qrisImage = parsed.qrisImage;
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+    return merged;
+  } catch {
+    return {};
+  }
 }
