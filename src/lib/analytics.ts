@@ -553,3 +553,232 @@ export function downloadCsvFile(filename: string, headers: string[], rows: unkno
   document.body.removeChild(link);
   URL.revokeObjectURL(url);
 }
+
+export interface AdminActivityRecord {
+  id: string;
+  staffName: string;
+  action: string;
+  target: string;
+  createdAt: string;
+}
+
+export interface WeatherAlertState {
+  active: boolean;
+  message: string;
+  updatedBy?: string;
+  updatedAt: string;
+}
+
+const ADMIN_ACTIVITIES_KEY = "sindar_admin_activities";
+const WEATHER_ALERT_KEY = "sindar_weather_alert";
+
+export const DEFAULT_WEATHER_MESSAGE =
+  "Angin kencang terpantau di perairan Parapat & Samosir. Seluruh kapal solu & feri dihimbau waspada.";
+
+export async function logAdminActivityWithSync(input: {
+  staffName: string;
+  action: string;
+  target: string;
+}): Promise<AdminActivityRecord[]> {
+  const entry: AdminActivityRecord = {
+    id: `ACT-${Date.now().toString().slice(-6)}`,
+    staffName: input.staffName.trim() || "Admin SINDAR TOBA",
+    action: input.action,
+    target: input.target,
+    createdAt: new Date().toISOString(),
+  };
+
+  let updated: AdminActivityRecord[] = [entry];
+  if (typeof window !== "undefined") {
+    try {
+      const existing = JSON.parse(localStorage.getItem(ADMIN_ACTIVITIES_KEY) || "[]");
+      updated = [entry, ...(Array.isArray(existing) ? existing : [])].slice(0, 100);
+      localStorage.setItem(ADMIN_ACTIVITIES_KEY, JSON.stringify(updated));
+    } catch {
+      updated = [entry];
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: entry.staffName,
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __admin_activity__: true,
+          ...entry,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase admin activity sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function fetchAdminActivitiesWithSync(): Promise<AdminActivityRecord[]> {
+  let localList: AdminActivityRecord[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ADMIN_ACTIVITIES_KEY) || "[]");
+      if (Array.isArray(parsed)) localList = parsed;
+    } catch {
+      localList = [];
+    }
+  }
+
+  if (!isSupabaseConfigured || !supabase) return localList;
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment, created_at")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(150);
+
+    if (error || !Array.isArray(data)) return localList;
+
+    const remoteList: AdminActivityRecord[] = [];
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__admin_activity__ && parsed.id) {
+          remoteList.push({
+            id: String(parsed.id),
+            staffName: parsed.staffName || "Admin SINDAR TOBA",
+            action: parsed.action || "Aksi Operasional",
+            target: parsed.target || "-",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const byId = new Map<string, AdminActivityRecord>();
+    [...remoteList, ...localList].forEach((item) => {
+      if (!byId.has(item.id)) byId.set(item.id, item);
+    });
+
+    const merged = Array.from(byId.values())
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 100);
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(ADMIN_ACTIVITIES_KEY, JSON.stringify(merged));
+      } catch {
+        // Ignore
+      }
+    }
+    return merged;
+  } catch {
+    return localList;
+  }
+}
+
+export async function saveWeatherAlertWithSync(input: {
+  active: boolean;
+  message?: string;
+  updatedBy?: string;
+}): Promise<WeatherAlertState> {
+  const state: WeatherAlertState = {
+    active: input.active,
+    message: input.message?.trim() || DEFAULT_WEATHER_MESSAGE,
+    updatedBy: input.updatedBy || "Admin SINDAR TOBA",
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(WEATHER_ALERT_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: state.updatedBy || "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __weather_alert__: true,
+          ...state,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase weather alert sync error:", err);
+    }
+  }
+
+  return state;
+}
+
+export async function fetchWeatherAlertWithSync(): Promise<WeatherAlertState> {
+  let localState: WeatherAlertState = {
+    active: false,
+    message: DEFAULT_WEATHER_MESSAGE,
+    updatedAt: "",
+  };
+
+  if (typeof window !== "undefined") {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(WEATHER_ALERT_KEY) || "null");
+      if (parsed && typeof parsed.active === "boolean") {
+        localState = parsed;
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  if (!isSupabaseConfigured || !supabase) return localState;
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(100);
+
+    if (error || !Array.isArray(data)) return localState;
+
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__weather_alert__ && typeof parsed.active === "boolean") {
+          const remoteState: WeatherAlertState = {
+            active: parsed.active,
+            message: parsed.message || DEFAULT_WEATHER_MESSAGE,
+            updatedBy: parsed.updatedBy || "Admin SINDAR TOBA",
+            updatedAt: parsed.updatedAt || "",
+          };
+          if (typeof window !== "undefined") {
+            try {
+              localStorage.setItem(WEATHER_ALERT_KEY, JSON.stringify(remoteState));
+            } catch {
+              // Ignore
+            }
+          }
+          return remoteState;
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+    return localState;
+  } catch {
+    return localState;
+  }
+}

@@ -5,7 +5,11 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useRouter } from "next/navigation";
 import { clearActiveUserSession } from "@/lib/auth";
-import { captureAcquisitionChannelFromUrl } from "@/lib/analytics";
+import {
+  captureAcquisitionChannelFromUrl,
+  fetchWeatherAlertWithSync,
+  WeatherAlertState,
+} from "@/lib/analytics";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   Globe,
@@ -21,6 +25,7 @@ import {
   ArrowRight,
   LogOut,
   Building2,
+  AlertTriangle,
 } from "lucide-react";
 
 export default function Navbar() {
@@ -29,6 +34,7 @@ export default function Navbar() {
   const [authRole, setAuthRole] = useState<"guest" | "mitra" | "user">("guest");
   const [userName, setUserName] = useState("Wisatawan");
   const [mitraName, setMitraName] = useState("Homestay Rura Batak");
+  const [weatherAlert, setWeatherAlert] = useState<WeatherAlertState | null>(null);
   const pathname = usePathname();
   const router = useRouter();
 
@@ -37,6 +43,11 @@ export default function Navbar() {
       setScrolled(window.scrollY > 20);
     };
     window.addEventListener("scroll", handleScroll);
+    fetchWeatherAlertWithSync()
+      .then((w) => {
+        if (w.active) setWeatherAlert(w);
+      })
+      .catch(() => {});
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
@@ -121,6 +132,16 @@ export default function Navbar() {
       >
         {/* Subtle Batak Geometric Line Accent */}
         <div className="h-[2px] w-full bg-gradient-to-r from-transparent via-[#c29d59] to-transparent" />
+
+        {weatherAlert?.active && (
+          <div className="bg-amber-900 text-amber-50 px-4 py-1.5 text-[11px] sm:text-xs flex items-center justify-center gap-2 border-b border-amber-700/60">
+            <AlertTriangle className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span className="font-medium text-center">
+              <strong className="uppercase tracking-wider mr-1.5">Info Cuaca Kaldera:</strong>
+              {weatherAlert.message}
+            </span>
+          </div>
+        )}
 
         <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-3">
           {/* Official Brand Logo - Asli & Utuh */}

@@ -11,8 +11,9 @@ function getSessionSecret(): string {
   const explicit =
     process.env.AUTH_SESSION_SECRET || process.env.ADMIN_SESSION_SECRET;
   if (explicit && explicit.length >= 16) return explicit;
+  const adminPw = process.env.ADMIN_PASSWORD || "";
   const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "sindar-toba-2026";
-  return `sindar-hmac-key:${anon}`;
+  return `sindar-hmac-key:${adminPw}:${anon}`;
 }
 
 function toBase64Url(bytes: Uint8Array): string {

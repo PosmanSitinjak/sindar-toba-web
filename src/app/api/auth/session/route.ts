@@ -42,9 +42,34 @@ export async function POST(req: NextRequest) {
 
       const cleanId = String(body.adminId || "").trim().toLowerCase();
       const password = String(body.password || "");
-      const validId = cleanId === adminEmail || cleanId === "admin-sindartoba";
+      const requestedStaff = String(body.staffName || "").trim();
 
-      if (!validId || password !== adminPassword) {
+      let matchedStaffName = requestedStaff || "Pengelola SINDAR TOBA";
+      let isValidAdmin =
+        (cleanId === adminEmail || cleanId === "admin-sindartoba") &&
+        password === adminPassword;
+
+      // Support optional multi-staff accounts via ADMIN_STAFF_ACCOUNTS JSON env
+      if (!isValidAdmin && process.env.ADMIN_STAFF_ACCOUNTS) {
+        try {
+          const staffList = JSON.parse(process.env.ADMIN_STAFF_ACCOUNTS);
+          if (Array.isArray(staffList)) {
+            const matched = staffList.find(
+              (s: any) =>
+                String(s.email || "").trim().toLowerCase() === cleanId &&
+                String(s.password || "") === password
+            );
+            if (matched) {
+              isValidAdmin = true;
+              matchedStaffName = requestedStaff || String(matched.name || cleanId);
+            }
+          }
+        } catch {
+          // Ignore malformed ADMIN_STAFF_ACCOUNTS JSON
+        }
+      }
+
+      if (!isValidAdmin) {
         return NextResponse.json(
           { ok: false, error: "Email/ID Admin atau kata sandi tidak sesuai." },
           { status: 401 }
@@ -53,9 +78,13 @@ export async function POST(req: NextRequest) {
 
       const token = await signSessionToken({
         role: "admin",
-        name: "Admin SINDAR TOBA",
+        name: matchedStaffName,
       });
-      const res = NextResponse.json({ ok: true, role: "admin" });
+      const res = NextResponse.json({
+        ok: true,
+        role: "admin",
+        staffName: matchedStaffName,
+      });
       res.cookies.set(SESSION_COOKIE_NAME, token, buildSessionCookieOptions());
       return res;
     }

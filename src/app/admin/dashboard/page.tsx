@@ -40,18 +40,24 @@ import { unpackTicketAddons } from "@/lib/ticketMeta";
 import {
   ACQUISITION_CHANNELS,
   AcquisitionChannel,
+  AdminActivityRecord,
   CustomerFeedback,
+  DEFAULT_WEATHER_MESSAGE,
   EXPENSE_CATEGORIES,
   ExpenseCategory,
   ExpenseRecord,
   FEEDBACK_CATEGORIES,
   deleteExpenseWithSync,
   downloadCsvFile,
+  fetchAdminActivitiesWithSync,
   fetchAllExpensesWithSync,
   fetchAllFeedbacksWithSync,
+  fetchWeatherAlertWithSync,
   generateCustomerCode,
+  logAdminActivityWithSync,
   parseRupiah,
   saveExpenseWithSync,
+  saveWeatherAlertWithSync,
 } from "@/lib/analytics";
 import {
   DEFAULT_ADMIN_PARTNERS,
@@ -73,6 +79,9 @@ export default function SuperadminDashboardPage() {
   const [partnerFilter, setPartnerFilter] = useState("all");
   const [channelFilter, setChannelFilter] = useState<"all" | AcquisitionChannel>("all");
   const [weatherAlertActive, setWeatherAlertActive] = useState(false);
+  const [weatherAlertMessage, setWeatherAlertMessage] = useState(DEFAULT_WEATHER_MESSAGE);
+  const [staffName, setStaffName] = useState("Pengelola SINDAR TOBA");
+  const [adminActivities, setAdminActivities] = useState<AdminActivityRecord[]>([]);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -80,7 +89,17 @@ export default function SuperadminDashboardPage() {
       if (session !== "authenticated") {
         router.replace("/admin/login");
       }
+      const savedStaff = localStorage.getItem("sindar_admin_staff");
+      if (savedStaff) setStaffName(savedStaff);
     }
+    fetch("/api/auth/session")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.session?.name) {
+          setStaffName(data.session.name);
+        }
+      })
+      .catch(() => {});
   }, [router]);
 
   const handleAdminLogout = async () => {
@@ -91,8 +110,34 @@ export default function SuperadminDashboardPage() {
     }
     if (typeof window !== "undefined") {
       localStorage.removeItem("sindar_admin_session");
+      localStorage.removeItem("sindar_admin_staff");
     }
     router.push("/admin/login");
+  };
+
+  const recordAudit = (action: string, target: string) => {
+    logAdminActivityWithSync({ staffName, action, target })
+      .then((list) => setAdminActivities(list))
+      .catch(() => {});
+  };
+
+  const handleToggleWeatherAlert = async (nextActive?: boolean) => {
+    const targetState = typeof nextActive === "boolean" ? nextActive : !weatherAlertActive;
+    setWeatherAlertActive(targetState);
+    await saveWeatherAlertWithSync({
+      active: targetState,
+      message: weatherAlertMessage,
+      updatedBy: staffName,
+    });
+    recordAudit(
+      targetState ? "Aktifkan Siaga Cuaca Kaldera" : "Nonaktifkan Siaga Cuaca Kaldera",
+      weatherAlertMessage
+    );
+    showToast(
+      targetState
+        ? "Peringatan Siaga Cuaca Kaldera DIAKTIFKAN ke seluruh halaman website!"
+        : "Status Siaga Cuaca Kaldera dinonaktifkan."
+    );
   };
 
   // Toast Notification State
@@ -164,6 +209,7 @@ export default function SuperadminDashboardPage() {
           showToast(`Gagal menghapus dari Supabase: ${error.message}`);
           fetchDestinationsData(); // Rollback
         } else {
+          recordAudit("Hapus Destinasi", title);
           showToast(`Destinasi "${title}" BERHASIL dihapus permanen dari Supabase PostgreSQL!`);
         }
       } catch (err: any) {
@@ -219,6 +265,7 @@ export default function SuperadminDashboardPage() {
           console.error("Supabase insert error:", error);
           showToast(`Gagal menyimpan ke database: ${error.message}`);
         } else {
+          recordAudit("Tambah Destinasi", newDest.title);
           showToast(`Destinasi "${newDest.title}" BERHASIL ditambahkan ke Supabase PostgreSQL!`);
         }
       } catch (err: any) {
@@ -264,6 +311,7 @@ export default function SuperadminDashboardPage() {
           console.error("Supabase update error:", error);
           showToast(`Gagal update database: ${error.message}`);
         } else {
+          recordAudit("Edit Destinasi", target.title);
           showToast(`Destinasi "${target.title}" BERHASIL diupdate di Supabase!`);
         }
       } catch (err: any) {
@@ -312,6 +360,11 @@ export default function SuperadminDashboardPage() {
     fetchAllExpensesWithSync().then((list) => setExpenses(list));
     fetchAllPartnersWithSync().then((list) => setPartners(list));
     fetchAllWithdrawalsWithSync().then((list) => setWithdrawals(list));
+    fetchAdminActivitiesWithSync().then((list) => setAdminActivities(list));
+    fetchWeatherAlertWithSync().then((w) => {
+      setWeatherAlertActive(w.active);
+      if (w.message) setWeatherAlertMessage(w.message);
+    });
   }, []);
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -332,6 +385,7 @@ export default function SuperadminDashboardPage() {
     setExpDesc("");
     setExpAmount("");
     setExpProofRef("");
+    recordAudit("Catat Pengeluaran", `${expCategory} - Rp ${numericAmt.toLocaleString("id-ID")}`);
     showToast("Catatan pengeluaran operasional tersinkronisasi ke Cloud & Lokal!");
   };
 
@@ -339,6 +393,7 @@ export default function SuperadminDashboardPage() {
     if (!window.confirm("Hapus catatan pengeluaran ini?")) return;
     const updated = await deleteExpenseWithSync(id);
     setExpenses(updated);
+    recordAudit("Hapus Pengeluaran", id);
     showToast("Catatan pengeluaran dihapus.");
   };
 
@@ -457,12 +512,14 @@ export default function SuperadminDashboardPage() {
   const handleApprovePartner = async (id: string) => {
     const updated = await updateMitraStatusWithSync(id, "Disetujui");
     setPartners(updated);
+    recordAudit("Setujui Mitra", id);
     showToast(`Mitra ${id} berhasil diverifikasi dan tersinkronisasi!`);
   };
 
   const handleRejectPartner = async (id: string) => {
     const updated = await updateMitraStatusWithSync(id, "Ditolak / Perlu Revisi");
     setPartners(updated);
+    recordAudit("Revisi Mitra", id);
     showToast(`Mitra ${id} ditandai untuk revisi dokumen NIB/KTP.`);
   };
 
@@ -474,6 +531,7 @@ export default function SuperadminDashboardPage() {
       prev.map((item) => (item.id === w.id ? { ...item, status: newStatus } : item))
     );
     await updateMitraWithdrawalStatusWithSync(w.id, w.mitraCode, newStatus);
+    recordAudit(`Pencairan Mitra: ${newStatus}`, `${w.id} (${w.mitraName})`);
     showToast(
       newStatus === "Sudah Ditransfer"
         ? `Pencairan ${w.id} (${w.mitraName}) ditandai Sudah Ditransfer.`
@@ -521,6 +579,7 @@ export default function SuperadminDashboardPage() {
       }
     }
 
+    recordAudit("Verifikasi Lunas Pembayaran", bookingCode);
     showToast(`Pembayaran ${bookingCode} berhasil diverifikasi Lunas! QR E-Tiket aktif.`);
   };
 
@@ -568,6 +627,7 @@ export default function SuperadminDashboardPage() {
       }
     }
 
+    recordAudit("Tolak Bukti Pembayaran", bookingCode);
     showToast(`Pesanan ${bookingCode} ditandai Pembayaran Ditolak.`);
   };
 
@@ -894,6 +954,20 @@ export default function SuperadminDashboardPage() {
             </div>
 
             <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => handleToggleWeatherAlert()}
+                className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-[11.5px] font-semibold transition-colors border ${
+                  weatherAlertActive
+                    ? "bg-red-600 text-white border-red-400 animate-pulse"
+                    : "bg-[#122a25] hover:bg-amber-900/60 text-amber-200 border-amber-400/40"
+                }`}
+                title="Aktifkan/Nonaktifkan Peringatan Siaga Cuaca Kaldera ke Publik"
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>{weatherAlertActive ? "Siaga Cuaca: AKTIF" : "Siaga Cuaca"}</span>
+              </button>
+
               <Link
                 href="/mitra/scan"
                 className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#122a25] hover:bg-[#0c1f1b] border border-[#c29d59]/60 text-[#c29d59] text-[11px] sm:text-[11.5px] font-medium transition-colors"
@@ -904,7 +978,7 @@ export default function SuperadminDashboardPage() {
               </Link>
 
               <span className="text-white/70 hidden sm:inline">
-                Admin: <strong>Pengelola SINDAR TOBA</strong>
+                Staf: <strong className="text-white">{staffName}</strong>
               </span>
 
               <button
@@ -925,20 +999,20 @@ export default function SuperadminDashboardPage() {
         {/* Weather Alert Banner */}
         {weatherAlertActive && (
           <div className="bg-red-900/90 text-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg animate-in fade-in">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-1">
               <AlertTriangle className="w-5 h-5 text-yellow-400 shrink-0" />
-              <div>
-                <span className="font-bold text-xs sm:text-sm block">PERINGATAN SIAGA CUACA KALDERA AKTIF</span>
+              <div className="flex-1">
+                <span className="font-bold text-xs sm:text-sm block">PERINGATAN SIAGA CUACA KALDERA AKTIF (TAMPIL DI WEBSITE PUBLIK)</span>
                 <span className="text-[11.5px] sm:text-xs text-white/90">
-                  Angin kencang terpantau di perairan Parapat & Samosir. Seluruh kapal solu & feri dihimbau waspada.
+                  {weatherAlertMessage}
                 </span>
               </div>
             </div>
             <button
-              onClick={() => setWeatherAlertActive(false)}
+              onClick={() => handleToggleWeatherAlert(false)}
               className="self-start sm:self-auto px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold shrink-0"
             >
-              Tutup Siaga
+              Nonaktifkan Siaga
             </button>
           </div>
         )}
@@ -2088,6 +2162,65 @@ export default function SuperadminDashboardPage() {
                       </div>
                     </div>
                   ))}
+                </div>
+              )}
+            </div>
+
+            {/* 4. Log Aktivitas Staf Admin (Multi-Staff Audit Trail) */}
+            <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block">
+                    Jejak Audit Operasional
+                  </span>
+                  <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                    Log Aktivitas Staf Admin ({adminActivities.length})
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-[#1a3a34] bg-[#faf8f5] px-3 py-1 rounded-full border border-[#e8e2d9] self-start sm:self-auto">
+                  Staf Aktif: {staffName}
+                </span>
+              </div>
+
+              {adminActivities.length === 0 ? (
+                <div className="p-5 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center text-xs text-[#575e5b]">
+                  Belum ada log aktivitas tercatat pada sesi ini. Setiap persetujuan mitra, verifikasi pembayaran, perubahan katalog, atau pencairan dana akan otomatis terekam beserta nama petugas.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs min-w-[540px]">
+                    <thead>
+                      <tr className="border-b border-[#e8e2d9] text-[10px] uppercase tracking-wider text-[#575e5b]">
+                        <th className="pb-2">Waktu</th>
+                        <th className="pb-2">Nama Staf</th>
+                        <th className="pb-2">Tindakan</th>
+                        <th className="pb-2">Objek / Detail</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e8e2d9]/60">
+                      {adminActivities.slice(0, 20).map((act) => (
+                        <tr key={act.id} className="hover:bg-[#faf8f5]">
+                          <td className="py-2 font-mono text-[11px] text-[#575e5b]">
+                            {new Date(act.createdAt).toLocaleString("id-ID", {
+                              day: "2-digit",
+                              month: "short",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </td>
+                          <td className="py-2 font-semibold text-[#1a3a34]">
+                            {act.staffName}
+                          </td>
+                          <td className="py-2">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200 text-amber-900 text-[10.5px] font-semibold">
+                              {act.action}
+                            </span>
+                          </td>
+                          <td className="py-2 text-[#575e5b]">{act.target}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               )}
             </div>

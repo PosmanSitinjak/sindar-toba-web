@@ -11,6 +11,7 @@ export default function AdminLoginPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
+  const [staffName, setStaffName] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -27,6 +28,7 @@ export default function AdminLoginPage() {
           role: "admin",
           adminId: adminId.trim(),
           password,
+          staffName: staffName.trim(),
         }),
       });
       const data = await res.json();
@@ -38,6 +40,10 @@ export default function AdminLoginPage() {
 
       if (typeof window !== "undefined") {
         localStorage.setItem("sindar_admin_session", "authenticated");
+        localStorage.setItem(
+          "sindar_admin_staff",
+          data.staffName || staffName.trim() || "Pengelola SINDAR TOBA"
+        );
       }
       router.push("/admin/dashboard");
     } catch {
@@ -133,6 +139,19 @@ export default function AdminLoginPage() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#c29d59]"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-white/75 uppercase tracking-wider block mb-1">
+                Nama Staf / Petugas Bertugas (Opsional)
+              </label>
+              <input
+                type="text"
+                placeholder="Contoh: Rani / Posman (untuk log audit)"
+                value={staffName}
+                onChange={(e) => setStaffName(e.target.value)}
+                className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#c29d59]"
+              />
             </div>
 
             <button

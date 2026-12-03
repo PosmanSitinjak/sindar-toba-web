@@ -50,6 +50,7 @@ export default function MitraScanPage() {
   });
 
   const [ownedListingIds, setOwnedListingIds] = useState<Set<string>>(new Set());
+  const [isAdminScanner, setIsAdminScanner] = useState(false);
   const [waitingTickets, setWaitingTickets] = useState<any[]>([]);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -59,28 +60,72 @@ export default function MitraScanPage() {
   const qrUploadRef = useRef<HTMLInputElement | null>(null);
   const scanLockRef = useRef(false);
 
-  // Guard scanner: wajib login sebagai Mitra terlebih dahulu
+  // Guard scanner: wajib login sebagai Mitra atau Admin SINDAR TOBA
   useEffect(() => {
-    if (typeof window !== "undefined") {
+    let active = true;
+    (async () => {
+      if (typeof window === "undefined") return;
+
       const role = localStorage.getItem("sindar_role");
       const stored = localStorage.getItem("sindar_current_mitra");
-      if (role !== "mitra" || !stored) {
-        router.replace("/mitra/login");
-        return;
+
+      if (role === "mitra" && stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (parsed && parsed.name && parsed.code) {
+            if (active) {
+              setCurrentMitra(parsed);
+              setIsAdminScanner(false);
+              setIsAuthChecked(true);
+            }
+            return;
+          }
+        } catch {
+          // Fall through to server session check
+        }
       }
 
       try {
-        const parsed = JSON.parse(stored);
-        if (parsed && parsed.name && parsed.code) {
-          setCurrentMitra(parsed);
-          setIsAuthChecked(true);
-          return;
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.authenticated && data?.session?.role === "admin") {
+            if (active) {
+              setIsAdminScanner(true);
+              setCurrentMitra({
+                name: data.session.name || "Tim Operasional Admin SINDAR TOBA",
+                code: "ADMIN-ST",
+                category: "Admin Lintas Destinasi",
+                owner: data.session.name || "Admin SINDAR TOBA",
+              });
+              setIsAuthChecked(true);
+            }
+            return;
+          }
+          if (data?.authenticated && data?.session?.role === "mitra") {
+            if (active) {
+              setIsAdminScanner(false);
+              setCurrentMitra({
+                name: data.session.name || "Mitra SINDAR TOBA",
+                code: data.session.code || "MIT-ST",
+                category: "Mitra Resmi",
+                owner: data.session.name || "Mitra",
+              });
+              setIsAuthChecked(true);
+            }
+            return;
+          }
         }
-      } catch (e) {
-        console.error(e);
+      } catch {
+        // Ignore network error
       }
-      router.replace("/mitra/login");
-    }
+
+      if (active) router.replace("/mitra/login");
+    })();
+
+    return () => {
+      active = false;
+    };
   }, [router]);
 
   const handleLogoutScanner = async () => {
@@ -88,6 +133,14 @@ export default function MitraScanPage() {
       await fetch("/api/auth/session", { method: "DELETE" });
     } catch {
       // Ignore network errors
+    }
+    if (isAdminScanner) {
+      if (typeof window !== "undefined") {
+        localStorage.removeItem("sindar_admin_session");
+        localStorage.removeItem("sindar_admin_staff");
+      }
+      router.push("/admin/login");
+      return;
     }
     logoutMitraSession();
     router.push("/mitra/login");
@@ -117,17 +170,19 @@ export default function MitraScanPage() {
     }
 
     const filterForMitra = (list: any[]) =>
-      list.filter((t) =>
-        isTicketOwnedByMitra({
-          mitraCode: currentMitra.code,
-          mitraName: currentMitra.name,
-          mitraOwner: currentMitra.owner,
-          destId: t.destinationId,
-          destName: t.destination,
-          organizerName: t.organizerName,
-          ownedListingIds: ownedSet,
-        })
-      );
+      isAdminScanner
+        ? list
+        : list.filter((t) =>
+            isTicketOwnedByMitra({
+              mitraCode: currentMitra.code,
+              mitraName: currentMitra.name,
+              mitraOwner: currentMitra.owner,
+              destId: t.destinationId,
+              destName: t.destination,
+              organizerName: t.organizerName,
+              ownedListingIds: ownedSet,
+            })
+          );
 
     let localList: any[] = [];
     if (typeof window !== "undefined") {
@@ -192,7 +247,7 @@ export default function MitraScanPage() {
     if (isAuthChecked) {
       loadWaitingTickets();
     }
-  }, [isAuthChecked, currentMitra.code]);
+  }, [isAuthChecked, currentMitra.code, isAdminScanner]);
 
   // Web camera activation toggle
   const toggleCamera = async () => {
@@ -418,16 +473,18 @@ export default function MitraScanPage() {
       return;
     }
 
-    // 3b. Enforce per-mitra ticket ownership at the gate
-    const ownsTicket = isTicketOwnedByMitra({
-      mitraCode: currentMitra.code,
-      mitraName: currentMitra.name,
-      mitraOwner: currentMitra.owner,
-      destId: target.destinationId,
-      destName: target.destination,
-      organizerName: target.organizerName,
-      ownedListingIds,
-    });
+    // 3b. Enforce per-mitra ticket ownership at the gate (Admin allowed across destinations)
+    const ownsTicket =
+      isAdminScanner ||
+      isTicketOwnedByMitra({
+        mitraCode: currentMitra.code,
+        mitraName: currentMitra.name,
+        mitraOwner: currentMitra.owner,
+        destId: target.destinationId,
+        destName: target.destination,
+        organizerName: target.organizerName,
+        ownedListingIds,
+      });
     if (!ownsTicket) {
       setTimeout(() => {
         setIsValidating(false);
@@ -496,12 +553,15 @@ export default function MitraScanPage() {
 
     if (isSupabaseConfigured && supabase) {
       try {
+        const updatePayload: Record<string, string> = {
+          status: "Selesai (Sudah Digunakan)",
+        };
+        if (!isAdminScanner) {
+          updatePayload.organizer_name = currentMitra.name;
+        }
         await supabase
           .from("tickets")
-          .update({
-            status: "Selesai (Sudah Digunakan)",
-            organizer_name: currentMitra.name,
-          })
+          .update(updatePayload)
           .eq("booking_code", target.bookingCode);
       } catch (err) {
         console.error("Supabase ticket status update error:", err);
@@ -573,11 +633,13 @@ export default function MitraScanPage() {
       <header className="bg-[#1a3a34] px-4 sm:px-6 py-4 border-b border-[#c29d59]/30 sticky top-0 z-40">
         <div className="max-w-[1280px] mx-auto flex items-center justify-between">
           <Link
-            href="/mitra/dashboard"
+            href={isAdminScanner ? "/admin/dashboard" : "/mitra/dashboard"}
             className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#c29d59] hover:text-white transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Kembali ke Dashboard Mitra</span>
+            <span>
+              {isAdminScanner ? "Kembali ke Dashboard Admin" : "Kembali ke Dashboard Mitra"}
+            </span>
           </Link>
 
           <div className="flex items-center gap-2.5">

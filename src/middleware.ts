@@ -14,8 +14,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
-  if (pathname.startsWith("/mitra/dashboard") || pathname.startsWith("/mitra/scan")) {
+  if (pathname.startsWith("/mitra/dashboard")) {
     if (!session || session.role !== "mitra") {
+      const loginUrl = new URL("/mitra/login", request.url);
+      return NextResponse.redirect(loginUrl);
+    }
+    return NextResponse.next();
+  }
+
+  if (pathname.startsWith("/mitra/scan")) {
+    if (!session || (session.role !== "mitra" && session.role !== "admin")) {
       const loginUrl = new URL("/mitra/login", request.url);
       return NextResponse.redirect(loginUrl);
     }
