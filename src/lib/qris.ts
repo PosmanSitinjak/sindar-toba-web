@@ -104,6 +104,86 @@ export function buildQrisPayload(options: QrisOptions = {}): string {
 }
 
 /**
+ * Official static QRIS EMVCo payload for SINDAR TOBA, Service (NMID: ID1026553447081).
+ * Extracted verbatim from official merchant QRIS standee.
+ */
+export const SINDAR_STATIC_QRIS_PAYLOAD =
+  "00020101021126570011ID.DANA.WWW011893600915303340771502090334077150303UMI51440014ID.CO.QRIS.WWW0215ID10265534470810303UMI5204899953033605802ID5920SINDAR TOBA, Service6015Kab. Tapanuli U61052247663040FC1";
+
+/**
+ * Converts a valid Indonesian static QRIS payload (TLV format) into a dynamic QRIS payload
+ * with fixed transaction amount (Tag 54) and recalculated CRC16-CCITT (Tag 63).
+ */
+export function convertStaticQrisToDynamic(
+  staticPayload: string,
+  amount: number
+): string {
+  const cleanAmount = Math.max(0, Math.round(Number(amount) || 0));
+  const cleaned = staticPayload.trim();
+
+  // Parse top-level EMVCo TLV tags
+  const tags: Array<{ tag: string; value: string }> = [];
+  let idx = 0;
+  while (idx + 4 <= cleaned.length) {
+    const tag = cleaned.slice(idx, idx + 2);
+    const len = parseInt(cleaned.slice(idx + 2, idx + 4), 10);
+    if (Number.isNaN(len) || idx + 4 + len > cleaned.length) break;
+    const value = cleaned.slice(idx + 4, idx + 4 + len);
+    if (tag !== "63") {
+      tags.push({ tag, value });
+    }
+    idx += 4 + len;
+  }
+
+  // Fallback if malformed
+  if (tags.length === 0) {
+    return buildQrisPayload({
+      nmid: "ID1026553447081",
+      merchantName: "SINDAR TOBA, Service",
+      city: "Kab. Tapanuli U",
+      postalCode: "22476",
+      amount: cleanAmount,
+      isStatic: cleanAmount <= 0,
+    });
+  }
+
+  let hasInsertedAmount = false;
+  const outputTags: Array<{ tag: string; value: string }> = [];
+
+  for (const item of tags) {
+    if (item.tag === "54") {
+      // Remove any pre-existing Tag 54; we insert the new one cleanly right after 53
+      continue;
+    }
+
+    if (item.tag === "01") {
+      outputTags.push({ tag: "01", value: cleanAmount > 0 ? "12" : "11" });
+      continue;
+    }
+
+    if (item.tag === "58" && cleanAmount > 0 && !hasInsertedAmount) {
+      outputTags.push({ tag: "54", value: cleanAmount.toString() });
+      hasInsertedAmount = true;
+    }
+
+    outputTags.push(item);
+
+    if (item.tag === "53" && cleanAmount > 0 && !hasInsertedAmount) {
+      outputTags.push({ tag: "54", value: cleanAmount.toString() });
+      hasInsertedAmount = true;
+    }
+  }
+
+  if (cleanAmount > 0 && !hasInsertedAmount) {
+    outputTags.push({ tag: "54", value: cleanAmount.toString() });
+  }
+
+  const body = outputTags.map((t) => formatTag(t.tag, t.value)).join("");
+  const payloadWithCrcTag = `${body}6304`;
+  return payloadWithCrcTag + calculateCrc16(payloadWithCrcTag);
+}
+
+/**
  * Generates high-resolution QR code data URL (PNG)
  */
 export async function generateQrDataUrl(
@@ -113,7 +193,7 @@ export async function generateQrDataUrl(
   try {
     return await QRCode.toDataURL(text, {
       width,
-      margin: 1,
+      margin: 2,
       color: {
         dark: "#1a1a1a",
         light: "#ffffff",
@@ -124,4 +204,16 @@ export async function generateQrDataUrl(
     console.error("QR Code generation error:", err);
     return "";
   }
+}
+
+/**
+ * Generates the official SINDAR TOBA dynamic QRIS image data URL
+ * with the exact transaction amount pre-encoded (auto-filled when scanned).
+ */
+export async function generateDynamicQrisDataUrl(
+  amount: number,
+  width: number = 420
+): Promise<string> {
+  const payload = convertStaticQrisToDynamic(SINDAR_STATIC_QRIS_PAYLOAD, amount);
+  return generateQrDataUrl(payload, width);
 }
