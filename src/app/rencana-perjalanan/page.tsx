@@ -53,6 +53,7 @@ export default function RencanaPerjalananPage() {
   const styleLabelMap: Record<string, string> = {
     budaya: "Budaya & Geosite",
     alam: "Eksplorasi Alam & Bukit",
+    petualangan: "Petualangan & Geosite",
     kuliner: "Kuliner & Tenun Ulos",
     santai: "Retret & Homestay Danau",
   };
@@ -208,7 +209,7 @@ export default function RencanaPerjalananPage() {
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">
       <Navbar />
 
-      <main className="flex-grow pb-24 lg:pb-0">
+      <main className="flex-grow pb-28 lg:pb-12">
         {/* Header Container */}
         <section className="bg-[#1a3a34] text-white pt-12 pb-16 sm:pt-16 sm:pb-20 px-4 sm:px-6 lg:px-8 border-b border-[#c29d59]/30 relative overflow-hidden">
           <div className="max-w-[1280px] mx-auto relative z-10 flex flex-col items-center text-center">
@@ -486,15 +487,17 @@ export default function RencanaPerjalananPage() {
       </main>
 
       {/* Mobile Floating Bottom Booking Action Bar */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3.5 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-lg">
-        <div>
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3.5 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between gap-3 lg:hidden shadow-lg">
+        <div className="min-w-0">
           <span className="text-[10px] text-[#575e5b] block">Estimasi Paket ({duration})</span>
-          <span className="font-cinzel text-lg font-bold text-[#1a3a34]">Rp 3.180.000</span>
+          <span className="font-cinzel text-base sm:text-lg font-bold text-[#1a3a34] truncate block">
+            Rp {totalEstimatedCost.toLocaleString("id-ID")}
+          </span>
         </div>
         <button
           type="button"
           onClick={() => setIsPaymentModalOpen(true)}
-          className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
+          className="px-5 sm:px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 shrink-0 active:scale-95"
         >
           <span>Pesan Sekarang</span>
           <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
@@ -502,7 +505,7 @@ export default function RencanaPerjalananPage() {
       </div>
 
       {plannerToast && (
-        <div className="fixed bottom-5 right-5 z-50 bg-[#1a3a34] text-white px-4 py-3 rounded-xl shadow-lg border border-[#c5a059]/40 flex items-center gap-2.5 text-[12px] font-medium max-w-sm">
+        <div className="fixed bottom-24 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 bg-[#1a3a34] text-white px-4 py-3 rounded-xl shadow-lg border border-[#c5a059]/40 flex items-center gap-2.5 text-[12px] font-medium sm:max-w-sm">
           <Sparkles className="w-4 h-4 text-[#c5a059] shrink-0" />
           <span>{plannerToast}</span>
         </div>

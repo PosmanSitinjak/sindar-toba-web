@@ -133,7 +133,7 @@ export default function JelajahiPage() {
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative z-20">
           <div className="bg-white border border-[#e8e2d9] rounded-2xl p-3 sm:p-4 shadow-lg flex flex-col md:flex-row items-stretch md:items-center gap-3">
             {/* Search Input */}
-            <div className="relative flex-grow">
+            <div className="relative flex-grow min-w-0">
               <Search className="w-4 h-4 text-[#575e5b] absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -193,13 +193,13 @@ export default function JelajahiPage() {
 
         {/* Listing Grid */}
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-20">
-          <div className="flex items-center justify-between mb-5 text-[12.5px] sm:text-[13px] text-[#575e5b]">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5 text-[12.5px] sm:text-[13px] text-[#575e5b]">
             <span>
               Menampilkan <strong className="text-[#1a3a34]">{filteredListings.length}</strong> hasil kurasi resmi
             </span>
             <button
               onClick={() => setIsMapModalOpen(true)}
-              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122421] text-[#c29d59] hover:text-white text-[11.5px] font-semibold transition-all shadow-sm active:scale-95"
+              className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122421] text-[#c29d59] hover:text-white text-[11.5px] font-semibold transition-all shadow-sm active:scale-95 shrink-0"
             >
               <MapIcon className="w-3.5 h-3.5 text-[#c29d59]" />
               <span>Buka Mode Peta Kaldera</span>

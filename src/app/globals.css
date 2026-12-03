@@ -10,6 +10,7 @@
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
 }
 
 body {
@@ -65,11 +66,4 @@ body {
   width: 100%;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
-}
-
-/* Touch-friendly tap targets */
-@media (max-width: 640px) {
-  button, a {
-    min-height: 36px;
-  }
 }

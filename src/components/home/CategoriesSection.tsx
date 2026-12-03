@@ -82,15 +82,15 @@ export default function CategoriesSection() {
           </Link>
         </div>
 
-        {/* Responsive Grid: 2 cols on mobile, 3 on tablet, 5 on desktop */}
-        <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-5">
+        {/* Responsive Grid: 1 col very small, 2 cols on mobile, 3 on tablet, 5 on desktop */}
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-5">
           {categories.map((cat) => {
             const Icon = cat.icon;
             return (
               <Link
                 key={cat.id}
                 href={cat.href}
-                className="group bg-white border border-[#e8e2d9] hover:border-[#c29d59] rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-300 hover:shadow-lg hover:-translate-y-1"
+                className="group bg-white border border-[#e8e2d9] hover:border-[#c29d59] rounded-2xl p-4 sm:p-5 flex flex-col justify-between transition-all duration-300 hover:shadow-lg hover:-translate-y-1 last:min-[420px]:col-span-2 md:last:col-span-1"
               >
                 <div>
                   <div

@@ -81,21 +81,21 @@ export default function PartnerInvitationSection() {
           </div>
 
           <div className="space-y-3.5 text-[12.5px]">
-            <div className="flex justify-between items-center py-1.5 border-b border-white/10">
-              <span className="text-white/70">Kategori</span>
-              <span className="font-semibold text-[#c29d59]">Homestay, Tour, UMKM</span>
+            <div className="flex justify-between items-center gap-3 py-1.5 border-b border-white/10">
+              <span className="text-white/70 shrink-0">Kategori</span>
+              <span className="font-semibold text-[#c29d59] text-right">Homestay, Tour, UMKM</span>
             </div>
-            <div className="flex justify-between items-center py-1.5 border-b border-white/10">
-              <span className="text-white/70">Verifikasi</span>
-              <span className="font-semibold">Maks. 1 x 24 Jam</span>
+            <div className="flex justify-between items-center gap-3 py-1.5 border-b border-white/10">
+              <span className="text-white/70 shrink-0">Verifikasi</span>
+              <span className="font-semibold text-right">Maks. 1 x 24 Jam</span>
             </div>
-            <div className="flex justify-between items-center py-1.5 border-b border-white/10">
-              <span className="text-white/70">Biaya Daftar</span>
-              <span className="font-semibold text-emerald-400">Gratis (0 IDR)</span>
+            <div className="flex justify-between items-center gap-3 py-1.5 border-b border-white/10">
+              <span className="text-white/70 shrink-0">Biaya Daftar</span>
+              <span className="font-semibold text-emerald-400 text-right">Gratis (0 IDR)</span>
             </div>
-            <div className="flex justify-between items-center py-1.5">
-              <span className="text-white/70">Dukungan</span>
-              <span className="font-semibold">Pendampingan Tim SINDAR TOBA</span>
+            <div className="flex justify-between items-center gap-3 py-1.5">
+              <span className="text-white/70 shrink-0">Dukungan</span>
+              <span className="font-semibold text-right">Pendampingan Tim SINDAR TOBA</span>
             </div>
           </div>
         </div>

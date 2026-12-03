@@ -100,7 +100,7 @@ export default function CulinarySection() {
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-[#e8e2d9]/60 flex items-center justify-between">
+                <div className="pt-3 border-t border-[#e8e2d9]/60 flex items-center justify-between gap-2">
                   <div>
                     <span className="text-[10px] text-[#575e5b] block">Harga</span>
                     <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">

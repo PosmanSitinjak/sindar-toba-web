@@ -651,7 +651,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
       {/* Floating Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 max-w-md bg-[#1a3a34] text-white px-5 py-3.5 rounded-2xl shadow-xl border border-[#c29d59]/40 flex items-center gap-3 animate-bounce">
+        <div className="fixed bottom-24 lg:bottom-6 left-4 right-4 sm:left-auto sm:right-6 z-50 sm:max-w-md bg-[#1a3a34] text-white px-4 sm:px-5 py-3.5 rounded-2xl shadow-xl border border-[#c29d59]/40 flex items-center gap-3 animate-bounce">
           <CheckCircle2 className="w-5 h-5 text-[#c29d59] shrink-0" />
           <p className="text-[12.5px] font-medium leading-snug">{toastMessage}</p>
           <button
@@ -758,34 +758,34 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             {/* Secondary Images on Desktop */}
             <div className="hidden md:flex flex-col gap-3 h-full">
               <div
-                onClick={() => setActivePhotoIdx(1)}
-                className="h-1/2 relative group overflow-hidden cursor-pointer"
+                onClick={() => setActivePhotoIdx(1 % Math.max(1, photos.length))}
+                className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
               >
                 <img
-                  src={photos[1]}
-                  alt="Panorama Holbung"
+                  src={photos[1 % photos.length] || photos[0]}
+                  alt={`${currentDest.title} — sudut 2`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
               <div
-                onClick={() => setActivePhotoIdx(2)}
-                className="h-1/2 relative group overflow-hidden cursor-pointer"
+                onClick={() => setActivePhotoIdx(2 % Math.max(1, photos.length))}
+                className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
               >
                 <img
-                  src={photos[2]}
-                  alt="Danau Toba dari Holbung"
+                  src={photos[2 % photos.length] || photos[0]}
+                  alt={`${currentDest.title} — sudut 3`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
             </div>
 
             <div
-              onClick={() => setActivePhotoIdx(3)}
-              className="hidden md:block h-full relative group overflow-hidden cursor-pointer"
+              onClick={() => setActivePhotoIdx(3 % Math.max(1, photos.length))}
+              className="hidden md:block h-full relative group overflow-hidden cursor-pointer bg-slate-100"
             >
               <img
-                src={photos[3]}
-                alt="Sunset di Holbung"
+                src={photos[3 % photos.length] || photos[1] || photos[0]}
+                alt={`${currentDest.title} — sudut 4`}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
               />
             </div>

@@ -70,7 +70,7 @@ export default function HeroSection() {
       {/* Main Container */}
       <div className="relative z-10 max-w-[1280px] w-full mx-auto px-4 sm:px-6 lg:px-8 flex flex-col items-center text-center">
         {/* Cultural Geo Tag & Brand Seal */}
-        <div className="mb-4 sm:mb-6 inline-flex items-center gap-2.5 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-[#c29d59]/40 shadow-sm">
+        <div className="mb-4 sm:mb-6 inline-flex items-center gap-2 sm:gap-2.5 px-3 sm:px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-[#c29d59]/40 shadow-sm max-w-full">
           <div className="w-6 h-6 rounded-full overflow-hidden bg-white p-0.5 shrink-0 flex items-center justify-center">
             <Image
               src="/logo.png"
@@ -80,7 +80,7 @@ export default function HeroSection() {
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="font-cinzel text-[10px] sm:text-[11px] font-semibold tracking-[1.5px] sm:tracking-[2.5px] text-white uppercase">
+          <span className="font-cinzel text-[9.5px] sm:text-[11px] font-semibold tracking-[1px] sm:tracking-[2.5px] text-white uppercase leading-tight">
             Kaldera Vulkanik UNESCO Global Geopark
           </span>
         </div>
@@ -110,7 +110,7 @@ export default function HeroSection() {
             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full"
           >
             {/* Field 1: Kawasan */}
-            <div className="flex-1 px-4 py-2 sm:py-2.5 text-left rounded-xl sm:rounded-full hover:bg-black/5 transition-colors">
+            <div className="flex-1 min-w-0 px-3 sm:px-4 py-2 sm:py-2.5 text-left rounded-xl sm:rounded-full hover:bg-black/5 transition-colors">
               <label className="flex items-center gap-1.5 text-[10px] font-bold tracking-[1.5px] text-[#b8653a] uppercase">
                 <MapPin className="w-3.5 h-3.5 text-[#b8653a]" />
                 Kawasan Destinasi
@@ -134,7 +134,7 @@ export default function HeroSection() {
             <div className="hidden sm:block w-px h-8 bg-[#e8e2d9]" />
 
             {/* Field 2: Kategori */}
-            <div className="flex-1 px-4 py-2 sm:py-2.5 text-left rounded-xl sm:rounded-full hover:bg-black/5 transition-colors">
+            <div className="flex-1 min-w-0 px-3 sm:px-4 py-2 sm:py-2.5 text-left rounded-xl sm:rounded-full hover:bg-black/5 transition-colors">
               <label className="flex items-center gap-1.5 text-[10px] font-bold tracking-[1.5px] text-[#3d6b75] uppercase">
                 <Compass className="w-3.5 h-3.5 text-[#3d6b75]" />
                 Kategori Pengalaman
