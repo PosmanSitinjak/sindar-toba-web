@@ -4,27 +4,27 @@ import { Award, Compass, HeartHandshake, ShieldCheck } from "lucide-react";
 export default function TrustBannerSection() {
   const stats = [
     {
-      value: "150+",
-      label: "Mitra UMKM Terkurasi",
-      description: "Penenun ulos, pemandu lokal, & homestay",
+      value: "8 Kab.",
+      label: "Lingkar Kaldera Toba",
+      description: "Jejaring rute wisata, pemandu, & homestay setempat",
       icon: HeartHandshake,
     },
     {
-      value: "45+",
-      label: "Geosite UNESCO Resmi",
-      description: "Destinasi geologis & cagar budaya terlindungi",
+      value: "16+ Site",
+      label: "Geosite & Cagar Budaya",
+      description: "Katalog destinasi Kaldera Toba Terpadu & Terverifikasi",
       icon: Compass,
     },
     {
-      value: "98.4%",
-      label: "Tingkat Kepuasan",
-      description: "Berdasarkan ulasan wisatawan terverifikasi",
+      value: "QRIS",
+      label: "Pembayaran Terverifikasi",
+      description: "Transaksi langsung ke rekening resmi SINDAR TOBA",
       icon: Award,
     },
     {
       value: "100%",
       label: "Otentik & Terpercaya",
-      description: "Sistem reservasi aman dengan Escrow SINDAR TOBA",
+      description: "E-Tiket QR & pendampingan penuh tim SINDAR TOBA",
       icon: ShieldCheck,
     },
   ];

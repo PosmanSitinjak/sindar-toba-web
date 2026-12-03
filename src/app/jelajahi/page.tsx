@@ -26,6 +26,16 @@ export default function JelajahiPage() {
   const [listings, setListings] = useState<Destination[]>(fallbackDestinations);
 
   useEffect(() => {
+    if (typeof window !== "undefined") {
+      const params = new URLSearchParams(window.location.search);
+      const kat = (params.get("kategori") || "").toLowerCase().trim();
+      if (kat === "destinasi" || kat === "alam") setSelectedCategory("Geosite Alam");
+      else if (kat === "budaya") setSelectedCategory("Warisan Budaya");
+      else if (kat === "kuliner") setSelectedCategory("Kuliner Khas");
+      else if (kat === "kriya" || kat === "tenun") setSelectedCategory("Kriya & Tenun");
+      else if (kat === "penginapan" || kat === "homestay") setSelectedCategory("Homestay & Villa");
+    }
+
     const loadDestinations = () => {
       fetchDestinations().then((data) => {
         if (data && data.length > 0) {
@@ -61,17 +71,42 @@ export default function JelajahiPage() {
     "Karo (Tongging)",
   ];
 
-  const filteredListings = listings.filter((item) => {
-    const matchSearch =
-      item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchCategory =
-      selectedCategory === "Semua" || item.category === selectedCategory;
-    const matchRegency =
-      selectedRegency === "Semua Kabupaten" ||
-      item.regency.toLowerCase().includes(selectedRegency.toLowerCase().replace(" (balige)", "").replace(" (parapat)", "").replace(" (tongging)", ""));
-    return matchSearch && matchCategory && matchRegency;
-  });
+  const parsePriceNumber = (priceStr: string) => {
+    if (!priceStr || priceStr.toLowerCase() === "free" || priceStr.toLowerCase() === "gratis") {
+      return 0;
+    }
+    return parseInt(priceStr.replace(/\D/g, ""), 10) || 0;
+  };
+
+  const filteredListings = listings
+    .filter((item) => {
+      const matchSearch =
+        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.subregion.toLowerCase().includes(searchQuery.toLowerCase());
+      const matchCategory =
+        selectedCategory === "Semua" ||
+        item.category === selectedCategory ||
+        (selectedCategory === "Homestay & Villa" &&
+          item.category.toLowerCase().includes("homestay"));
+      const matchRegency =
+        selectedRegency === "Semua Kabupaten" ||
+        item.regency
+          .toLowerCase()
+          .includes(
+            selectedRegency
+              .toLowerCase()
+              .replace(" (balige)", "")
+              .replace(" (parapat)", "")
+              .replace(" (tongging)", "")
+          );
+      return matchSearch && matchCategory && matchRegency;
+    })
+    .sort((a, b) => {
+      if (sortBy === "rating") return (b.rating || 0) - (a.rating || 0);
+      if (sortBy === "price-asc") return parsePriceNumber(a.price) - parsePriceNumber(b.price);
+      return (b.reviews || 0) - (a.reviews || 0);
+    });
 
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">

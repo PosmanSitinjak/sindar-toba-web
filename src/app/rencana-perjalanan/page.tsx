@@ -24,6 +24,95 @@ export default function RencanaPerjalananPage() {
   const [groupType, setGroupType] = useState("pasangan");
   const [budgetLevel, setBudgetLevel] = useState("nyaman");
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
+  const [plannerToast, setPlannerToast] = useState<string | null>(null);
+
+  const showPlannerToast = (msg: string) => {
+    setPlannerToast(msg);
+    setTimeout(() => setPlannerToast(null), 4000);
+  };
+
+  const daysMap: Record<string, number> = {
+    "2D1N": 2,
+    "3D2N": 3,
+    "4D3N": 4,
+    "5D4N": 5,
+  };
+  const participantsMap: Record<string, number> = {
+    solo: 1,
+    pasangan: 2,
+    keluarga: 4,
+    rombongan: 8,
+  };
+  const tierMultiplierMap: Record<string, number> = {
+    hemat: 0.72,
+    nyaman: 1,
+    premium: 1.48,
+    kustom: 1.15,
+  };
+  const styleLabelMap: Record<string, string> = {
+    budaya: "Budaya & Geosite",
+    alam: "Eksplorasi Alam & Bukit",
+    kuliner: "Kuliner & Tenun Ulos",
+    santai: "Retret & Homestay Danau",
+  };
+
+  const daysCount = daysMap[duration] || 3;
+  const nightsCount = Math.max(1, daysCount - 1);
+  const participantsCount = participantsMap[groupType] || 2;
+  const tierMultiplier = tierMultiplierMap[budgetLevel] || 1;
+  const geositeCount = daysCount * 2;
+
+  const ticketCost = daysCount * 30000 * participantsCount;
+  const transportCost =
+    Math.round((daysCount * 550000 * (participantsCount > 5 ? 1.45 : 1) * tierMultiplier) / 10000) * 10000;
+  const stayCost =
+    Math.round((nightsCount * Math.ceil(participantsCount / 2) * 450000 * tierMultiplier) / 10000) * 10000;
+  const experienceCost =
+    Math.round((125000 * participantsCount * (tierMultiplier > 1 ? 1.15 : 1)) / 5000) * 5000;
+  const guideCost =
+    Math.round((daysCount * 100000 * (budgetLevel === "hemat" ? 0.7 : 1)) / 10000) * 10000;
+
+  const totalEstimatedCost = ticketCost + transportCost + stayCost + experienceCost + guideCost;
+  const perPersonEstimatedCost = Math.round(totalEstimatedCost / participantsCount);
+
+  const handleSaveAndShareItinerary = async () => {
+    const itineraryId = `itinerary-${duration.toLowerCase()}-${travelStyle}-${groupType}`;
+    const styleTitle = styleLabelMap[travelStyle] || "Eksplorasi Kaldera";
+    const newItinerary = {
+      id: itineraryId,
+      duration,
+      title: `Rute Kaldera Toba: ${styleTitle}`,
+      route: "Parapat → Samosir → Tomok → Pangururan → Balige",
+      estimatedCost: `Rp ${totalEstimatedCost.toLocaleString("id-ID")}`,
+    };
+
+    if (typeof window !== "undefined") {
+      try {
+        const existing = JSON.parse(localStorage.getItem("sindar_itineraries") || "[]");
+        const list = Array.isArray(existing) ? existing : [];
+        const filtered = list.filter((it: any) => it.id !== itineraryId);
+        localStorage.setItem("sindar_itineraries", JSON.stringify([newItinerary, ...filtered]));
+      } catch (err) {
+        console.error(err);
+      }
+
+      const shareUrl = window.location.href;
+      try {
+        if (navigator.share) {
+          await navigator.share({
+            title: `${newItinerary.title} (${duration}) — SINDAR TOBA`,
+            url: shareUrl,
+          });
+        } else if (navigator.clipboard) {
+          await navigator.clipboard.writeText(shareUrl);
+        }
+      } catch {
+        // Ignore clipboard/share cancel
+      }
+    }
+
+    showPlannerToast("Itinerary disimpan ke Dashboard (Itinerary Saya) & tautan siap dibagikan!");
+  };
 
   const dayPlans = [
     {
@@ -267,7 +356,7 @@ export default function RencanaPerjalananPage() {
                   </p>
                 </div>
                 <button
-                  onClick={() => alert("Itinerary berhasil disimpan ke akun Anda!")}
+                  onClick={handleSaveAndShareItinerary}
                   className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#e8e2d9] bg-white text-[11.5px] font-semibold text-[#1a3a34] hover:bg-[#1a3a34] hover:text-white transition-colors active:scale-95"
                 >
                   <Share2 className="w-3.5 h-3.5" />
@@ -333,32 +422,36 @@ export default function RencanaPerjalananPage() {
 
               <div className="space-y-2.5 py-3 border-t border-b border-[#e8e2d9] text-[12px] text-[#575e5b]">
                 <div className="flex justify-between">
-                  <span>Tiket Masuk 6 Geosite & Cagar</span>
-                  <span className="font-semibold text-[#1a3a34]">Rp 180.000</span>
+                  <span>Tiket Masuk {geositeCount} Geosite & Cagar ({participantsCount} org)</span>
+                  <span className="font-semibold text-[#1a3a34]">Rp {ticketCost.toLocaleString("id-ID")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Sewa Mobil + Driver + BBM (3 Hari)</span>
-                  <span className="font-semibold text-[#1a3a34]">Rp 1.650.000</span>
+                  <span>Sewa Mobil + Driver + BBM ({daysCount} Hari)</span>
+                  <span className="font-semibold text-[#1a3a34]">Rp {transportCost.toLocaleString("id-ID")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Homestay Tradisional (2 Malam)</span>
-                  <span className="font-semibold text-[#1a3a34]">Rp 900.000</span>
+                  <span>
+                    {budgetLevel === "premium" ? "Resort / Villa Danau" : "Homestay Tradisional"} ({nightsCount} Malam)
+                  </span>
+                  <span className="font-semibold text-[#1a3a34]">Rp {stayCost.toLocaleString("id-ID")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Tur Perahu Solu Bolon Tuk-tuk</span>
-                  <span className="font-semibold text-[#1a3a34]">Rp 250.000</span>
+                  <span>Tur Perahu Solu Bolon & Pengalaman Lokal</span>
+                  <span className="font-semibold text-[#1a3a34]">Rp {experienceCost.toLocaleString("id-ID")}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Pemandu Cerita Adat Lokal</span>
-                  <span className="font-semibold text-[#1a3a34]">Rp 200.000</span>
+                  <span>Pemandu Cerita Adat Lokal ({daysCount} Hari)</span>
+                  <span className="font-semibold text-[#1a3a34]">Rp {guideCost.toLocaleString("id-ID")}</span>
                 </div>
 
                 <div className="pt-3 border-t border-[#e8e2d9]/60 flex justify-between items-baseline text-[13px] sm:text-[14px] font-bold text-[#1a3a34]">
                   <span>Total Estimasi</span>
                   <div className="text-right">
-                    <span className="font-cinzel text-lg sm:text-xl text-[#1a3a34] block">Rp 3.180.000</span>
+                    <span className="font-cinzel text-lg sm:text-xl text-[#1a3a34] block">
+                      Rp {totalEstimatedCost.toLocaleString("id-ID")}
+                    </span>
                     <span className="text-[10px] text-[#575e5b] font-normal">
-                      (± Rp 1.590.000 / orang untuk 2 peserta)
+                      (± Rp {perPersonEstimatedCost.toLocaleString("id-ID")} / orang untuk {participantsCount} peserta)
                     </span>
                   </div>
                 </div>
@@ -408,6 +501,13 @@ export default function RencanaPerjalananPage() {
         </button>
       </div>
 
+      {plannerToast && (
+        <div className="fixed bottom-5 right-5 z-50 bg-[#1a3a34] text-white px-4 py-3 rounded-xl shadow-lg border border-[#c5a059]/40 flex items-center gap-2.5 text-[12px] font-medium max-w-sm">
+          <Sparkles className="w-4 h-4 text-[#c5a059] shrink-0" />
+          <span>{plannerToast}</span>
+        </div>
+      )}
+
       <PaymentModal
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
@@ -417,10 +517,15 @@ export default function RencanaPerjalananPage() {
           geositeLabel: "Paket Wisata Terpadu",
           visitDate: new Date().toISOString().split("T")[0],
           visitTime: `${duration} • Fleksibel`,
-          visitorsCount: groupType === "solo" ? 1 : groupType === "pasangan" ? 2 : 4,
-          visitorsLabel: groupType === "solo" ? "1 Peserta" : groupType === "pasangan" ? "2 Peserta" : "3-5 Peserta",
-          addons: ["6 Geosite", "Transportasi + Driver", "Homestay 2 Malam", "Tur Solu Bolon"],
-          totalAmount: 3180000,
+          visitorsCount: participantsCount,
+          visitorsLabel: `${participantsCount} Peserta`,
+          addons: [
+            `${geositeCount} Geosite`,
+            `Transportasi + Driver ${daysCount} Hari`,
+            `Akomodasi ${nightsCount} Malam`,
+            "Tur Solu Bolon & Pemandu",
+          ],
+          totalAmount: totalEstimatedCost,
           location: "Kawasan Kaldera Danau Toba",
           organizerName: "Concierge Resmi SINDAR TOBA",
           organizerPhone: "6281373517459",

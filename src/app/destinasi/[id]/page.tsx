@@ -329,14 +329,24 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         setUserName(savedName);
       }
 
-      // Load persisted reviews if available
+      // Load persisted reviews per destination if available
       try {
-        const stored = localStorage.getItem("sindar_reviews_holbung");
+        const stored = localStorage.getItem(`sindar_reviews_${destId}`);
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
             setReviews(parsed);
           }
+        }
+      } catch (e) {
+        console.error(e);
+      }
+
+      // Sync wishlist state from localStorage
+      try {
+        const storedWishlist = JSON.parse(localStorage.getItem("sindar_wishlist") || "[]");
+        if (Array.isArray(storedWishlist)) {
+          setIsWishlisted(storedWishlist.some((item: any) => item.id === destId));
         }
       } catch (e) {
         console.error(e);
@@ -394,10 +404,61 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   const [newComment, setNewComment] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [likedReviews, setLikedReviews] = useState<{ [id: string]: boolean }>({});
+  const [isWishlisted, setIsWishlisted] = useState(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 4000);
+  };
+
+  const handleShareDestination = async () => {
+    const shareUrl = typeof window !== "undefined" ? window.location.href : "";
+    const shareTitle = `${currentDest.title} — SINDAR TOBA`;
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share({ title: shareTitle, url: shareUrl });
+        showToast(`Tautan ${currentDest.title} berhasil dibagikan!`);
+        return;
+      } catch {
+        // Fallback to clipboard copy if share sheet dismissed or unsupported
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      showToast(`Tautan ${currentDest.title} berhasil disalin ke clipboard!`);
+    } catch {
+      showToast(`Salin tautan di address bar untuk membagikan ${currentDest.title}.`);
+    }
+  };
+
+  const handleToggleWishlist = () => {
+    if (typeof window === "undefined") return;
+    try {
+      const targetId = currentDest.id || destId;
+      const existing = JSON.parse(localStorage.getItem("sindar_wishlist") || "[]");
+      const list = Array.isArray(existing) ? existing : [];
+      const alreadySaved = list.some((item: any) => item.id === targetId);
+      let updatedList;
+      if (alreadySaved) {
+        updatedList = list.filter((item: any) => item.id !== targetId);
+        setIsWishlisted(false);
+        showToast(`${currentDest.title} dihapus dari daftar simpan.`);
+      } else {
+        const newEntry = {
+          id: targetId,
+          name: currentDest.title,
+          region: currentDest.location,
+          price: `Rp ${currentDest.basePrice.toLocaleString("id-ID")}${currentDest.priceUnit || ""}`,
+          image: (currentDest.photos && currentDest.photos[0]) || "/images/destinations/bukit-holbung.jpg",
+        };
+        updatedList = [newEntry, ...list];
+        setIsWishlisted(true);
+        showToast(`${currentDest.title} disimpan ke Wishlist Anda!`);
+      }
+      localStorage.setItem("sindar_wishlist", JSON.stringify(updatedList));
+    } catch {
+      showToast("Gagal memperbarui daftar simpan destinasi.");
+    }
   };
 
   const handleReviewSubmit = (e: React.FormEvent) => {
@@ -421,7 +482,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     const updated = [newRev, ...reviews];
     setReviews(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem("sindar_reviews_holbung", JSON.stringify(updated));
+      localStorage.setItem(`sindar_reviews_${destId}`, JSON.stringify(updated));
     }
 
     setNewComment("");
@@ -505,18 +566,22 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
           <div className="flex items-center gap-2">
             <button
-              onClick={() => alert("Tautan Bukit Holbung berhasil disalin ke clipboard!")}
+              onClick={handleShareDestination}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] bg-white hover:border-[#1a3a34] text-[#1a3a34] transition-colors text-[11.5px]"
             >
               <Share2 className="w-3.5 h-3.5" />
               <span>Bagikan</span>
             </button>
             <button
-              onClick={() => alert("Bukit Holbung disimpan ke daftar destinasi favorit!")}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] bg-white hover:border-red-400 text-[#1a3a34] transition-colors text-[11.5px]"
+              onClick={handleToggleWishlist}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border transition-colors text-[11.5px] ${
+                isWishlisted
+                  ? "border-red-300 bg-red-50 text-red-700"
+                  : "border-[#e8e2d9] bg-white hover:border-red-400 text-[#1a3a34]"
+              }`}
             >
-              <Heart className="w-3.5 h-3.5 text-red-500" />
-              <span>Simpan</span>
+              <Heart className={`w-3.5 h-3.5 text-red-500 ${isWishlisted ? "fill-red-500" : ""}`} />
+              <span>{isWishlisted ? "Tersimpan" : "Simpan"}</span>
             </button>
           </div>
         </div>
