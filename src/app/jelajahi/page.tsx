@@ -28,12 +28,39 @@ export default function JelajahiPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
-      const kat = (params.get("kategori") || "").toLowerCase().trim();
-      if (kat === "destinasi" || kat === "alam") setSelectedCategory("Geosite Alam");
-      else if (kat === "budaya") setSelectedCategory("Warisan Budaya");
-      else if (kat === "kuliner") setSelectedCategory("Kuliner Khas");
-      else if (kat === "kriya" || kat === "tenun") setSelectedCategory("Kriya & Tenun");
-      else if (kat === "penginapan" || kat === "homestay") setSelectedCategory("Homestay & Villa");
+      const qParam = (params.get("q") || "").trim();
+      if (qParam) setSearchQuery(qParam);
+
+      const kat = (params.get("kategori") || params.get("category") || "").toLowerCase().trim();
+      if (
+        kat === "destinasi" ||
+        kat === "alam" ||
+        kat.includes("geosite") ||
+        kat.includes("wisata alam") ||
+        kat === "paket-tur" ||
+        kat.includes("perahu") ||
+        kat.includes("solu")
+      ) {
+        setSelectedCategory("Geosite Alam");
+      } else if (kat === "budaya" || kat.includes("warisan")) {
+        setSelectedCategory("Warisan Budaya");
+      } else if (kat === "kuliner" || kat.includes("kopi")) {
+        setSelectedCategory("Kuliner Khas");
+      } else if (kat === "kriya" || kat === "tenun" || kat.includes("ulos")) {
+        setSelectedCategory("Kriya & Tenun");
+      } else if (kat === "penginapan" || kat === "homestay" || kat.includes("villa")) {
+        setSelectedCategory("Homestay & Villa");
+      }
+
+      const reg = (params.get("region") || "").toLowerCase().trim();
+      if (reg && !reg.includes("semua")) {
+        if (reg.includes("samosir")) setSelectedRegency("Samosir");
+        else if (reg.includes("parapat") || reg.includes("simalungun")) setSelectedRegency("Simalungun (Parapat)");
+        else if (reg.includes("balige") || reg.includes("tarabunga")) setSelectedRegency("Toba (Balige)");
+        else if (reg.includes("tongging") || reg.includes("sipiso") || reg.includes("karo")) setSelectedRegency("Karo (Tongging)");
+        else if (reg.includes("humbang") || reg.includes("bakkara")) setSelectedRegency("Humbang Hasundutan");
+        else if (reg.includes("tapanuli")) setSelectedRegency("Tapanuli Utara");
+      }
     }
 
     const loadDestinations = () => {

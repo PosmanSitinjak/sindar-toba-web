@@ -1,10 +1,9 @@
 "use client";
 
 import React, { useState } from "react";
-import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { MapPin, Compass, Search, Sparkles, ChevronDown } from "lucide-react";
+import { MapPin, Compass, Search } from "lucide-react";
 
 export default function HeroSection() {
   const router = useRouter();
@@ -27,14 +26,6 @@ export default function HeroSection() {
     "Kuliner Khas & Kopi Lintong",
     "Homestay Tradisional & Villa",
     "Tur Perahu & Solu Bolon",
-  ];
-
-  const quickTags = [
-    { name: "Bukit Holbung", href: "/jelajahi?q=holbung" },
-    { name: "Desa Tomok", href: "/jelajahi?q=tomok" },
-    { name: "Kopi Lintong", href: "/jelajahi?q=lintong" },
-    { name: "Homestay Batak", href: "/jelajahi?q=homestay" },
-    { name: "Tenun Ulos", href: "/pengalaman" },
   ];
 
   const handleSearch = (e: React.FormEvent) => {
@@ -163,23 +154,6 @@ export default function HeroSection() {
               <span>Eksplorasi</span>
             </button>
           </form>
-        </div>
-
-        {/* Quick Trending Tags */}
-        <div className="mt-6 sm:mt-8 flex flex-wrap items-center justify-center gap-2 text-[12px] px-2">
-          <span className="flex items-center gap-1.5 text-[#c29d59] font-semibold text-[11px] tracking-wider uppercase">
-            <Sparkles className="w-3.5 h-3.5" />
-            Populer:
-          </span>
-          {quickTags.map((tag) => (
-            <Link
-              key={tag.name}
-              href={tag.href}
-              className="px-3 py-1 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-sm border border-white/15 text-white text-[11.5px] transition-colors"
-            >
-              {tag.name}
-            </Link>
-          ))}
         </div>
       </div>
     </section>
