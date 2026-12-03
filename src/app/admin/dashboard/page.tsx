@@ -45,14 +45,20 @@ import {
   ExpenseCategory,
   ExpenseRecord,
   FEEDBACK_CATEGORIES,
-  deleteExpenseRecord,
+  deleteExpenseWithSync,
   downloadCsvFile,
+  fetchAllExpensesWithSync,
   fetchAllFeedbacksWithSync,
   generateCustomerCode,
-  getStoredExpenses,
   parseRupiah,
-  saveExpenseRecord,
+  saveExpenseWithSync,
 } from "@/lib/analytics";
+import {
+  DEFAULT_ADMIN_PARTNERS,
+  RegisteredMitraRecord,
+  fetchAllPartnersWithSync,
+  updateMitraStatusWithSync,
+} from "@/lib/mitra";
 import { openPrintableReceipt } from "@/lib/receipt";
 import { generateQrDataUrl } from "@/lib/qris";
 
@@ -260,48 +266,7 @@ export default function SuperadminDashboardPage() {
     }
   };
 
-  const [partners, setPartners] = useState([
-    {
-      id: "MTR-2026-081",
-      businessName: "Homestay Tao Silalahi",
-      owner: "Jansen Silalahi",
-      regency: "Dairi",
-      category: "Homestay Tepi Danau",
-      dateApplied: "12 Nov 2026",
-      status: "Menunggu Verifikasi",
-      nib: "91203049182",
-    },
-    {
-      id: "MTR-2026-082",
-      businessName: "Sanggar Ulos Harungguan Tarutung",
-      owner: "Inang Tiurma Hutabarat",
-      regency: "Tapanuli Utara",
-      category: "Kriya & Tenun",
-      dateApplied: "11 Nov 2026",
-      status: "Menunggu Verifikasi",
-      nib: "81920194812",
-    },
-    {
-      id: "MTR-2026-083",
-      businessName: "Tur Perahu Tradisional Solu Tipang",
-      owner: "Maruba Purba",
-      regency: "Humbang Hasundutan",
-      category: "Transportasi Danau",
-      dateApplied: "10 Nov 2026",
-      status: "Menunggu Verifikasi",
-      nib: "71029381923",
-    },
-    {
-      id: "MTR-2026-079",
-      businessName: "Homestay Rura Batak Samosir",
-      owner: "Mangatur Sitinjak",
-      regency: "Samosir",
-      category: "Homestay",
-      dateApplied: "05 Nov 2026",
-      status: "Disetujui",
-      nib: "91827361920",
-    },
-  ]);
+  const [partners, setPartners] = useState<RegisteredMitraRecord[]>(DEFAULT_ADMIN_PARTNERS);
 
   // Default empty escrow transactions for fresh state
   const defaultTransactions: any[] = [];
@@ -335,17 +300,18 @@ export default function SuperadminDashboardPage() {
 
   useEffect(() => {
     fetchFeedbacksData();
-    setExpenses(getStoredExpenses());
+    fetchAllExpensesWithSync().then((list) => setExpenses(list));
+    fetchAllPartnersWithSync().then((list) => setPartners(list));
   }, []);
 
-  const handleAddExpense = (e: React.FormEvent) => {
+  const handleAddExpense = async (e: React.FormEvent) => {
     e.preventDefault();
     const numericAmt = parseInt(expAmount.replace(/\D/g, ""), 10) || 0;
     if (!expDesc.trim() || numericAmt <= 0) {
       showToast("Lengkapi keterangan dan nominal pengeluaran yang valid.");
       return;
     }
-    const updated = saveExpenseRecord({
+    const updated = await saveExpenseWithSync({
       date: expDate,
       category: expCategory,
       description: expDesc.trim(),
@@ -356,12 +322,13 @@ export default function SuperadminDashboardPage() {
     setExpDesc("");
     setExpAmount("");
     setExpProofRef("");
-    showToast("Catatan pengeluaran operasional berhasil disimpan!");
+    showToast("Catatan pengeluaran operasional tersinkronisasi ke Cloud & Lokal!");
   };
 
-  const handleDeleteExpense = (id: string) => {
+  const handleDeleteExpense = async (id: string) => {
     if (!window.confirm("Hapus catatan pengeluaran ini?")) return;
-    setExpenses(deleteExpenseRecord(id));
+    const updated = await deleteExpenseWithSync(id);
+    setExpenses(updated);
     showToast("Catatan pengeluaran dihapus.");
   };
 
@@ -477,17 +444,15 @@ export default function SuperadminDashboardPage() {
     fetchTransactionsData();
   }, []);
 
-  const handleApprovePartner = (id: string) => {
-    setPartners(
-      partners.map((p) => (p.id === id ? { ...p, status: "Disetujui" } : p))
-    );
-    showToast(`Mitra ${id} berhasil diverifikasi dan aktif di sistem!`);
+  const handleApprovePartner = async (id: string) => {
+    const updated = await updateMitraStatusWithSync(id, "Disetujui");
+    setPartners(updated);
+    showToast(`Mitra ${id} berhasil diverifikasi dan tersinkronisasi!`);
   };
 
-  const handleRejectPartner = (id: string) => {
-    setPartners(
-      partners.map((p) => (p.id === id ? { ...p, status: "Ditolak / Perlu Revisi" } : p))
-    );
+  const handleRejectPartner = async (id: string) => {
+    const updated = await updateMitraStatusWithSync(id, "Ditolak / Perlu Revisi");
+    setPartners(updated);
     showToast(`Mitra ${id} ditandai untuk revisi dokumen NIB/KTP.`);
   };
 

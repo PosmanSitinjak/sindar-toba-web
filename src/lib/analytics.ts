@@ -405,6 +405,121 @@ export function deleteExpenseRecord(id: string): ExpenseRecord[] {
   return updated;
 }
 
+export async function saveExpenseWithSync(
+  input: Omit<ExpenseRecord, "id" | "createdAt">
+): Promise<ExpenseRecord[]> {
+  const updated = saveExpenseRecord(input);
+  const created = updated[0];
+
+  if (created && isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: created.date,
+        comment: JSON.stringify({
+          __expense__: true,
+          ...created,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase expense sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function deleteExpenseWithSync(id: string): Promise<ExpenseRecord[]> {
+  const updated = deleteExpenseRecord(id);
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __expense_delete__: true,
+          targetId: id,
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase expense delete sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function fetchAllExpensesWithSync(): Promise<ExpenseRecord[]> {
+  const localList = getStoredExpenses();
+  if (!isSupabaseConfigured || !supabase) {
+    return localList;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error || !Array.isArray(data)) {
+      return localList;
+    }
+
+    const deletedIds = new Set<string>();
+    const remoteList: ExpenseRecord[] = [];
+
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__expense_delete__ && parsed.targetId) {
+          deletedIds.add(String(parsed.targetId));
+        } else if (parsed?.__expense__ && parsed.id) {
+          remoteList.push({
+            id: String(parsed.id),
+            date: parsed.date || row.date || "-",
+            category: parsed.category || "Lainnya",
+            description: parsed.description || "-",
+            amount: Number(parsed.amount) || 0,
+            proofRef: parsed.proofRef || "-",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const mergedMap = new Map<string, ExpenseRecord>();
+    [...remoteList, ...localList].forEach((exp) => {
+      if (!deletedIds.has(exp.id) && !mergedMap.has(exp.id)) {
+        mergedMap.set(exp.id, exp);
+      }
+    });
+
+    const merged = Array.from(mergedMap.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(merged));
+      } catch {
+        // Ignore storage error
+      }
+    }
+
+    return merged;
+  } catch {
+    return localList;
+  }
+}
+
 export function parseRupiah(val: string | number | undefined): number {
   if (typeof val === "number" && !Number.isNaN(val)) return val;
   if (!val) return 0;

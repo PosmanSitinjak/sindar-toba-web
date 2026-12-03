@@ -5,6 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { registerMitraWithSync } from "@/lib/mitra";
 import {
   Building2,
   MapPin,
@@ -53,7 +54,7 @@ export default function PendaftaranMitraPage() {
     "Pakpak Bharat",
   ];
 
-  const handleNext = () => {
+  const handleNext = async () => {
     if (step < 3) setStep(step + 1);
     else {
       const generatedCode = `MIT-ST-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -63,7 +64,7 @@ export default function PendaftaranMitraPage() {
         category: formData.category,
         regency: `Kabupaten ${formData.regency}`,
         address: formData.address || "Kawasan Danau Toba",
-        phone: formData.phone || "6281234567890",
+        phone: formData.phone || "6281373517459",
         email: formData.email || "mitra@sindartoba.id",
         code: generatedCode,
         verifiedDate: "Baru Terdaftar (Mitra SINDAR TOBA)",
@@ -72,6 +73,20 @@ export default function PendaftaranMitraPage() {
         accountHolder: formData.accountHolder || formData.ownerName,
         balance: 0,
       };
+
+      await registerMitraWithSync({
+        code: generatedCode,
+        businessName: newMitra.name,
+        owner: newMitra.owner,
+        regency: formData.regency,
+        category: newMitra.category,
+        nib: formData.nikKtp || "-",
+        phone: newMitra.phone,
+        email: newMitra.email,
+        bank: newMitra.bank,
+        accountNumber: newMitra.accountNumber,
+        accountHolder: newMitra.accountHolder,
+      });
 
       if (typeof window !== "undefined") {
         try {
@@ -84,7 +99,7 @@ export default function PendaftaranMitraPage() {
       }
 
       alert(
-        `Pendaftaran Mitra Berhasil!\n\nUsaha: "${newMitra.name}"\nKode Kemitraan: ${generatedCode}\n\nAkun Anda kini telah aktif dengan akses penuh ke Dashboard Mitra & Alat Scanner Loket.`
+        `Pendaftaran Mitra Berhasil!\n\nUsaha: "${newMitra.name}"\nKode Kemitraan: ${generatedCode}\n\nData Anda telah dikirim ke tim Admin SINDAR TOBA dan Anda kini dapat mengakses Dashboard Mitra.`
       );
       router.push("/mitra/dashboard");
     }

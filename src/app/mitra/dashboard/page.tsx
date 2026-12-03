@@ -34,6 +34,8 @@ import PhotoUploadField, {
   compressImageToDataUrl,
 } from "@/components/mitra/PhotoUploadField";
 import { PRESET_MITRA_LIST } from "@/lib/mitra";
+import { unpackTicketAddons } from "@/lib/ticketMeta";
+import { fetchAllFeedbacksWithSync } from "@/lib/analytics";
 
 interface ListingItem {
   id: string;
@@ -486,54 +488,123 @@ export default function DashboardMitraPage() {
   const defaultBookings: any[] = [];
 
   const [recentBookings, setRecentBookings] = useState<any[]>(defaultBookings);
+  const [escrowPendingAmount, setEscrowPendingAmount] = useState<number>(0);
+  const [mitraSatisfaction, setMitraSatisfaction] = useState<{
+    avg: number;
+    count: number;
+  }>({ avg: 0, count: 0 });
 
-  // Sync recent bookings from LocalStorage (Demo & Testing live purchases)
+  const toWaPhone = (phone: string) => {
+    const digits = (phone || "").replace(/\D/g, "");
+    if (digits.startsWith("0")) return `62${digits.slice(1)}`;
+    return digits || "6281373517459";
+  };
+
+  // Sync bookings & revenue from Supabase + LocalStorage (excluding unverified/rejected orders from balance)
   useEffect(() => {
+    const applyBookingList = (list: any[]) => {
+      const validList = list.filter((b) => {
+        const s = (b.status || "").toLowerCase();
+        return !s.includes("ditolak") && !s.includes("batal");
+      });
+      setRecentBookings(validList);
+
+      let readyToWithdraw = 0;
+      let heldInEscrow = 0;
+
+      validList.forEach((b) => {
+        const num = parseInt((b.total || "0").replace(/\D/g, ""), 10) || 0;
+        const s = (b.status || "").toLowerCase();
+        if (s.includes("selesai") || s.includes("sudah digunakan") || s.includes("hadir")) {
+          readyToWithdraw += num;
+        } else if (s.includes("lunas") || s.includes("siap")) {
+          heldInEscrow += num;
+        }
+      });
+
+      setBalance(readyToWithdraw);
+      setEscrowPendingAmount(heldInEscrow);
+    };
+
+    let localBookings: any[] = [];
     if (typeof window !== "undefined") {
       try {
         const storedTkt = localStorage.getItem("sindar_purchased_tickets");
         if (storedTkt) {
           const parsed = JSON.parse(storedTkt);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            const mapped = parsed.map((t: any) => ({
-              code: t.bookingCode || "ST-BK-DEMO",
-              guest: t.userName || "Wisatawan",
+          if (Array.isArray(parsed)) {
+            localBookings = parsed.map((t: any) => ({
+              code: t.bookingCode || "ST-BK",
+              guest: t.customerName || t.userName || "Wisatawan",
               service: t.destination || "Layanan Mitra Toba",
               checkIn: t.date || "Hari Ini",
               guests: t.visitors || "1 Tamu",
-              total: t.totalPaid || "Rp 150.000",
-              status: t.status || "Lunas (Siap Datang)",
-              phone: "6281234567890",
+              total: t.totalPaid || "Rp 0",
+              status: t.status || "Menunggu Verifikasi Pembayaran",
+              phone: toWaPhone(t.customerPhone || ""),
             }));
-
-            setRecentBookings(mapped);
-
-            // Update balance for testing demo
-            const extraRevenue = parsed.reduce((acc: number, cur: any) => {
-              const num = parseInt((cur.totalPaid || "0").replace(/\D/g, "")) || 0;
-              return acc + num;
-            }, 0);
-            setBalance(extraRevenue);
-          } else {
-            setRecentBookings([]);
-            setBalance(0);
           }
-        } else {
-          setRecentBookings([]);
-          setBalance(0);
         }
       } catch (e) {
         console.error(e);
       }
     }
+
+    applyBookingList(localBookings);
+
+    if (isSupabaseConfigured && supabase) {
+      supabase
+        .from("tickets")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .then(({ data, error }) => {
+          if (!error && data && data.length > 0) {
+            const remoteBookings = data.map((d: any) => {
+              const { meta } = unpackTicketAddons(d.addons);
+              return {
+                code: d.booking_code,
+                guest: meta.customerName || "Wisatawan",
+                service: d.destination_name || "Layanan SINDAR TOBA",
+                checkIn: meta.visitDateDisplay || d.visit_date || "-",
+                guests: `${d.visitors || 1} Orang`,
+                total: `Rp ${Number(d.total_paid || 0).toLocaleString("id-ID")}`,
+                status: d.status || "Menunggu Verifikasi Pembayaran",
+                phone: toWaPhone(meta.customerPhone || ""),
+              };
+            });
+
+            const remoteCodes = new Set(remoteBookings.map((r: any) => r.code));
+            const merged = [
+              ...remoteBookings,
+              ...localBookings.filter((l) => !remoteCodes.has(l.code)),
+            ];
+            applyBookingList(merged);
+          }
+        });
+    }
+
+    fetchAllFeedbacksWithSync().then((fbs) => {
+      if (fbs.length > 0) {
+        const avg =
+          Math.round(
+            (fbs.reduce((s, f) => s + (f.rating || 0), 0) / fbs.length) * 10
+          ) / 10;
+        setMitraSatisfaction({ avg, count: fbs.length });
+      }
+    });
   }, []);
 
   const metrics = [
     {
-      label: "Omzet Bulan Ini",
+      label: "Saldo Siap Cair",
       value: `Rp ${balance.toLocaleString("id-ID")}`,
-      change: balance > 0 ? "+100%" : "0%",
-      desc: "saldo dompet",
+      change:
+        escrowPendingAmount > 0
+          ? `+Rp ${escrowPendingAmount.toLocaleString("id-ID")} di Escrow`
+          : balance > 0
+          ? "Sudah Check-In"
+          : "Rp 0",
+      desc: "dana tervalidasi",
       icon: DollarSign,
       color: "text-emerald-700",
       bgColor: "bg-emerald-50",
@@ -541,7 +612,10 @@ export default function DashboardMitraPage() {
     {
       label: "Reservasi Aktif",
       value: `${recentBookings.filter((b) => !b.status.toLowerCase().includes("selesai")).length} Pesanan`,
-      change: recentBookings.length > 0 ? "Menunggu Check-In" : "Belum Ada",
+      change:
+        recentBookings.filter((b) => b.status.toLowerCase().includes("lunas")).length > 0
+          ? "Siap Check-In"
+          : "Cek Status",
       desc: "di loket",
       icon: Calendar,
       color: "text-[#1a3a34]",
@@ -550,17 +624,23 @@ export default function DashboardMitraPage() {
     {
       label: "Total Wisatawan",
       value: `${recentBookings.length} Tamu`,
-      change: recentBookings.length > 0 ? `+${recentBookings.length} Tamu` : "0 Tamu",
-      desc: "bulan ini",
+      change: recentBookings.length > 0 ? `+${recentBookings.length} Pesanan` : "0 Tamu",
+      desc: "tercatat",
       icon: Users,
       color: "text-[#c29d59]",
       bgColor: "bg-[#c29d59]/10",
     },
     {
       label: "Skor Kepuasan",
-      value: "5.0 / 5.0",
-      change: "Mitra Resmi",
-      desc: "100% respons",
+      value:
+        mitraSatisfaction.count > 0
+          ? `${mitraSatisfaction.avg} / 5.0`
+          : "Belum Ada",
+      change:
+        mitraSatisfaction.count > 0
+          ? `${mitraSatisfaction.count} Ulasan`
+          : "Menunggu Ulasan",
+      desc: "pelanggan",
       icon: TrendingUp,
       color: "text-[#b8653a]",
       bgColor: "bg-[#b8653a]/10",
@@ -569,9 +649,18 @@ export default function DashboardMitraPage() {
 
   // Handle direct check-in of guest from dashboard
   const handleCheckInGuest = async (code: string) => {
+    const matched = recentBookings.find((b) => b.code === code);
+    const checkedAmt = matched
+      ? parseInt((matched.total || "0").replace(/\D/g, ""), 10) || 0
+      : 0;
+
     setRecentBookings((prev) =>
-      prev.map((b) => (b.code === code ? { ...b, status: "Selesai (Sudah Hadir)" } : b))
+      prev.map((b) => (b.code === code ? { ...b, status: "Selesai (Sudah Digunakan)" } : b))
     );
+    if (checkedAmt > 0) {
+      setBalance((prev) => prev + checkedAmt);
+      setEscrowPendingAmount((prev) => Math.max(0, prev - checkedAmt));
+    }
 
     if (isSupabaseConfigured && supabase) {
       try {
@@ -788,7 +877,11 @@ export default function DashboardMitraPage() {
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          {!bk.status.toLowerCase().includes("selesai") ? (
+                          {bk.status.toLowerCase().includes("menunggu") ? (
+                            <span className="px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-bold">
+                              Belum Diverifikasi Admin
+                            </span>
+                          ) : !bk.status.toLowerCase().includes("selesai") ? (
                             <button
                               onClick={() => handleCheckInGuest(bk.code)}
                               className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-sm active:scale-95 transition-colors"
@@ -804,9 +897,9 @@ export default function DashboardMitraPage() {
                           )}
 
                           <a
-                            href={`https://wa.me/${bk.phone}?text=Halo%20${encodeURIComponent(
+                            href={`https://wa.me/${bk.phone}?text=Horas%20${encodeURIComponent(
                               bk.guest
-                            )},%20kami%20dari%20Homestay%20Rura%20Batak`}
+                            )},%20kami%20dari%20${encodeURIComponent(business.name)}`}
                             target="_blank"
                             rel="noreferrer"
                             className="p-2 sm:p-2 rounded-xl bg-white border border-[#e8e2d9] hover:bg-emerald-50 text-emerald-700 transition-colors"

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import jsQR from "jsqr";
 import {
   QrCode,
   Camera,
@@ -21,6 +22,7 @@ import {
   Search,
   ExternalLink,
   Building2,
+  Upload,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { PRESET_MITRA_LIST } from "@/lib/mitra";
@@ -47,7 +49,11 @@ export default function MitraScanPage() {
   const [waitingTickets, setWaitingTickets] = useState<any[]>([]);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
+  const [scanHint, setScanHint] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const qrUploadRef = useRef<HTMLInputElement | null>(null);
+  const scanLockRef = useRef(false);
 
   // Sync active Mitra profile
   useEffect(() => {
@@ -169,10 +175,88 @@ export default function MitraScanPage() {
       } catch (err: any) {
         console.error("Camera access error:", err);
         setCameraError(
-          "Izin kamera belum diberikan. Anda tetap bisa menggunakan mode input kode booking atau simulasi di bawah!"
+          "Izin kamera belum diberikan. Anda tetap bisa mengunggah gambar QR atau memasukkan kode booking di bawah."
         );
       }
     }
+  };
+
+  // Real-time QR Code decoding loop from active camera stream
+  useEffect(() => {
+    if (!isCameraActive) return;
+
+    const timer = setInterval(() => {
+      if (scanLockRef.current || validationResult || isValidating) return;
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      if (!video || !canvas || video.readyState < 2 || !video.videoWidth) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      if (!ctx) return;
+
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+      const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
+        inversionAttempts: "dontInvert",
+      });
+
+      if (decoded?.data) {
+        const cleanCode = decoded.data.trim().toUpperCase();
+        if (cleanCode.length >= 4) {
+          scanLockRef.current = true;
+          setScanHint(`QR Terbaca: ${cleanCode}`);
+          setBookingCodeInput(cleanCode);
+          validateTicket(cleanCode).finally(() => {
+            setTimeout(() => {
+              scanLockRef.current = false;
+            }, 1200);
+          });
+        }
+      }
+    }, 260);
+
+    return () => clearInterval(timer);
+  }, [isCameraActive, validationResult, isValidating]);
+
+  // Decode QR from uploaded ticket image file
+  const handleQrImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setCameraError(null);
+    setScanHint(null);
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new window.Image();
+      img.onload = () => {
+        const canvas = canvasRef.current || document.createElement("canvas");
+        canvas.width = img.width;
+        canvas.height = img.height;
+        const ctx = canvas.getContext("2d", { willReadFrequently: true });
+        if (!ctx) return;
+        ctx.drawImage(img, 0, 0);
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const decoded = jsQR(imageData.data, imageData.width, imageData.height, {
+          inversionAttempts: "attemptBoth",
+        });
+
+        if (decoded?.data) {
+          const cleanCode = decoded.data.trim().toUpperCase();
+          setScanHint(`QR dari Gambar: ${cleanCode}`);
+          setBookingCodeInput(cleanCode);
+          validateTicket(cleanCode);
+        } else {
+          setCameraError(
+            "Barcode QR tidak terbaca pada gambar tersebut. Pastikan gambar jelas atau ketik Kode Booking secara manual."
+          );
+        }
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+    e.target.value = "";
   };
 
   // Cleanup camera stream on unmount
@@ -470,6 +554,9 @@ export default function MitraScanPage() {
 
           {/* Scanner Viewport Box */}
           <div className="relative w-full aspect-square max-w-[280px] sm:max-w-[320px] mx-auto bg-black/60 rounded-2xl overflow-hidden border-2 border-[#c29d59]/60 shadow-inner flex flex-col items-center justify-center">
+            {/* Hidden Canvas for jsQR Frame Decoding */}
+            <canvas ref={canvasRef} className="hidden" />
+
             {/* Live Camera Video (if active) */}
             <video
               ref={videoRef}
@@ -478,7 +565,7 @@ export default function MitraScanPage() {
               muted
             />
 
-            {/* Static Simulated Viewport (if camera off) */}
+            {/* Static Ready Viewport (if camera off) */}
             {!isCameraActive && (
               <div className="flex flex-col items-center justify-center p-6 text-center space-y-3">
                 <div className="w-16 h-16 rounded-full bg-white/10 flex items-center justify-center border border-white/20">
@@ -486,10 +573,10 @@ export default function MitraScanPage() {
                 </div>
                 <div>
                   <span className="font-semibold text-xs block text-white">
-                    Kamera Siap Digunakan
+                    Kamera Auto-Scan Siap Digunakan
                   </span>
                   <span className="text-[10.5px] text-white/60">
-                    Arahkan kamera ke QR Code pada layar HP wisatawan
+                    Arahkan kamera ke QR Code E-Tiket wisatawan untuk validasi otomatis
                   </span>
                 </div>
               </div>
@@ -505,6 +592,12 @@ export default function MitraScanPage() {
             <div className="absolute bottom-3 right-3 w-6 h-6 border-b-2 border-r-2 border-[#c29d59]" />
           </div>
 
+          {scanHint && (
+            <p className="text-[11px] text-emerald-300 text-center mt-3 bg-emerald-950/60 p-2 rounded-xl border border-emerald-500/40 font-mono">
+              {scanHint}
+            </p>
+          )}
+
           {/* Camera Error Message (if any) */}
           {cameraError && (
             <p className="text-[11px] text-amber-300 text-center mt-3 bg-amber-950/60 p-2 rounded-xl border border-amber-600/50">
@@ -512,9 +605,17 @@ export default function MitraScanPage() {
             </p>
           )}
 
-          {/* Toggle Camera Button */}
-          <div className="mt-4 flex justify-center">
+          {/* Toggle Camera & Upload QR Image Buttons */}
+          <input
+            ref={qrUploadRef}
+            type="file"
+            accept="image/*"
+            onChange={handleQrImageUpload}
+            className="hidden"
+          />
+          <div className="mt-4 flex flex-wrap justify-center gap-2.5">
             <button
+              type="button"
               onClick={toggleCamera}
               className={`px-5 py-2.5 rounded-full text-xs font-bold uppercase tracking-wider transition-all flex items-center gap-2 shadow-md active:scale-95 ${
                 isCameraActive
@@ -524,6 +625,15 @@ export default function MitraScanPage() {
             >
               <Camera className="w-4 h-4" />
               <span>{isCameraActive ? "Matikan Kamera" : "Aktifkan Kamera Scanner"}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => qrUploadRef.current?.click()}
+              className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/25 text-white text-xs font-semibold uppercase tracking-wider transition-all flex items-center gap-1.5"
+            >
+              <Upload className="w-3.5 h-3.5 text-[#c29d59]" />
+              <span>Pindai dari Gambar</span>
             </button>
           </div>
         </div>
