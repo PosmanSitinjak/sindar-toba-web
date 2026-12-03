@@ -55,9 +55,12 @@ import {
 } from "@/lib/analytics";
 import {
   DEFAULT_ADMIN_PARTNERS,
+  MitraWithdrawalRecord,
   RegisteredMitraRecord,
   fetchAllPartnersWithSync,
+  fetchAllWithdrawalsWithSync,
   updateMitraStatusWithSync,
+  updateMitraWithdrawalStatusWithSync,
 } from "@/lib/mitra";
 import { openPrintableReceipt } from "@/lib/receipt";
 import { generateQrDataUrl } from "@/lib/qris";
@@ -80,7 +83,12 @@ export default function SuperadminDashboardPage() {
     }
   }, [router]);
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {
+      // Ignore network errors on logout
+    }
     if (typeof window !== "undefined") {
       localStorage.removeItem("sindar_admin_session");
     }
@@ -278,6 +286,7 @@ export default function SuperadminDashboardPage() {
   // Feedbacks & Operational Expenses State
   const [feedbacks, setFeedbacks] = useState<CustomerFeedback[]>([]);
   const [isLoadingFeedbacks, setIsLoadingFeedbacks] = useState(false);
+  const [withdrawals, setWithdrawals] = useState<MitraWithdrawalRecord[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [expDate, setExpDate] = useState(
     () => new Date().toISOString().split("T")[0]
@@ -302,6 +311,7 @@ export default function SuperadminDashboardPage() {
     fetchFeedbacksData();
     fetchAllExpensesWithSync().then((list) => setExpenses(list));
     fetchAllPartnersWithSync().then((list) => setPartners(list));
+    fetchAllWithdrawalsWithSync().then((list) => setWithdrawals(list));
   }, []);
 
   const handleAddExpense = async (e: React.FormEvent) => {
@@ -454,6 +464,21 @@ export default function SuperadminDashboardPage() {
     const updated = await updateMitraStatusWithSync(id, "Ditolak / Perlu Revisi");
     setPartners(updated);
     showToast(`Mitra ${id} ditandai untuk revisi dokumen NIB/KTP.`);
+  };
+
+  const handleUpdateWithdrawalStatus = async (
+    w: MitraWithdrawalRecord,
+    newStatus: "Sudah Ditransfer" | "Ditolak"
+  ) => {
+    setWithdrawals((prev) =>
+      prev.map((item) => (item.id === w.id ? { ...item, status: newStatus } : item))
+    );
+    await updateMitraWithdrawalStatusWithSync(w.id, w.mitraCode, newStatus);
+    showToast(
+      newStatus === "Sudah Ditransfer"
+        ? `Pencairan ${w.id} (${w.mitraName}) ditandai Sudah Ditransfer.`
+        : `Pengajuan ${w.id} ditolak dan saldo dikembalikan ke mitra.`
+    );
   };
 
   const handleVerifyPayment = async (trxId: string) => {
@@ -1185,8 +1210,9 @@ export default function SuperadminDashboardPage() {
           </div>
         )}
 
-        {/* TAB 2: VERIFIKASI MITRA */}
+        {/* TAB 2: VERIFIKASI MITRA & PENCAIRAN DANA */}
         {activeTab === "mitra" && (
+          <div className="space-y-6">
           <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3.5 border-b border-[#e8e2d9] mb-4">
               <div>
@@ -1277,6 +1303,96 @@ export default function SuperadminDashboardPage() {
                 </div>
               ))}
             </div>
+          </div>
+
+          {/* Pengajuan Tarik Dana Mitra */}
+          <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-[#e8e2d9] mb-4">
+              <div>
+                <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block mb-0.5">
+                  Pencairan Escrow Mitra
+                </span>
+                <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                  Persetujuan Pengajuan Tarik Dana ({withdrawals.length})
+                </h3>
+              </div>
+              <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full self-start sm:self-auto">
+                Menunggu Transfer: {withdrawals.filter((w) => w.status.toLowerCase().includes("menunggu")).length}
+              </span>
+            </div>
+
+            {withdrawals.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center text-xs text-[#575e5b]">
+                Belum ada pengajuan penarikan dana dari mitra.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {withdrawals.map((w) => {
+                  const isPending = w.status.toLowerCase().includes("menunggu");
+                  const isDone = w.status.toLowerCase().includes("transfer");
+                  return (
+                    <div
+                      key={w.id}
+                      className="p-4 rounded-2xl border border-[#e8e2d9] bg-[#faf8f5] flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="font-mono text-xs font-bold text-[#1a3a34]">
+                            {w.id}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              isDone
+                                ? "bg-emerald-100 text-emerald-800"
+                                : isPending
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-red-100 text-red-800"
+                            }`}
+                          >
+                            {w.status}
+                          </span>
+                          <span className="text-[11px] text-[#575e5b]">
+                            {w.createdAt.split("T")[0]}
+                          </span>
+                        </div>
+                        <h4 className="font-newsreader text-base sm:text-lg font-semibold text-[#1a3a34]">
+                          {w.mitraName} ({w.mitraCode})
+                        </h4>
+                        <p className="text-[12px] text-[#575e5b]">
+                          Nominal: <strong className="text-[#1a3a34]">Rp {w.amount.toLocaleString("id-ID")}</strong> •{" "}
+                          {w.bank} - {w.accountNumber} (a.n. {w.accountHolder})
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isPending ? (
+                          <>
+                            <button
+                              onClick={() => handleUpdateWithdrawalStatus(w, "Sudah Ditransfer")}
+                              className="px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1 shadow-sm transition-colors active:scale-95"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Tandai Sudah Ditransfer</span>
+                            </button>
+                            <button
+                              onClick={() => handleUpdateWithdrawalStatus(w, "Ditolak")}
+                              className="px-3 py-1.5 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                            >
+                              Tolak
+                            </button>
+                          </>
+                        ) : (
+                          <span className={`text-xs font-semibold ${isDone ? "text-emerald-700" : "text-red-700"}`}>
+                            {w.status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
           </div>
         )}
 

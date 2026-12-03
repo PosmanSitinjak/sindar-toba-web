@@ -20,9 +20,9 @@ export function normalizePhone(phone: string): string {
 }
 
 export async function hashPassword(password: string): Promise<string> {
-  if (typeof window !== "undefined" && window.crypto?.subtle) {
+  if (typeof globalThis !== "undefined" && globalThis.crypto?.subtle) {
     const data = new TextEncoder().encode(`sindar-toba:${password}`);
-    const hashBuffer = await window.crypto.subtle.digest("SHA-256", data);
+    const hashBuffer = await globalThis.crypto.subtle.digest("SHA-256", data);
     return Array.from(new Uint8Array(hashBuffer))
       .map((b) => b.toString(16).padStart(2, "0"))
       .join("");

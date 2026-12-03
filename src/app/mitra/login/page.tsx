@@ -40,18 +40,40 @@ export default function MitraLoginPage() {
     setIsSubmitting(true);
 
     try {
-      const res = await verifyMitraLogin({
-        identifier,
-        password,
-        partnerCode,
+      const response = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role: "mitra",
+          identifier,
+          password,
+          partnerCode,
+        }),
       });
+      const serverData = await response.json();
 
-      if (!res.ok || !res.mitra) {
-        setErrorMessage(res.error || "Gagal masuk ke akun mitra.");
+      if (response.ok && serverData?.ok && serverData?.mitra) {
+        loginWithMitra(serverData.mitra);
         return;
       }
 
-      loginWithMitra(res.mitra);
+      // Fallback local registry check only if offline/unconfigured locally
+      if (response.status >= 500) {
+        const res = await verifyMitraLogin({ identifier, password, partnerCode });
+        if (res.ok && res.mitra) {
+          loginWithMitra(res.mitra);
+          return;
+        }
+      }
+
+      setErrorMessage(serverData?.error || "Gagal masuk ke akun mitra.");
+    } catch {
+      const res = await verifyMitraLogin({ identifier, password, partnerCode });
+      if (res.ok && res.mitra) {
+        loginWithMitra(res.mitra);
+        return;
+      }
+      setErrorMessage(res.error || "Gagal masuk ke akun mitra.");
     } finally {
       setIsSubmitting(false);
     }

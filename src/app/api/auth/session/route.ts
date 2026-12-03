@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from "next/server";
+import { verifyMitraLogin } from "@/lib/mitra";
+import {
+  SESSION_COOKIE_NAME,
+  signSessionToken,
+  verifySessionToken,
+} from "@/lib/sessionCookie";
+
+function buildSessionCookieOptions() {
+  return {
+    httpOnly: true,
+    sameSite: "lax" as const,
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 60 * 60 * 24 * 7, // 7 days
+  };
+}
+
+export async function GET(req: NextRequest) {
+  const token = req.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(token);
+  if (!session) {
+    return NextResponse.json({ authenticated: false, session: null }, { status: 401 });
+  }
+  return NextResponse.json({ authenticated: true, session });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    if (body?.role === "admin") {
+      const adminEmail = (
+        process.env.ADMIN_EMAIL ||
+        process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
+        "admin@sindartoba.id"
+      ).toLowerCase();
+      const adminPassword =
+        process.env.ADMIN_PASSWORD ||
+        process.env.NEXT_PUBLIC_ADMIN_PASSWORD ||
+        "sindartoba2026";
+
+      const cleanId = String(body.adminId || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const validId = cleanId === adminEmail || cleanId === "admin-sindartoba";
+
+      if (!validId || password !== adminPassword) {
+        return NextResponse.json(
+          { ok: false, error: "Email/ID Admin atau kata sandi tidak sesuai." },
+          { status: 401 }
+        );
+      }
+
+      const token = await signSessionToken({
+        role: "admin",
+        name: "Admin SINDAR TOBA",
+      });
+      const res = NextResponse.json({ ok: true, role: "admin" });
+      res.cookies.set(SESSION_COOKIE_NAME, token, buildSessionCookieOptions());
+      return res;
+    }
+
+    if (body?.role === "mitra") {
+      const result = await verifyMitraLogin({
+        identifier: String(body.identifier || ""),
+        password: String(body.password || ""),
+        partnerCode: String(body.partnerCode || ""),
+      });
+
+      if (!result.ok || !result.mitra) {
+        return NextResponse.json(
+          { ok: false, error: result.error || "Gagal masuk ke akun mitra." },
+          { status: 401 }
+        );
+      }
+
+      const token = await signSessionToken({
+        role: "mitra",
+        code: result.mitra.code,
+        name: result.mitra.name,
+      });
+      const res = NextResponse.json({ ok: true, role: "mitra", mitra: result.mitra });
+      res.cookies.set(SESSION_COOKIE_NAME, token, buildSessionCookieOptions());
+      return res;
+    }
+
+    return NextResponse.json({ ok: false, error: "Role tidak valid." }, { status: 400 });
+  } catch (err) {
+    console.error("Session API error:", err);
+    return NextResponse.json(
+      { ok: false, error: "Gagal memproses autentikasi server." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ ok: true });
+  res.cookies.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: 0,
+  });
+  return res;
+}

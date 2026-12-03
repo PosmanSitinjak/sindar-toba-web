@@ -38,6 +38,7 @@ import PhotoUploadField, {
 import {
   fetchMitraProfileOverridesWithSync,
   fetchMitraWithdrawalsWithSync,
+  isTicketOwnedByMitra,
   logoutMitraSession,
   MitraWithdrawalRecord,
   recordMitraWithdrawalWithSync,
@@ -163,7 +164,12 @@ export default function DashboardMitraPage() {
     }
   }, [router]);
 
-  const handleLogoutMitra = () => {
+  const handleLogoutMitra = async () => {
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {
+      // Ignore network errors
+    }
     logoutMitraSession();
     router.push("/mitra/login");
   };
@@ -536,7 +542,9 @@ export default function DashboardMitraPage() {
   };
 
   useEffect(() => {
-    const totalWithdrawn = withdrawHistory.reduce((sum, w) => sum + (w.amount || 0), 0);
+    const totalWithdrawn = withdrawHistory
+      .filter((w) => !w.status.toLowerCase().includes("tolak"))
+      .reduce((sum, w) => sum + (w.amount || 0), 0);
     setBalance(Math.max(0, grossReadyBalance - totalWithdrawn));
   }, [grossReadyBalance, withdrawHistory]);
 
@@ -638,29 +646,6 @@ export default function DashboardMitraPage() {
   useEffect(() => {
     if (!isAuthChecked) return;
 
-    const cleanBizName = (business.name || "").trim().toLowerCase();
-    const cleanOwner = (business.owner || "").trim().toLowerCase();
-    const isTicketOwnedByMitra = (
-      destId?: string,
-      destName?: string,
-      organizerName?: string,
-      ownedListingIds?: Set<string>
-    ) => {
-      if (destId && ownedListingIds?.has(destId)) return true;
-      const org = (organizerName || "").trim().toLowerCase();
-      if (org && cleanBizName && (org.includes(cleanBizName) || cleanBizName.includes(org))) return true;
-      if (org && cleanOwner.length >= 4 && org.includes(cleanOwner)) return true;
-      // Match preset Pokdarwis Bukit Holbung with holbung/pokdarwis tickets
-      if (business.code === "MIT-ST-0104" && ((destId || "").includes("holbung") || org.includes("pokdarwis"))) {
-        return true;
-      }
-      // Match preset Homestay Rura Batak with rura batak / sample homestay tickets
-      if (business.code === "MIT-ST-0482" && ((destName || "").toLowerCase().includes("rura") || org.includes("rura"))) {
-        return true;
-      }
-      return false;
-    };
-
     const ownedIds = new Set(listings.map((l) => l.id));
 
     const applyBookingList = (list: any[]) => {
@@ -696,7 +681,15 @@ export default function DashboardMitraPage() {
           if (Array.isArray(parsed)) {
             localBookings = parsed
               .filter((t: any) =>
-                isTicketOwnedByMitra(t.destinationId, t.destination, t.organizerName, ownedIds)
+                isTicketOwnedByMitra({
+                  mitraCode: business.code,
+                  mitraName: business.name,
+                  mitraOwner: business.owner,
+                  destId: t.destinationId,
+                  destName: t.destination,
+                  organizerName: t.organizerName,
+                  ownedListingIds: ownedIds,
+                })
               )
               .map((t: any) => ({
                 code: t.bookingCode || "ST-BK",
@@ -726,7 +719,15 @@ export default function DashboardMitraPage() {
           if (!error && data && data.length > 0) {
             const remoteBookings = data
               .filter((d: any) =>
-                isTicketOwnedByMitra(d.destination_id, d.destination_name, d.organizer_name, ownedIds)
+                isTicketOwnedByMitra({
+                  mitraCode: business.code,
+                  mitraName: business.name,
+                  mitraOwner: business.owner,
+                  destId: d.destination_id,
+                  destName: d.destination_name,
+                  organizerName: d.organizer_name,
+                  ownedListingIds: ownedIds,
+                })
               )
               .map((d: any) => {
                 const { meta } = unpackTicketAddons(d.addons);
@@ -1649,7 +1650,15 @@ export default function DashboardMitraPage() {
                             ({wd.id})
                           </span>
                         </div>
-                        <span className="text-[10px] font-semibold text-amber-800 bg-amber-50 px-2 py-0.5 rounded-full border border-amber-200">
+                        <span
+                          className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
+                            wd.status.toLowerCase().includes("transfer")
+                              ? "text-emerald-800 bg-emerald-50 border-emerald-200"
+                              : wd.status.toLowerCase().includes("tolak")
+                              ? "text-red-700 bg-red-50 border-red-200"
+                              : "text-amber-800 bg-amber-50 border-amber-200"
+                          }`}
+                        >
                           {wd.status}
                         </span>
                       </div>

@@ -27,7 +27,7 @@ import {
   LogOut,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { logoutMitraSession } from "@/lib/mitra";
+import { isTicketOwnedByMitra, logoutMitraSession } from "@/lib/mitra";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 
 export default function MitraScanPage() {
@@ -37,7 +37,7 @@ export default function MitraScanPage() {
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{
     success: boolean;
-    reason?: "already_used" | "not_found" | "unverified";
+    reason?: "already_used" | "not_found" | "unverified" | "wrong_mitra";
     ticket?: any;
     message: string;
   } | null>(null);
@@ -49,6 +49,7 @@ export default function MitraScanPage() {
     owner: "Mangatur Sitinjak",
   });
 
+  const [ownedListingIds, setOwnedListingIds] = useState<Set<string>>(new Set());
   const [waitingTickets, setWaitingTickets] = useState<any[]>([]);
   const [isCameraActive, setIsCameraActive] = useState(false);
   const [cameraError, setCameraError] = useState<string | null>(null);
@@ -82,13 +83,52 @@ export default function MitraScanPage() {
     }
   }, [router]);
 
-  const handleLogoutScanner = () => {
+  const handleLogoutScanner = async () => {
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {
+      // Ignore network errors
+    }
     logoutMitraSession();
     router.push("/mitra/login");
   };
 
-  // Load tickets that are waiting for check-in
-  const loadWaitingTickets = () => {
+  // Load tickets that are waiting for check-in for the active mitra
+  const loadWaitingTickets = async () => {
+    let ownedSet = new Set<string>(ownedListingIds);
+
+    if (isSupabaseConfigured && supabase && currentMitra.code) {
+      try {
+        const { data: destRows } = await supabase
+          .from("destinations")
+          .select("id, tags");
+        if (Array.isArray(destRows)) {
+          const mitraTag = `mitra:${currentMitra.code}`;
+          ownedSet = new Set(
+            destRows
+              .filter((d: any) => Array.isArray(d.tags) && d.tags.includes(mitraTag))
+              .map((d: any) => String(d.id))
+          );
+          setOwnedListingIds(ownedSet);
+        }
+      } catch {
+        // Keep existing ownedSet
+      }
+    }
+
+    const filterForMitra = (list: any[]) =>
+      list.filter((t) =>
+        isTicketOwnedByMitra({
+          mitraCode: currentMitra.code,
+          mitraName: currentMitra.name,
+          mitraOwner: currentMitra.owner,
+          destId: t.destinationId,
+          destName: t.destination,
+          organizerName: t.organizerName,
+          ownedListingIds: ownedSet,
+        })
+      );
+
     let localList: any[] = [];
     if (typeof window !== "undefined") {
       try {
@@ -96,7 +136,7 @@ export default function MitraScanPage() {
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) {
-            localList = parsed;
+            localList = filterForMitra(parsed);
           }
         }
       } catch (e) {
@@ -115,6 +155,7 @@ export default function MitraScanPage() {
               const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
               return {
                 id: d.id,
+                destinationId: d.destination_id,
                 bookingCode: d.booking_code,
                 customerName: meta.customerName || "Wisatawan",
                 destination: d.destination_name,
@@ -126,17 +167,17 @@ export default function MitraScanPage() {
                 totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
                 status: d.status || "Menunggu Verifikasi Pembayaran",
                 location: d.location || "Danau Toba",
-                organizerPhone: d.organizer_phone || "6281260002026",
+                organizerPhone: d.organizer_phone || "6281373517459",
                 organizerName: d.organizer_name || "Mitra SINDAR TOBA",
               };
             });
 
             // Remote status is authoritative over local cache
             const remoteCodes = new Set(mapped.map((m: any) => m.bookingCode));
-            const merged = [
+            const merged = filterForMitra([
               ...mapped,
               ...localList.filter((l: any) => !remoteCodes.has(l.bookingCode)),
-            ];
+            ]);
             setWaitingTickets(merged);
             return;
           }
@@ -148,8 +189,10 @@ export default function MitraScanPage() {
   };
 
   useEffect(() => {
-    loadWaitingTickets();
-  }, []);
+    if (isAuthChecked) {
+      loadWaitingTickets();
+    }
+  }, [isAuthChecked, currentMitra.code]);
 
   // Web camera activation toggle
   const toggleCamera = async () => {
@@ -316,6 +359,7 @@ export default function MitraScanPage() {
           const { addons: cleanAddons, meta } = unpackTicketAddons(data.addons);
           target = {
             id: data.id,
+            destinationId: data.destination_id,
             bookingCode: data.booking_code,
             customerName: meta.customerName || "Wisatawan",
             destination: data.destination_name,
@@ -369,6 +413,29 @@ export default function MitraScanPage() {
           success: false,
           reason: "not_found",
           message: `Kode tiket "${cleanCode}" TIDAK TERDAFTAR di sistem SINDAR TOBA. Pastikan wisatawan menunjukkan E-Tiket resmi.`,
+        });
+      }, 500);
+      return;
+    }
+
+    // 3b. Enforce per-mitra ticket ownership at the gate
+    const ownsTicket = isTicketOwnedByMitra({
+      mitraCode: currentMitra.code,
+      mitraName: currentMitra.name,
+      mitraOwner: currentMitra.owner,
+      destId: target.destinationId,
+      destName: target.destination,
+      organizerName: target.organizerName,
+      ownedListingIds,
+    });
+    if (!ownsTicket) {
+      setTimeout(() => {
+        setIsValidating(false);
+        setValidationResult({
+          success: false,
+          reason: "wrong_mitra",
+          ticket: target,
+          message: `Tiket ${target.bookingCode} (${target.destination}) dikelola oleh "${target.organizerName || "Mitra Lain"}", bukan terdaftar di loket ${currentMitra.name} (${currentMitra.code}).`,
         });
       }, 500);
       return;
@@ -825,7 +892,7 @@ export default function MitraScanPage() {
                 <div className="text-center space-y-4">
                   <div
                     className={`w-16 h-16 rounded-full mx-auto flex items-center justify-center border-2 shadow-md ${
-                      validationResult.reason === "not_found"
+                      validationResult.reason === "not_found" || validationResult.reason === "wrong_mitra"
                         ? "bg-red-100 text-red-700 border-red-300"
                         : "bg-amber-100 text-amber-700 border-amber-300"
                     }`}
@@ -836,7 +903,7 @@ export default function MitraScanPage() {
                   <div>
                     <span
                       className={`text-[10.5px] font-bold uppercase tracking-widest block mb-0.5 ${
-                        validationResult.reason === "not_found"
+                        validationResult.reason === "not_found" || validationResult.reason === "wrong_mitra"
                           ? "text-red-700"
                           : "text-amber-800"
                       }`}
@@ -846,6 +913,8 @@ export default function MitraScanPage() {
                     <h3 className="font-newsreader text-xl sm:text-2xl font-bold text-[#1a3a34]">
                       {validationResult.reason === "not_found"
                         ? "Kode Tiket Tidak Terdaftar!"
+                        : validationResult.reason === "wrong_mitra"
+                        ? "Tiket Bukan untuk Loket Ini!"
                         : validationResult.reason === "unverified"
                         ? "Pembayaran Belum Diverifikasi!"
                         : "Tiket Sudah Pernah Digunakan!"}

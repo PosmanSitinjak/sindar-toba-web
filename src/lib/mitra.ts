@@ -475,6 +475,52 @@ export async function recordMitraWithdrawalWithSync(input: {
   return updated;
 }
 
+export function isTicketOwnedByMitra(params: {
+  mitraCode: string;
+  mitraName: string;
+  mitraOwner?: string;
+  destId?: string;
+  destName?: string;
+  organizerName?: string;
+  ownedListingIds?: Set<string>;
+}): boolean {
+  const {
+    mitraCode,
+    mitraName,
+    mitraOwner,
+    destId,
+    destName,
+    organizerName,
+    ownedListingIds,
+  } = params;
+
+  if (destId && ownedListingIds?.has(destId)) return true;
+
+  const cleanBizName = (mitraName || "").trim().toLowerCase();
+  const cleanOwner = (mitraOwner || "").trim().toLowerCase();
+  const org = (organizerName || "").trim().toLowerCase();
+
+  if (org && cleanBizName && (org.includes(cleanBizName) || cleanBizName.includes(org))) {
+    return true;
+  }
+  if (org && cleanOwner.length >= 4 && org.includes(cleanOwner)) {
+    return true;
+  }
+  if (
+    mitraCode === "MIT-ST-0104" &&
+    ((destId || "").toLowerCase().includes("holbung") || org.includes("pokdarwis"))
+  ) {
+    return true;
+  }
+  if (
+    mitraCode === "MIT-ST-0482" &&
+    ((destName || "").toLowerCase().includes("rura") || org.includes("rura"))
+  ) {
+    return true;
+  }
+  return false;
+}
+
 export async function fetchMitraWithdrawalsWithSync(
   mitraCode: string
 ): Promise<MitraWithdrawalRecord[]> {
@@ -497,16 +543,22 @@ export async function fetchMitraWithdrawalsWithSync(
       .select("comment, created_at")
       .is("destination_id", null)
       .order("created_at", { ascending: false })
-      .limit(150);
+      .limit(200);
 
     if (error || !Array.isArray(data)) return localList;
 
+    const latestStatusById = new Map<string, string>();
     const remoteList: MitraWithdrawalRecord[] = [];
+
     for (const row of data) {
       if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
       try {
         const parsed = JSON.parse(row.comment);
-        if (parsed?.__mitra_withdraw__ && parsed.mitraCode === mitraCode && parsed.id) {
+        if (parsed?.__mitra_withdraw_status__ && parsed.withdrawId && parsed.status) {
+          if (!latestStatusById.has(parsed.withdrawId)) {
+            latestStatusById.set(parsed.withdrawId, parsed.status);
+          }
+        } else if (parsed?.__mitra_withdraw__ && parsed.mitraCode === mitraCode && parsed.id) {
           remoteList.push({
             id: parsed.id,
             mitraCode: parsed.mitraCode,
@@ -526,7 +578,10 @@ export async function fetchMitraWithdrawalsWithSync(
 
     const byId = new Map<string, MitraWithdrawalRecord>();
     [...remoteList, ...localList].forEach((item) => {
-      if (!byId.has(item.id)) byId.set(item.id, item);
+      if (!byId.has(item.id)) {
+        const override = latestStatusById.get(item.id);
+        byId.set(item.id, override ? { ...item, status: override } : item);
+      }
     });
 
     const merged = Array.from(byId.values()).sort(
@@ -543,6 +598,124 @@ export async function fetchMitraWithdrawalsWithSync(
     return merged;
   } catch {
     return localList;
+  }
+}
+
+export async function fetchAllWithdrawalsWithSync(): Promise<MitraWithdrawalRecord[]> {
+  const localAll: MitraWithdrawalRecord[] = [];
+  if (typeof window !== "undefined") {
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith("sindar_mitra_withdrawals_")) {
+          const parsed = JSON.parse(localStorage.getItem(k) || "[]");
+          if (Array.isArray(parsed)) localAll.push(...parsed);
+        }
+      }
+    } catch {
+      // Ignore storage read errors
+    }
+  }
+
+  if (!isSupabaseConfigured || !supabase) {
+    return localAll.sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment, created_at")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error || !Array.isArray(data)) return localAll;
+
+    const latestStatusById = new Map<string, string>();
+    const remoteList: MitraWithdrawalRecord[] = [];
+
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__mitra_withdraw_status__ && parsed.withdrawId && parsed.status) {
+          if (!latestStatusById.has(parsed.withdrawId)) {
+            latestStatusById.set(parsed.withdrawId, parsed.status);
+          }
+        } else if (parsed?.__mitra_withdraw__ && parsed.id) {
+          remoteList.push({
+            id: parsed.id,
+            mitraCode: parsed.mitraCode || "-",
+            mitraName: parsed.mitraName || "Mitra SINDAR TOBA",
+            amount: Number(parsed.amount) || 0,
+            bank: parsed.bank || "Bank Sumut",
+            accountNumber: parsed.accountNumber || "-",
+            accountHolder: parsed.accountHolder || "-",
+            status: parsed.status || "Menunggu Proses Transfer",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const byId = new Map<string, MitraWithdrawalRecord>();
+    [...remoteList, ...localAll].forEach((item) => {
+      if (!byId.has(item.id)) {
+        const override = latestStatusById.get(item.id);
+        byId.set(item.id, override ? { ...item, status: override } : item);
+      }
+    });
+
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  } catch {
+    return localAll;
+  }
+}
+
+export async function updateMitraWithdrawalStatusWithSync(
+  withdrawId: string,
+  mitraCode: string,
+  status: "Sudah Ditransfer" | "Ditolak"
+): Promise<void> {
+  if (typeof window !== "undefined" && mitraCode) {
+    const storageKey = `sindar_mitra_withdrawals_${mitraCode}`;
+    try {
+      const existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
+      if (Array.isArray(existing)) {
+        const updated = existing.map((w: any) =>
+          w.id === withdrawId ? { ...w, status } : w
+        );
+        localStorage.setItem(storageKey, JSON.stringify(updated));
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __mitra_withdraw_status__: true,
+          withdrawId,
+          mitraCode,
+          status,
+          updatedAt: new Date().toISOString(),
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase withdraw status sync error:", err);
+    }
   }
 }
 

@@ -5,32 +5,46 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShieldCheck, Lock, UserCheck, ArrowRight, ArrowLeft, AlertCircle } from "lucide-react";
 
-const ADMIN_EMAIL = process.env.NEXT_PUBLIC_ADMIN_EMAIL || "admin@sindartoba.id";
-const ADMIN_PASSWORD = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || "sindartoba2026";
+const ADMIN_HINT = "admin@sindartoba.id";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const [adminId, setAdminId] = useState("");
   const [password, setPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setIsSubmitting(true);
 
-    const cleanId = adminId.trim().toLowerCase();
-    const validId =
-      cleanId === ADMIN_EMAIL.toLowerCase() || cleanId === "admin-sindartoba";
+    try {
+      const res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          role: "admin",
+          adminId: adminId.trim(),
+          password,
+        }),
+      });
+      const data = await res.json();
 
-    if (!validId || password !== ADMIN_PASSWORD) {
-      setErrorMessage("Email/ID Admin atau kata sandi tidak sesuai.");
-      return;
+      if (!res.ok || !data?.ok) {
+        setErrorMessage(data?.error || "Email/ID Admin atau kata sandi tidak sesuai.");
+        return;
+      }
+
+      if (typeof window !== "undefined") {
+        localStorage.setItem("sindar_admin_session", "authenticated");
+      }
+      router.push("/admin/dashboard");
+    } catch {
+      setErrorMessage("Gagal menghubungi server autentikasi Admin.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    if (typeof window !== "undefined") {
-      localStorage.setItem("sindar_admin_session", "authenticated");
-    }
-    router.push("/admin/dashboard");
   };
 
   return (
@@ -96,7 +110,7 @@ export default function AdminLoginPage() {
                 <input
                   type="text"
                   required
-                  placeholder="admin@sindartoba.id"
+                  placeholder={ADMIN_HINT}
                   value={adminId}
                   onChange={(e) => setAdminId(e.target.value)}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-[13px] text-white placeholder:text-white/35 focus:outline-none focus:border-[#c29d59]"
@@ -123,9 +137,10 @@ export default function AdminLoginPage() {
 
             <button
               type="submit"
-              className="w-full py-3.5 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-bold text-[12px] uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-2 mt-4"
+              disabled={isSubmitting}
+              className="w-full py-3.5 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-bold text-[12px] uppercase tracking-wider transition-colors shadow-lg flex items-center justify-center gap-2 mt-4 disabled:opacity-50"
             >
-              <span>Masuk ke Dashboard Admin</span>
+              <span>{isSubmitting ? "Memverifikasi..." : "Masuk ke Dashboard Admin"}</span>
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
