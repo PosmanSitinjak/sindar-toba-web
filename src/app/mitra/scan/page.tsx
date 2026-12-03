@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import jsQR from "jsqr";
 import {
   QrCode,
@@ -23,12 +24,15 @@ import {
   ExternalLink,
   Building2,
   Upload,
+  LogOut,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { PRESET_MITRA_LIST } from "@/lib/mitra";
+import { logoutMitraSession } from "@/lib/mitra";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 
 export default function MitraScanPage() {
+  const router = useRouter();
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
   const [bookingCodeInput, setBookingCodeInput] = useState("");
   const [isValidating, setIsValidating] = useState(false);
   const [validationResult, setValidationResult] = useState<{
@@ -44,7 +48,6 @@ export default function MitraScanPage() {
     category: "Homestay & Penginapan",
     owner: "Mangatur Sitinjak",
   });
-  const [isSwitchLoketOpen, setIsSwitchLoketOpen] = useState(false);
 
   const [waitingTickets, setWaitingTickets] = useState<any[]>([]);
   const [isCameraActive, setIsCameraActive] = useState(false);
@@ -55,32 +58,33 @@ export default function MitraScanPage() {
   const qrUploadRef = useRef<HTMLInputElement | null>(null);
   const scanLockRef = useRef(false);
 
-  // Sync active Mitra profile
+  // Guard scanner: wajib login sebagai Mitra terlebih dahulu
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const role = localStorage.getItem("sindar_role");
+      const stored = localStorage.getItem("sindar_current_mitra");
+      if (role !== "mitra" || !stored) {
+        router.replace("/mitra/login");
+        return;
+      }
+
       try {
-        const stored = localStorage.getItem("sindar_current_mitra");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed && parsed.name) {
-            setCurrentMitra(parsed);
-          }
+        const parsed = JSON.parse(stored);
+        if (parsed && parsed.name && parsed.code) {
+          setCurrentMitra(parsed);
+          setIsAuthChecked(true);
+          return;
         }
       } catch (e) {
         console.error(e);
       }
+      router.replace("/mitra/login");
     }
-  }, []);
+  }, [router]);
 
-  const switchLoket = (m: any) => {
-    setCurrentMitra(m);
-    if (typeof window !== "undefined") {
-      localStorage.setItem("sindar_role", "mitra");
-      localStorage.setItem("sindar_current_mitra", JSON.stringify(m));
-      localStorage.setItem("sindar_mitra_name", m.name);
-      window.dispatchEvent(new Event("sindar_mitra_changed"));
-    }
-    setIsSwitchLoketOpen(false);
+  const handleLogoutScanner = () => {
+    logoutMitraSession();
+    router.push("/mitra/login");
   };
 
   // Load tickets that are waiting for check-in
@@ -488,6 +492,14 @@ export default function MitraScanPage() {
     }, 600);
   };
 
+  if (!isAuthChecked) {
+    return (
+      <div className="min-h-screen bg-[#122a25] text-white flex items-center justify-center text-sm font-medium">
+        Memeriksa akses petugas loket mitra...
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#122a25] text-white flex flex-col justify-between">
       {/* Top Header */}
@@ -502,23 +514,28 @@ export default function MitraScanPage() {
           </Link>
 
           <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => setIsSwitchLoketOpen(true)}
-              className="text-right hidden sm:block hover:opacity-90 transition-opacity bg-black/25 px-3 py-1 rounded-xl border border-white/10"
-              title="Klik untuk mengganti akun mitra yang sedang bertugas di loket"
-            >
+            <div className="text-right hidden sm:block bg-black/25 px-3 py-1 rounded-xl border border-white/10">
               <span className="text-[9.5px] text-white/60 uppercase tracking-wider block">
-                Petugas Loket Aktif ▾
+                Petugas Loket Aktif
               </span>
               <span className="text-xs font-semibold text-[#c29d59] truncate max-w-[200px] block">
                 {currentMitra.name}
               </span>
-            </button>
+            </div>
 
             <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[10.5px]">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
               <span className="font-bold uppercase tracking-wider">Akses Gerbang Sah</span>
             </div>
+
+            <button
+              onClick={handleLogoutScanner}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-950/70 hover:bg-red-900/80 border border-red-400/30 text-red-200 text-[10.5px] font-semibold transition-colors"
+              title="Keluar dari akun mitra"
+            >
+              <LogOut className="w-3 h-3" />
+              <span className="hidden sm:inline">Keluar</span>
+            </button>
           </div>
         </div>
       </header>
@@ -537,14 +554,6 @@ export default function MitraScanPage() {
           <p className="text-xs text-white/75 max-w-md mx-auto">
             Petugas Loket: <strong className="text-white">{currentMitra.name}</strong> ({currentMitra.code})
           </p>
-          <div className="sm:hidden pt-0.5">
-            <button
-              onClick={() => setIsSwitchLoketOpen(true)}
-              className="text-[11px] text-[#c29d59] underline font-semibold"
-            >
-              Ganti Akun Mitra Bertugas
-            </button>
-          </div>
         </div>
 
         {/* Viewport Scanner Card */}
@@ -872,72 +881,6 @@ export default function MitraScanPage() {
           </div>
         )}
 
-        {/* Modal Ganti Petugas Loket (Multi-Mitra) */}
-        {isSwitchLoketOpen && (
-          <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-            <div className="bg-[#1a3a34] border border-[#c29d59]/50 rounded-3xl max-w-md w-full p-6 text-white shadow-2xl relative animate-in zoom-in-95">
-              <button
-                onClick={() => setIsSwitchLoketOpen(false)}
-                className="p-1 rounded-full hover:bg-white/10 text-white/70 absolute top-5 right-5"
-              >
-                <X className="w-5 h-5" />
-              </button>
-
-              <div className="flex items-center gap-2 mb-2">
-                <Building2 className="w-5 h-5 text-[#c29d59]" />
-                <h3 className="font-newsreader text-xl font-bold text-white">
-                  Ganti Akun Mitra Bertugas
-                </h3>
-              </div>
-              <p className="text-xs text-white/70 mb-4">
-                Pilih profil mitra untuk mensimulasikan bahwa seluruh mitra memiliki wewenang yang sama di pintu gerbang.
-              </p>
-
-              <div className="space-y-2 max-h-[50vh] overflow-y-auto no-scrollbar">
-                {PRESET_MITRA_LIST.map((m) => {
-                  const isSelected = m.code === currentMitra.code;
-                  return (
-                    <button
-                      key={m.code}
-                      onClick={() => switchLoket(m)}
-                      className={`w-full p-3 rounded-2xl border text-left transition-all flex items-center justify-between ${
-                        isSelected
-                          ? "bg-[#c29d59] text-[#1a3a34] border-[#c29d59] font-semibold shadow-md"
-                          : "bg-black/30 border-white/10 hover:border-[#c29d59] hover:bg-white/10 text-white"
-                      }`}
-                    >
-                      <div>
-                        <span className={`text-[9.5px] font-bold uppercase tracking-wider block ${
-                          isSelected ? "text-[#1a3a34]" : "text-[#c29d59]"
-                        }`}>
-                          {m.category} • {m.regency}
-                        </span>
-                        <div className="text-xs font-semibold">{m.name}</div>
-                        <span className={`text-[10px] ${isSelected ? "text-[#1a3a34]/80" : "text-white/60"}`}>
-                          {m.code}
-                        </span>
-                      </div>
-                      {isSelected && (
-                        <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-[#1a3a34] text-[#c29d59]">
-                          Aktif
-                        </span>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="pt-3 border-t border-white/10 mt-3 flex justify-end">
-                <button
-                  onClick={() => setIsSwitchLoketOpen(false)}
-                  className="px-4 py-1.5 rounded-full bg-white/20 hover:bg-white/30 text-white text-xs font-semibold"
-                >
-                  Tutup
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
       </main>
 
       {/* Footer Info */}

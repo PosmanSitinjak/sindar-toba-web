@@ -1,4 +1,5 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { hashPassword, normalizePhone } from "@/lib/auth";
 
 export interface MitraProfile {
   name: string;
@@ -29,6 +30,7 @@ export interface RegisteredMitraRecord {
   bank?: string;
   accountNumber?: string;
   accountHolder?: string;
+  passwordDigest?: string;
 }
 
 const PARTNERS_STORAGE_KEY = "sindar_registered_partners";
@@ -289,4 +291,115 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
   } catch {
     return localList;
   }
+}
+
+export function logoutMitraSession(): void {
+  if (typeof window === "undefined") return;
+  if (localStorage.getItem("sindar_role") === "mitra") {
+    localStorage.removeItem("sindar_role");
+  }
+  localStorage.removeItem("sindar_current_mitra");
+  localStorage.removeItem("sindar_mitra_name");
+  window.dispatchEvent(new Event("sindar_mitra_changed"));
+}
+
+export async function verifyMitraLogin(input: {
+  identifier: string;
+  password: string;
+  partnerCode?: string;
+}): Promise<{ ok: boolean; error?: string; mitra?: MitraProfile }> {
+  const cleanId = input.identifier.trim().toLowerCase();
+  const normPhone = normalizePhone(input.identifier);
+  const cleanCode = (input.partnerCode || "").trim().toUpperCase();
+
+  if (!cleanId && !cleanCode) {
+    return { ok: false, error: "Masukkan email usaha, nomor WhatsApp, atau kode mitra Anda." };
+  }
+  if (!input.password) {
+    return { ok: false, error: "Masukkan kata sandi akun mitra Anda." };
+  }
+
+  const allPartners = await fetchAllPartnersWithSync();
+
+  const matchedRegistered = allPartners.find((p) => {
+    const emailMatch = p.email && p.email.trim().toLowerCase() === cleanId;
+    const phoneMatch = normPhone.length >= 8 && p.phone && normalizePhone(p.phone) === normPhone;
+    const codeById = p.code.toUpperCase() === cleanId.toUpperCase();
+    const codeByField = cleanCode && p.code.toUpperCase() === cleanCode;
+    return Boolean(emailMatch || phoneMatch || codeById || codeByField);
+  });
+
+  const matchedPreset = PRESET_MITRA_LIST.find((m) => {
+    const emailMatch = m.email.toLowerCase() === cleanId;
+    const codeById = m.code.toUpperCase() === cleanId.toUpperCase();
+    const codeByField = cleanCode && m.code.toUpperCase() === cleanCode;
+    return Boolean(emailMatch || codeById || codeByField);
+  });
+
+  if (!matchedRegistered && !matchedPreset) {
+    return {
+      ok: false,
+      error: "Akun mitra tidak terdaftar. Silakan periksa email/kode mitra atau daftar terlebih dahulu.",
+    };
+  }
+
+  const resolvedStatus = matchedRegistered?.status || "Disetujui";
+  const lowerStatus = resolvedStatus.toLowerCase();
+
+  if (lowerStatus.includes("tolak") || lowerStatus.includes("revisi")) {
+    return {
+      ok: false,
+      error: "Pendaftaran kemitraan Anda berstatus Ditolak / Perlu Revisi. Hubungi tim SINDAR TOBA via WhatsApp 0813-7351-7459.",
+    };
+  }
+
+  if (!lowerStatus.includes("setuju")) {
+    return {
+      ok: false,
+      error: `Akun mitra "${matchedRegistered?.businessName || cleanCode}" masih berstatus "${resolvedStatus}". Mohon tunggu persetujuan Admin SINDAR TOBA sebelum masuk.`,
+    };
+  }
+
+  const inputDigest = await hashPassword(input.password);
+  if (matchedRegistered?.passwordDigest) {
+    if (inputDigest !== matchedRegistered.passwordDigest) {
+      return {
+        ok: false,
+        error: "Kata sandi mitra tidak sesuai. Silakan periksa kembali.",
+      };
+    }
+  } else {
+    // Built-in verified preset accounts (without custom registered passwordDigest)
+    if (input.password !== "sindartoba2026") {
+      return {
+        ok: false,
+        error: "Kata sandi salah. Silakan masukkan kata sandi akun mitra yang benar.",
+      };
+    }
+  }
+
+  const profile: MitraProfile = matchedPreset
+    ? {
+        ...matchedPreset,
+        name: matchedRegistered?.businessName || matchedPreset.name,
+        owner: matchedRegistered?.owner || matchedPreset.owner,
+        email: matchedRegistered?.email || matchedPreset.email,
+      }
+    : {
+        name: matchedRegistered!.businessName,
+        owner: matchedRegistered!.owner,
+        regency: matchedRegistered!.regency.startsWith("Kabupaten")
+          ? matchedRegistered!.regency
+          : `Kabupaten ${matchedRegistered!.regency}`,
+        code: matchedRegistered!.code,
+        category: matchedRegistered!.category,
+        verifiedDate: matchedRegistered!.dateApplied || "Terverifikasi",
+        bank: matchedRegistered!.bank || "Bank Sumut",
+        accountNumber: matchedRegistered!.accountNumber || "-",
+        accountHolder: matchedRegistered!.accountHolder || matchedRegistered!.owner,
+        email: matchedRegistered!.email || cleanId,
+        balance: 0,
+      };
+
+  return { ok: true, mitra: profile };
 }

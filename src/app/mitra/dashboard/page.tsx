@@ -4,6 +4,7 @@ import React, { useState, useEffect } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
   TrendingUp,
@@ -28,12 +29,13 @@ import {
   Camera,
   Upload,
   Image as ImageIcon,
+  LogOut,
 } from "lucide-react";
 
 import PhotoUploadField, {
   compressImageToDataUrl,
 } from "@/components/mitra/PhotoUploadField";
-import { PRESET_MITRA_LIST } from "@/lib/mitra";
+import { logoutMitraSession } from "@/lib/mitra";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { fetchAllFeedbacksWithSync } from "@/lib/analytics";
 
@@ -49,6 +51,9 @@ interface ListingItem {
 }
 
 export default function DashboardMitraPage() {
+  const router = useRouter();
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
+
   // Default business information
   const defaultBusiness = {
     name: "Homestay Rura Batak & Tour Samosir",
@@ -63,7 +68,6 @@ export default function DashboardMitraPage() {
   };
 
   const [business, setBusiness] = useState(defaultBusiness);
-  const [isSwitchMitraModalOpen, setIsSwitchMitraModalOpen] = useState(false);
 
   // State: Balance & Listings (Reset to Rp 0 for fresh partner account)
   const [balance, setBalance] = useState<number>(0);
@@ -114,41 +118,41 @@ export default function DashboardMitraPage() {
     }, 4500);
   };
 
-  // Sync active Mitra profile from LocalStorage (multi-mitra support)
+  // Guard dashboard: wajib masuk sebagai Mitra terlebih dahulu
   useEffect(() => {
     if (typeof window !== "undefined") {
+      const role = localStorage.getItem("sindar_role");
+      const stored = localStorage.getItem("sindar_current_mitra");
+      if (role !== "mitra" || !stored) {
+        router.replace("/mitra/login");
+        return;
+      }
+
       try {
-        const stored = localStorage.getItem("sindar_current_mitra");
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (parsed && parsed.name) {
-            setBusiness(parsed);
-            if (typeof parsed.balance === "number") {
-              setBalance(parsed.balance);
-            }
-            localStorage.setItem("sindar_mitra_name", parsed.name);
-            window.dispatchEvent(new Event("sindar_mitra_changed"));
+        const parsed = JSON.parse(stored);
+        if (parsed && parsed.name && parsed.code) {
+          setBusiness(parsed);
+          if (typeof parsed.balance === "number") {
+            setBalance(parsed.balance);
           }
+          if (parsed.code !== "MIT-ST-0482") {
+            setListings([]);
+          }
+          localStorage.setItem("sindar_mitra_name", parsed.name);
+          window.dispatchEvent(new Event("sindar_mitra_changed"));
+          setIsAuthChecked(true);
+          return;
         }
       } catch (e) {
         console.error("Failed to parse current mitra:", e);
       }
+      router.replace("/mitra/login");
     }
-  }, []);
+  }, [router]);
 
-  const switchMitra = (m: any) => {
-    setBusiness(m);
-    if (typeof m.balance === "number") {
-      setBalance(m.balance);
-    }
-    if (typeof window !== "undefined") {
-      localStorage.setItem("sindar_role", "mitra");
-      localStorage.setItem("sindar_current_mitra", JSON.stringify(m));
-      localStorage.setItem("sindar_mitra_name", m.name);
-      window.dispatchEvent(new Event("sindar_mitra_changed"));
-    }
-    setIsSwitchMitraModalOpen(false);
-    showToast(`Beralih ke akun mitra: ${m.name}`);
+  const handleLogoutMitra = () => {
+    logoutMitraSession();
+    router.push("/mitra/login");
   };
 
   // Sync listings with Supabase destinations table & local photo/status overrides
@@ -188,6 +192,8 @@ export default function DashboardMitraPage() {
       }
     }
 
+    if (!isAuthChecked) return;
+
     if (isSupabaseConfigured && supabase) {
       supabase
         .from("destinations")
@@ -195,18 +201,26 @@ export default function DashboardMitraPage() {
         .order("created_at", { ascending: false })
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            setListings(
-              data.map((d: any) => ({
-                id: d.id,
-                title: d.title,
-                category: d.category,
-                price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
-                quota: "Tersedia",
-                status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
-                image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
-                description: d.description || "",
-              }))
-            );
+            const mitraTag = `mitra:${business.code}`;
+            const ownedRows = data.filter((d: any) => {
+              const tags: string[] = Array.isArray(d.tags) ? d.tags : [];
+              return tags.includes(mitraTag);
+            });
+
+            if (ownedRows.length > 0) {
+              setListings(
+                ownedRows.map((d: any) => ({
+                  id: d.id,
+                  title: d.title,
+                  category: d.category,
+                  price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
+                  quota: "Tersedia",
+                  status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
+                  image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
+                  description: d.description || "",
+                }))
+              );
+            }
           }
         });
     } else {
@@ -218,7 +232,7 @@ export default function DashboardMitraPage() {
         }))
       );
     }
-  }, [business.code]);
+  }, [business.code, isAuthChecked]);
 
   const saveListingPhotoOverride = (id: string, imageUrl?: string) => {
     if (typeof window === "undefined" || !imageUrl) return;
@@ -335,19 +349,20 @@ export default function DashboardMitraPage() {
     // Execute insert in Supabase
     if (isSupabaseConfigured && supabase) {
       try {
+        const cleanRegency = (business.regency || "Samosir").replace(/^Kabupaten\s+/i, "").trim() || "Samosir";
         const { error } = await supabase.from("destinations").insert({
           id: newId,
           title: newEntry.title,
           category: newCategory,
-          regency: "Samosir",
-          subregion: "Pangururan, Samosir",
+          regency: cleanRegency,
+          subregion: business.regency || cleanRegency,
           rating: 5.0,
           reviews: 1,
           price: rawNum,
           price_unit: newUnit.replace(/\//g, "").trim(),
           image: finalImage,
           description: newDesc.trim() || `Layanan resmi terkurasi SINDAR TOBA oleh ${business.name}.`,
-          tags: [newCategory, "Mitra Resmi"],
+          tags: [newCategory, "Mitra Resmi", `mitra:${business.code}`],
         });
 
         if (error) {
@@ -500,8 +515,35 @@ export default function DashboardMitraPage() {
     return digits || "6281373517459";
   };
 
-  // Sync bookings & revenue from Supabase + LocalStorage (excluding unverified/rejected orders from balance)
+  // Sync bookings & revenue per mitra from Supabase + LocalStorage (excluding unverified/rejected orders)
   useEffect(() => {
+    if (!isAuthChecked) return;
+
+    const cleanBizName = (business.name || "").trim().toLowerCase();
+    const cleanOwner = (business.owner || "").trim().toLowerCase();
+    const isTicketOwnedByMitra = (
+      destId?: string,
+      destName?: string,
+      organizerName?: string,
+      ownedListingIds?: Set<string>
+    ) => {
+      if (destId && ownedListingIds?.has(destId)) return true;
+      const org = (organizerName || "").trim().toLowerCase();
+      if (org && cleanBizName && (org.includes(cleanBizName) || cleanBizName.includes(org))) return true;
+      if (org && cleanOwner.length >= 4 && org.includes(cleanOwner)) return true;
+      // Match preset Pokdarwis Bukit Holbung with holbung/pokdarwis tickets
+      if (business.code === "MIT-ST-0104" && ((destId || "").includes("holbung") || org.includes("pokdarwis"))) {
+        return true;
+      }
+      // Match preset Homestay Rura Batak with rura batak / sample homestay tickets
+      if (business.code === "MIT-ST-0482" && ((destName || "").toLowerCase().includes("rura") || org.includes("rura"))) {
+        return true;
+      }
+      return false;
+    };
+
+    const ownedIds = new Set(listings.map((l) => l.id));
+
     const applyBookingList = (list: any[]) => {
       const validList = list.filter((b) => {
         const s = (b.status || "").toLowerCase();
@@ -533,16 +575,20 @@ export default function DashboardMitraPage() {
         if (storedTkt) {
           const parsed = JSON.parse(storedTkt);
           if (Array.isArray(parsed)) {
-            localBookings = parsed.map((t: any) => ({
-              code: t.bookingCode || "ST-BK",
-              guest: t.customerName || t.userName || "Wisatawan",
-              service: t.destination || "Layanan Mitra Toba",
-              checkIn: t.date || "Hari Ini",
-              guests: t.visitors || "1 Tamu",
-              total: t.totalPaid || "Rp 0",
-              status: t.status || "Menunggu Verifikasi Pembayaran",
-              phone: toWaPhone(t.customerPhone || ""),
-            }));
+            localBookings = parsed
+              .filter((t: any) =>
+                isTicketOwnedByMitra(t.destinationId, t.destination, t.organizerName, ownedIds)
+              )
+              .map((t: any) => ({
+                code: t.bookingCode || "ST-BK",
+                guest: t.customerName || t.userName || "Wisatawan",
+                service: t.destination || "Layanan Mitra Toba",
+                checkIn: t.date || "Hari Ini",
+                guests: t.visitors || "1 Tamu",
+                total: t.totalPaid || "Rp 0",
+                status: t.status || "Menunggu Verifikasi Pembayaran",
+                phone: toWaPhone(t.customerPhone || ""),
+              }));
           }
         }
       } catch (e) {
@@ -559,19 +605,23 @@ export default function DashboardMitraPage() {
         .order("created_at", { ascending: false })
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            const remoteBookings = data.map((d: any) => {
-              const { meta } = unpackTicketAddons(d.addons);
-              return {
-                code: d.booking_code,
-                guest: meta.customerName || "Wisatawan",
-                service: d.destination_name || "Layanan SINDAR TOBA",
-                checkIn: meta.visitDateDisplay || d.visit_date || "-",
-                guests: `${d.visitors || 1} Orang`,
-                total: `Rp ${Number(d.total_paid || 0).toLocaleString("id-ID")}`,
-                status: d.status || "Menunggu Verifikasi Pembayaran",
-                phone: toWaPhone(meta.customerPhone || ""),
-              };
-            });
+            const remoteBookings = data
+              .filter((d: any) =>
+                isTicketOwnedByMitra(d.destination_id, d.destination_name, d.organizer_name, ownedIds)
+              )
+              .map((d: any) => {
+                const { meta } = unpackTicketAddons(d.addons);
+                return {
+                  code: d.booking_code,
+                  guest: meta.customerName || "Wisatawan",
+                  service: d.destination_name || "Layanan SINDAR TOBA",
+                  checkIn: meta.visitDateDisplay || d.visit_date || "-",
+                  guests: `${d.visitors || 1} Orang`,
+                  total: `Rp ${Number(d.total_paid || 0).toLocaleString("id-ID")}`,
+                  status: d.status || "Menunggu Verifikasi Pembayaran",
+                  phone: toWaPhone(meta.customerPhone || ""),
+                };
+              });
 
             const remoteCodes = new Set(remoteBookings.map((r: any) => r.code));
             const merged = [
@@ -592,7 +642,7 @@ export default function DashboardMitraPage() {
         setMitraSatisfaction({ avg, count: fbs.length });
       }
     });
-  }, []);
+  }, [isAuthChecked, business.code, business.name, business.owner, listings]);
 
   const metrics = [
     {
@@ -694,6 +744,14 @@ export default function DashboardMitraPage() {
     showToast(`Tamu (${code}) BERHASIL check-in! Status Escrow SINDAR TOBA siap dicairkan ke rekening Anda.`);
   };
 
+  if (!isAuthChecked) {
+    return (
+      <div className="min-h-screen bg-[#faf8f5] flex items-center justify-center text-[#1a3a34] text-sm font-medium">
+        Memeriksa sesi mitra...
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5] text-[#1a3a34]">
       <Navbar />
@@ -735,11 +793,12 @@ export default function DashboardMitraPage() {
                   {business.code}
                 </span>
                 <button
-                  onClick={() => setIsSwitchMitraModalOpen(true)}
-                  className="px-2.5 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-900 text-[10px] font-bold tracking-wider transition-colors shadow-sm"
-                  title="Ganti Akun Mitra untuk Simulasi Multi-Mitra"
+                  onClick={handleLogoutMitra}
+                  className="px-2.5 py-0.5 rounded-full bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 text-[10px] font-bold tracking-wider transition-colors inline-flex items-center gap-1"
+                  title="Keluar dari akun mitra"
                 >
-                  Ganti Mitra (Demo)
+                  <LogOut className="w-3 h-3" />
+                  <span>Keluar</span>
                 </button>
               </div>
               <p className="text-[11.5px] sm:text-[12px] text-[#575e5b]">
@@ -1768,90 +1827,6 @@ export default function DashboardMitraPage() {
           </div>
         </div>
       )}
-      {/* Switch Mitra Modal (Multi-Mitra Simulation) */}
-      {isSwitchMitraModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl relative animate-in fade-in zoom-in-95">
-            <button
-              onClick={() => setIsSwitchMitraModalOpen(false)}
-              className="p-1 rounded-full hover:bg-stone-100 text-stone-500 absolute top-5 right-5"
-            >
-              <X className="w-5 h-5" />
-            </button>
-
-            <div className="flex items-center gap-2 mb-2">
-              <Building2 className="w-5 h-5 text-[#c29d59]" />
-              <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
-                Pilih Profil Mitra Usaha
-              </h3>
-            </div>
-            <p className="text-xs text-[#575e5b] mb-4">
-              Setiap mitra memiliki akses yang setara ke dashboard, saldo terpisah, dan alat scanner tiket gerbang SINDAR TOBA.
-            </p>
-
-            <div className="space-y-2.5 max-h-[60vh] overflow-y-auto no-scrollbar">
-              {PRESET_MITRA_LIST.map((m) => {
-                const isSelected = m.code === business.code;
-                return (
-                  <button
-                    key={m.code}
-                    onClick={() => switchMitra(m)}
-                    className={`w-full p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${
-                      isSelected
-                        ? "bg-[#1a3a34] text-white border-[#1a3a34] shadow-md"
-                        : "bg-[#faf8f5] hover:bg-white border-[#e8e2d9] hover:border-[#c29d59] text-[#1a3a34]"
-                    }`}
-                  >
-                    <div>
-                      <span className={`text-[10px] font-bold uppercase tracking-wider block ${
-                        isSelected ? "text-[#c29d59]" : "text-[#b8653a]"
-                      }`}>
-                        {m.category} • {m.regency}
-                      </span>
-                      <h4 className="font-semibold text-sm leading-snug">{m.name}</h4>
-                      <p className={`text-[11px] mt-0.5 ${isSelected ? "text-white/70" : "text-[#575e5b]"}`}>
-                        Pemilik: {m.owner} • {m.code}
-                      </p>
-                    </div>
-
-                    <div className="text-right shrink-0">
-                      <span className={`text-[10px] block ${isSelected ? "text-white/60" : "text-[#575e5b]"}`}>
-                        Saldo Mitra:
-                      </span>
-                      <span className={`font-cinzel text-xs font-bold ${isSelected ? "text-[#c29d59]" : "text-[#1a3a34]"}`}>
-                        Rp {m.balance.toLocaleString("id-ID")}
-                      </span>
-                      {isSelected && (
-                        <span className="mt-1 inline-block text-[9px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">
-                          Sedang Aktif
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-
-            <div className="pt-4 border-t border-[#e8e2d9] mt-4 flex items-center justify-between text-xs">
-              <Link
-                href="/mitra/daftar"
-                onClick={() => setIsSwitchMitraModalOpen(false)}
-                className="font-semibold text-[#b8653a] hover:underline"
-              >
-                + Daftarkan Usaha Mitra Baru
-              </Link>
-
-              <button
-                onClick={() => setIsSwitchMitraModalOpen(false)}
-                className="px-4 py-2 rounded-full bg-stone-200 hover:bg-stone-300 text-[#1a3a34] font-semibold text-xs"
-              >
-                Tutup
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       <Footer />
     </div>
   );

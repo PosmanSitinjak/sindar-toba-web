@@ -12,58 +12,49 @@ import {
   ArrowLeft,
   ShieldCheck,
   CheckCircle2,
-  MessageCircle,
+  AlertCircle,
 } from "lucide-react";
-import { PRESET_MITRA_LIST, MitraProfile } from "@/lib/mitra";
+import { verifyMitraLogin, MitraProfile } from "@/lib/mitra";
 
 export default function MitraLoginPage() {
   const router = useRouter();
-  const [identifier, setIdentifier] = useState("homestay.rurabatak@gmail.com");
-  const [password, setPassword] = useState("••••••••••••");
-  const [partnerCode, setPartnerCode] = useState("MIT-ST-0482");
+  const [identifier, setIdentifier] = useState("");
+  const [password, setPassword] = useState("");
+  const [partnerCode, setPartnerCode] = useState("");
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const loginWithMitra = (mitraObj: MitraProfile | any) => {
+  const loginWithMitra = (mitraObj: MitraProfile) => {
     if (typeof window !== "undefined") {
       localStorage.setItem("sindar_role", "mitra");
       localStorage.setItem("sindar_current_mitra", JSON.stringify(mitraObj));
       localStorage.setItem("sindar_mitra_name", mitraObj.name);
+      window.dispatchEvent(new Event("sindar_mitra_changed"));
     }
     router.push("/mitra/dashboard");
   };
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    const matched = PRESET_MITRA_LIST.find(
-      (m) =>
-        m.email.toLowerCase() === identifier.toLowerCase() ||
-        m.code.toLowerCase() === partnerCode.toLowerCase()
-    );
+    setErrorMessage(null);
+    setIsSubmitting(true);
 
-    if (matched) {
-      loginWithMitra(matched);
-      return;
+    try {
+      const res = await verifyMitraLogin({
+        identifier,
+        password,
+        partnerCode,
+      });
+
+      if (!res.ok || !res.mitra) {
+        setErrorMessage(res.error || "Gagal masuk ke akun mitra.");
+        return;
+      }
+
+      loginWithMitra(res.mitra);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Custom mitra object
-    const cleanName = identifier.includes("@")
-      ? identifier.split("@")[0].replace(/[._-]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
-      : identifier || "Mitra Usaha Kaldera";
-
-    const customMitra = {
-      name: cleanName.includes("Homestay") ? "Homestay Rura Batak & Tour Samosir" : cleanName,
-      owner: "Pelaku Usaha Terverifikasi",
-      regency: "Kabupaten Samosir",
-      code: partnerCode || `MIT-ST-${Math.floor(1000 + Math.random() * 9000)}`,
-      category: "Layanan Wisata Kaldera",
-      verifiedDate: "Terverifikasi 2026",
-      bank: "Bank Sumut",
-      accountNumber: "102.02.04.098124-1",
-      accountHolder: cleanName,
-      email: identifier,
-      balance: 0,
-    };
-
-    loginWithMitra(customMitra);
   };
 
   return (
@@ -103,6 +94,13 @@ export default function MitraLoginPage() {
               Kelola kamar homestay, pemesanan kriya tenun, kuota tur perahu, dan pencairan saldo Anda.
             </p>
           </div>
+
+          {errorMessage && (
+            <div className="mb-5 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-red-800 text-[12.5px] flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
 
           <form onSubmit={handleLogin} className="space-y-4">
             {/* Email or Phone */}
@@ -169,32 +167,17 @@ export default function MitraLoginPage() {
             {/* Submit Button */}
             <button
               type="submit"
-              className="w-full py-3.5 mt-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12.5px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
+              disabled={isSubmitting}
+              className="w-full py-3.5 mt-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12.5px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50"
             >
-              <span>Masuk ke Dashboard Mitra</span>
+              <span>{isSubmitting ? "Memverifikasi Akun..." : "Masuk ke Dashboard Mitra"}</span>
               <ArrowRight className="w-4 h-4 text-[#c29d59]" />
             </button>
           </form>
 
-          {/* Quick Multi-Mitra Selector for Testing & Demo */}
-          <div className="mt-5 p-3.5 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] space-y-2">
-            <span className="text-[10px] font-bold text-[#b8653a] uppercase tracking-wider block text-center">
-              Akses Cepat Pengujian Beragam Mitra (Multi-Mitra)
-            </span>
-            <div className="grid grid-cols-2 gap-1.5">
-              {PRESET_MITRA_LIST.map((m) => (
-                <button
-                  key={m.code}
-                  onClick={() => loginWithMitra(m)}
-                  type="button"
-                  className="p-2 rounded-xl bg-white border border-[#e8e2d9] hover:border-[#c29d59] hover:bg-stone-50 text-left transition-all text-[11px] shadow-sm flex flex-col justify-between"
-                  title={`Masuk sebagai ${m.name}`}
-                >
-                  <strong className="text-[#1a3a34] truncate block">{m.name.split("&")[0]}</strong>
-                  <span className="text-[9.5px] text-[#575e5b] font-mono">{m.code}</span>
-                </button>
-              ))}
-            </div>
+          {/* Info Verifikasi Mitra */}
+          <div className="mt-5 p-3.5 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-[11.5px] text-[#575e5b] leading-relaxed">
+            Gunakan email/nomor WhatsApp dan kata sandi yang dibuat saat pendaftaran mitra. Akun baru dapat masuk setelah berstatus <strong className="text-[#1a3a34]">Disetujui</strong> oleh Admin SINDAR TOBA.
           </div>
 
           {/* Divider */}
