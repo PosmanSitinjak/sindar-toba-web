@@ -138,7 +138,7 @@ export async function fetchDestinations(): Promise<Destination[]> {
     }
 
     if (!data || data.length === 0) {
-      return applyLocalOverrides(fallbackDestinations);
+      return [];
     }
 
     const mapped = data.map((d: any) => ({

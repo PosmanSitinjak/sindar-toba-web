@@ -54,117 +54,19 @@ export interface RegisteredMitraRecord {
 
 const PARTNERS_STORAGE_KEY = "sindar_registered_partners";
 
-export const DEFAULT_ADMIN_PARTNERS: RegisteredMitraRecord[] = [
-  {
-    id: "MTR-2026-081",
-    code: "MIT-ST-0810",
-    businessName: "Homestay Tao Silalahi",
-    owner: "Jansen Silalahi",
-    regency: "Dairi",
-    category: "Homestay Tepi Danau",
-    dateApplied: "12 Nov 2026",
-    status: "Menunggu Verifikasi",
-    nib: "91203049182",
-  },
-  {
-    id: "MTR-2026-082",
-    code: "MIT-ST-0820",
-    businessName: "Sanggar Ulos Harungguan Tarutung",
-    owner: "Inang Tiurma Hutabarat",
-    regency: "Tapanuli Utara",
-    category: "Kriya & Tenun",
-    dateApplied: "11 Nov 2026",
-    status: "Menunggu Verifikasi",
-    nib: "81920194812",
-  },
-  {
-    id: "MTR-2026-083",
-    code: "MIT-ST-0830",
-    businessName: "Tur Perahu Tradisional Solu Tipang",
-    owner: "Maruba Purba",
-    regency: "Humbang Hasundutan",
-    category: "Transportasi Danau",
-    dateApplied: "10 Nov 2026",
-    status: "Menunggu Verifikasi",
-    nib: "71029381923",
-  },
-  {
-    id: "MTR-2026-079",
-    code: "MIT-ST-0482",
-    businessName: "Homestay Rura Batak Samosir",
-    owner: "Mangatur Sitinjak",
-    regency: "Samosir",
-    category: "Homestay",
-    dateApplied: "05 Nov 2026",
-    status: "Disetujui",
-    nib: "91827361920",
-  },
-];
+export const DEFAULT_ADMIN_PARTNERS: RegisteredMitraRecord[] = [];
 
-export const PRESET_MITRA_LIST: MitraProfile[] = [
-  {
-    name: "Homestay Rura Batak & Tour Samosir",
-    owner: "Mangatur Sitinjak",
-    regency: "Kabupaten Samosir",
-    code: "MIT-ST-0482",
-    category: "Homestay & Penginapan",
-    verifiedDate: "15 Januari 2024",
-    bank: "Bank Sumut",
-    accountNumber: "102.02.04.098124-1",
-    accountHolder: "Mangatur Sitinjak",
-    email: "homestay.rurabatak@gmail.com",
-    balance: 0,
-  },
-  {
-    name: "Pokdarwis Savana Bukit Holbung",
-    owner: "Poltak Malau",
-    regency: "Kabupaten Samosir",
-    code: "MIT-ST-0104",
-    category: "Geosite & Tiket Masuk",
-    verifiedDate: "10 Maret 2024",
-    bank: "Bank Sumut",
-    accountNumber: "102.04.11.892110-3",
-    accountHolder: "Pokdarwis Harian Boho",
-    email: "pokdarwis.holbung@gmail.com",
-    balance: 0,
-  },
-  {
-    name: "Sentra Tenun Ulos Harungguan Meat",
-    owner: "Nai Tiurma Tambunan",
-    regency: "Kabupaten Toba",
-    code: "MIT-ST-0238",
-    category: "Kriya Tenun & Kerajinan",
-    verifiedDate: "05 Mei 2024",
-    bank: "Bank Mandiri",
-    accountNumber: "107.00.198234-9",
-    accountHolder: "Nai Tiurma Tambunan",
-    email: "ulos.harungguan@gmail.com",
-    balance: 0,
-  },
-  {
-    name: "Kopi Arabika Organik Dolok Sipiak",
-    owner: "Jogi Sihombing",
-    regency: "Kabupaten Humbang Hasundutan",
-    code: "MIT-ST-0319",
-    category: "Kuliner & Agrowisata",
-    verifiedDate: "20 Juni 2024",
-    bank: "Bank Sumut",
-    accountNumber: "102.05.22.449102-8",
-    accountHolder: "Jogi Sihombing",
-    email: "kopi.lintong@gmail.com",
-    balance: 0,
-  },
-];
+export const PRESET_MITRA_LIST: MitraProfile[] = [];
 
 export function getStoredPartners(): RegisteredMitraRecord[] {
-  if (typeof window === "undefined") return DEFAULT_ADMIN_PARTNERS;
+  if (typeof window === "undefined") return [];
   try {
     const raw = localStorage.getItem(PARTNERS_STORAGE_KEY);
-    if (!raw) return DEFAULT_ADMIN_PARTNERS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_ADMIN_PARTNERS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_ADMIN_PARTNERS;
+    return [];
   }
 }
 
@@ -271,13 +173,23 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
 
     const remotePartners: RegisteredMitraRecord[] = [];
     const latestStatusById = new Map<string, string>();
+    const deletedIds = new Set<string>();
+    const deletedCodes = new Set<string>();
+    let sawDeleteAll = false;
 
-    // Rows are sorted newest first -> first __mitra_status__ seen for a partnerId is latest
+    // Rows are sorted newest first -> anything before __mitra_delete_all__ happened after the wipe
     for (const row of data) {
       if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
       try {
         const parsed = JSON.parse(row.comment);
-        if (parsed?.__mitra_status__ && parsed.partnerId && parsed.status) {
+        if (parsed?.__mitra_delete_all__) {
+          sawDeleteAll = true;
+          break;
+        }
+        if (parsed?.__mitra_delete__) {
+          if (parsed.partnerId) deletedIds.add(String(parsed.partnerId));
+          if (parsed.partnerCode) deletedCodes.add(String(parsed.partnerCode).toUpperCase());
+        } else if (parsed?.__mitra_status__ && parsed.partnerId && parsed.status) {
           if (!latestStatusById.has(parsed.partnerId)) {
             latestStatusById.set(parsed.partnerId, parsed.status);
           }
@@ -290,7 +202,11 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
     }
 
     const byId = new Map<string, RegisteredMitraRecord>();
-    [...remotePartners, ...localList, ...DEFAULT_ADMIN_PARTNERS].forEach((p) => {
+    const candidates = sawDeleteAll ? remotePartners : [...remotePartners, ...localList];
+
+    candidates.forEach((p) => {
+      if (deletedIds.has(p.id)) return;
+      if (p.code && deletedCodes.has(p.code.toUpperCase())) return;
       if (!byId.has(p.id)) {
         const overrideStatus = latestStatusById.get(p.id);
         byId.set(p.id, overrideStatus ? { ...p, status: overrideStatus } : p);
@@ -310,6 +226,127 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
   } catch {
     return localList;
   }
+}
+
+export async function deleteMitraWithSync(
+  partnerId: string,
+  partnerCode?: string
+): Promise<RegisteredMitraRecord[]> {
+  const updated = getStoredPartners().filter(
+    (p) => p.id !== partnerId && (!partnerCode || p.code !== partnerCode)
+  );
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(updated));
+      const rawCurrent = localStorage.getItem("sindar_current_mitra");
+      if (rawCurrent && partnerCode) {
+        const current = JSON.parse(rawCurrent);
+        if (current?.code === partnerCode) {
+          logoutMitraSession();
+        }
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase
+        .from("reviews")
+        .delete()
+        .like("comment", "%__mitra_partner__%")
+        .like("comment", `%${partnerId}%`);
+
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        comment: JSON.stringify({
+          __mitra_delete__: true,
+          partnerId,
+          partnerCode: partnerCode || "",
+        }),
+      });
+
+      if (partnerCode) {
+        await supabase
+          .from("destinations")
+          .delete()
+          .contains("tags", [`mitra:${partnerCode}`]);
+      }
+    } catch (err) {
+      console.error("Supabase delete mitra sync error:", err);
+    }
+  }
+
+  return updated;
+}
+
+export async function deleteAllMitrasWithSync(
+  currentPartners: RegisteredMitraRecord[] = []
+): Promise<RegisteredMitraRecord[]> {
+  const codes = Array.from(
+    new Set(
+      [...getStoredPartners(), ...currentPartners]
+        .map((p) => p.code)
+        .filter(Boolean)
+    )
+  );
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify([]));
+      logoutMitraSession();
+    } catch {
+      // Ignore storage error
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").delete().like("comment", "%__mitra_partner__%");
+      await supabase.from("reviews").delete().like("comment", "%__mitra_status__%");
+      await supabase.from("reviews").delete().like("comment", "%__mitra_profile__%");
+
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        comment: JSON.stringify({
+          __mitra_delete_all__: true,
+          deletedAt: new Date().toISOString(),
+        }),
+      });
+
+      await supabase
+        .from("destinations")
+        .delete()
+        .contains("tags", ["Mitra Resmi"]);
+
+      for (const code of codes) {
+        await supabase
+          .from("destinations")
+          .delete()
+          .contains("tags", [`mitra:${code}`]);
+      }
+    } catch (err) {
+      console.error("Supabase delete all mitras sync error:", err);
+    }
+  }
+
+  return [];
 }
 
 export function logoutMitraSession(): void {

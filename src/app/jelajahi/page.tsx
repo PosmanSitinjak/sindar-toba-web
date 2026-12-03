@@ -5,7 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import CalderaMapModal from "@/components/discovery/CalderaMapModal";
-import { fetchDestinations, fallbackDestinations, Destination } from "@/lib/destinations";
+import { fetchDestinations, Destination } from "@/lib/destinations";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import {
   Search,
@@ -15,6 +15,7 @@ import {
   Map as MapIcon,
   MessageCircle,
   Database,
+  Compass,
 } from "lucide-react";
 
 export default function JelajahiPage() {
@@ -23,7 +24,8 @@ export default function JelajahiPage() {
   const [selectedRegency, setSelectedRegency] = useState("Semua Kabupaten");
   const [sortBy, setSortBy] = useState("popular");
   const [isMapModalOpen, setIsMapModalOpen] = useState(false);
-  const [listings, setListings] = useState<Destination[]>(fallbackDestinations);
+  const [listings, setListings] = useState<Destination[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -63,12 +65,13 @@ export default function JelajahiPage() {
       }
     }
 
-    const loadDestinations = () => {
-      fetchDestinations().then((data) => {
-        if (data && data.length > 0) {
-          setListings(data);
-        }
-      });
+    const loadDestinations = async () => {
+      try {
+        const data = await fetchDestinations();
+        setListings(Array.isArray(data) ? data : []);
+      } finally {
+        setIsLoading(false);
+      }
     };
     loadDestinations();
     window.addEventListener("sindar_mitra_listing_status_changed", loadDestinations);
@@ -233,91 +236,134 @@ export default function JelajahiPage() {
             </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {filteredListings.map((item) => (
-              <div
-                key={item.id}
-                className="group bg-white rounded-2xl border border-[#e8e2d9] overflow-hidden flex flex-col justify-between hover:border-[#c29d59] hover:shadow-xl transition-all duration-300"
-              >
-                <div className="relative h-52 sm:h-60 w-full overflow-hidden bg-slate-100">
-                  <img
-                    src={item.image}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-
-                  <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
-                      {item.category}
-                    </span>
-                    {item.status === "Nonaktif" && (
-                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-sm">
-                        Tutup Sementara
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[11px] font-medium">
-                    <Star className="w-3 h-3 fill-[#c29d59] text-[#c29d59]" />
-                    <span>{item.rating}</span>
-                    <span className="text-white/60 text-[10px]">({item.reviews})</span>
-                  </div>
-
-                  <div className="absolute bottom-3 left-3 flex items-center gap-1 text-white/95 text-[11.5px] font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-[#c29d59]" />
-                    <span>{item.subregion}</span>
+          {isLoading ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+              {[1, 2, 3].map((n) => (
+                <div
+                  key={n}
+                  className="bg-white rounded-2xl border border-[#e8e2d9] overflow-hidden animate-pulse"
+                >
+                  <div className="h-52 sm:h-60 bg-[#e8e2d9]/60" />
+                  <div className="p-5 space-y-3">
+                    <div className="h-5 w-3/4 bg-[#e8e2d9] rounded" />
+                    <div className="h-4 w-full bg-[#e8e2d9]/70 rounded" />
                   </div>
                 </div>
+              ))}
+            </div>
+          ) : filteredListings.length === 0 ? (
+            <div className="bg-white rounded-2xl border border-dashed border-[#e8e2d9] p-10 sm:p-14 text-center">
+              <Compass className="w-10 h-10 text-[#c29d59] mx-auto mb-3" />
+              <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34] mb-1.5">
+                {listings.length === 0
+                  ? "Belum Ada Destinasi Terdaftar"
+                  : "Tidak Ada Destinasi yang Sesuai Filter"}
+              </h3>
+              <p className="text-[13px] text-[#575e5b] max-w-md mx-auto">
+                {listings.length === 0
+                  ? "Saat ini daftar destinasi wisata & layanan mitra sedang diperbarui oleh pengelola SINDAR TOBA."
+                  : "Coba ubah kata kunci pencarian, kategori, atau pilihan kabupaten untuk melihat hasil lainnya."}
+              </p>
+              {(searchQuery || selectedCategory !== "Semua" || selectedRegency !== "Semua Kabupaten") && (
+                <button
+                  onClick={() => {
+                    setSearchQuery("");
+                    setSelectedCategory("Semua");
+                    setSelectedRegency("Semua Kabupaten");
+                  }}
+                  className="mt-4 px-5 py-2 rounded-full bg-[#1a3a34] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#122a25] transition-colors"
+                >
+                  Reset Filter
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
+              {filteredListings.map((item) => (
+                <div
+                  key={item.id}
+                  className="group bg-white rounded-2xl border border-[#e8e2d9] overflow-hidden flex flex-col justify-between hover:border-[#c29d59] hover:shadow-xl transition-all duration-300"
+                >
+                  <div className="relative h-52 sm:h-60 w-full overflow-hidden bg-slate-100">
+                    <img
+                      src={item.image}
+                      alt={item.title}
+                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
-                <div className="p-5 flex flex-col flex-grow justify-between">
-                  <div>
-                    <h3 className="text-lg sm:text-[20px] font-semibold font-newsreader text-[#1a3a34] mb-2 leading-snug group-hover:text-[#b8653a] transition-colors">
-                      {item.title}
-                    </h3>
-                    <p className="text-[13px] text-[#575e5b] line-clamp-2 leading-relaxed mb-4">
-                      {item.description}
-                    </p>
-
-                    <div className="flex flex-wrap gap-1.5 mb-5">
-                      {item.tags.map((tag, idx) => (
-                        <span
-                          key={idx}
-                          className="px-2.5 py-0.5 rounded-full bg-[#faf8f5] border border-[#e8e2d9] text-[10.5px] font-medium text-[#575e5b]"
-                        >
-                          #{tag}
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                      <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
+                        {item.category}
+                      </span>
+                      {item.status === "Nonaktif" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-sm">
+                          Tutup Sementara
                         </span>
-                      ))}
+                      )}
+                    </div>
+
+                    <div className="absolute top-3 right-3 flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-white text-[11px] font-medium">
+                      <Star className="w-3 h-3 fill-[#c29d59] text-[#c29d59]" />
+                      <span>{item.rating}</span>
+                      <span className="text-white/60 text-[10px]">({item.reviews})</span>
+                    </div>
+
+                    <div className="absolute bottom-3 left-3 flex items-center gap-1 text-white/95 text-[11.5px] font-medium">
+                      <MapPin className="w-3.5 h-3.5 text-[#c29d59]" />
+                      <span>{item.subregion}</span>
                     </div>
                   </div>
 
-                  <div className="pt-3.5 border-t border-[#e8e2d9]/60 flex items-center justify-between">
+                  <div className="p-5 flex flex-col flex-grow justify-between">
                     <div>
-                      <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
-                        {item.status === "Nonaktif" ? (
-                          <span className="text-amber-700 font-bold">Nonaktif (Tutup)</span>
-                        ) : (
-                          "Mulai dari"
-                        )}
-                      </span>
-                      <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
-                        {item.price === "Free" ? "Gratis" : `Rp ${item.price}`}
-                        <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit}</span>
-                      </span>
+                      <h3 className="text-lg sm:text-[20px] font-semibold font-newsreader text-[#1a3a34] mb-2 leading-snug group-hover:text-[#b8653a] transition-colors">
+                        {item.title}
+                      </h3>
+                      <p className="text-[13px] text-[#575e5b] line-clamp-2 leading-relaxed mb-4">
+                        {item.description}
+                      </p>
+
+                      <div className="flex flex-wrap gap-1.5 mb-5">
+                        {item.tags.map((tag, idx) => (
+                          <span
+                            key={idx}
+                            className="px-2.5 py-0.5 rounded-full bg-[#faf8f5] border border-[#e8e2d9] text-[10.5px] font-medium text-[#575e5b]"
+                          >
+                            #{tag}
+                          </span>
+                        ))}
+                      </div>
                     </div>
 
-                    <Link
-                      href={`/destinasi/${item.id}`}
-                      className="px-4 py-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 shadow-sm active:scale-95"
-                    >
-                      <span>Lihat Detail</span>
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </Link>
+                    <div className="pt-3.5 border-t border-[#e8e2d9]/60 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
+                          {item.status === "Nonaktif" ? (
+                            <span className="text-amber-700 font-bold">Nonaktif (Tutup)</span>
+                          ) : (
+                            "Mulai dari"
+                          )}
+                        </span>
+                        <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
+                          {item.price === "Free" ? "Gratis" : `Rp ${item.price}`}
+                          <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit}</span>
+                        </span>
+                      </div>
+
+                      <Link
+                        href={`/destinasi/${item.id}`}
+                        className="px-4 py-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold tracking-wider uppercase transition-colors flex items-center gap-1.5 shadow-sm active:scale-95"
+                      >
+                        <span>Lihat Detail</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
 
           {/* Interactive Discovery Map Preview Banner */}
           <div className="mt-12 sm:mt-16 bg-[#1a3a34] text-white rounded-3xl p-6 sm:p-10 lg:p-12 relative overflow-hidden flex flex-col md:flex-row items-center justify-between gap-6 sm:gap-8 shadow-xl">

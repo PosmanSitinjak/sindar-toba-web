@@ -63,6 +63,8 @@ import {
   DEFAULT_ADMIN_PARTNERS,
   MitraWithdrawalRecord,
   RegisteredMitraRecord,
+  deleteAllMitrasWithSync,
+  deleteMitraWithSync,
   fetchAllPartnersWithSync,
   fetchAllWithdrawalsWithSync,
   updateMitraStatusWithSync,
@@ -150,7 +152,7 @@ export default function SuperadminDashboardPage() {
   };
 
   // Supabase Destinations State
-  const [destinations, setDestinations] = useState<any[]>(fallbackDestinations);
+  const [destinations, setDestinations] = useState<any[]>([]);
   const [isLoadingDestinations, setIsLoadingDestinations] = useState(false);
   const [isAddDestModalOpen, setIsAddDestModalOpen] = useState(false);
   const [editingDest, setEditingDest] = useState<any | null>(null);
@@ -167,14 +169,17 @@ export default function SuperadminDashboardPage() {
 
   // Fetch Destinations from Supabase
   const fetchDestinationsData = async () => {
-    if (!isSupabaseConfigured || !supabase) return;
+    if (!isSupabaseConfigured || !supabase) {
+      setDestinations(fallbackDestinations);
+      return;
+    }
     setIsLoadingDestinations(true);
     try {
       const { data, error } = await supabase
         .from("destinations")
         .select("*")
         .order("created_at", { ascending: false });
-      if (!error && data && data.length > 0) {
+      if (!error && Array.isArray(data)) {
         setDestinations(data);
       }
     } catch (err) {
@@ -218,6 +223,47 @@ export default function SuperadminDashboardPage() {
       }
     } else {
       showToast(`Destinasi "${title}" telah dihapus secara lokal.`);
+    }
+  };
+
+  const handleDeleteAllDestinations = async () => {
+    if (destinations.length === 0) {
+      showToast("Katalog destinasi sudah kosong.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Hapus SEMUA (${destinations.length}) destinasi secara permanen dari database Supabase dan halaman publik? Tindakan ini tidak dapat dibatalkan.`
+      )
+    ) {
+      return;
+    }
+
+    const total = destinations.length;
+    setDestinations([]);
+
+    if (isSupabaseConfigured && supabase) {
+      try {
+        const { error } = await supabase
+          .from("destinations")
+          .delete()
+          .neq("id", "");
+
+        if (error) {
+          console.error("Supabase delete all error:", error);
+          showToast(`Gagal menghapus semua destinasi: ${error.message}`);
+          fetchDestinationsData();
+        } else {
+          recordAudit("Hapus Semua Destinasi", `${total} destinasi`);
+          showToast(`Semua (${total}) destinasi berhasil dihapus permanen dari database & web publik.`);
+        }
+      } catch (err: any) {
+        console.error("Delete all destinations exception:", err);
+        showToast(`Terjadi kesalahan: ${err.message}`);
+        fetchDestinationsData();
+      }
+    } else {
+      showToast(`Semua (${total}) destinasi dihapus secara lokal.`);
     }
   };
 
@@ -521,6 +567,43 @@ export default function SuperadminDashboardPage() {
     setPartners(updated);
     recordAudit("Revisi Mitra", id);
     showToast(`Mitra ${id} ditandai untuk revisi dokumen NIB/KTP.`);
+  };
+
+  const handleDeletePartner = async (partner: RegisteredMitraRecord) => {
+    if (
+      !window.confirm(
+        `Hapus mitra "${partner.businessName}" (${partner.code}) secara permanen dari database & web publik beserta seluruh listing miliknya?`
+      )
+    ) {
+      return;
+    }
+    const updated = await deleteMitraWithSync(partner.id, partner.code);
+    setPartners(updated);
+    await fetchDestinationsData();
+    recordAudit("Hapus Mitra", `${partner.businessName} (${partner.code})`);
+    showToast(
+      `Mitra "${partner.businessName}" beserta listing miliknya berhasil dihapus dari database & web publik.`
+    );
+  };
+
+  const handleDeleteAllPartners = async () => {
+    if (partners.length === 0) {
+      showToast("Daftar mitra sudah kosong.");
+      return;
+    }
+    if (
+      !window.confirm(
+        `Hapus SEMUA (${partners.length}) mitra secara permanen dari database & tampilan publik beserta seluruh destinasi milik mitra?`
+      )
+    ) {
+      return;
+    }
+    const total = partners.length;
+    const updated = await deleteAllMitrasWithSync(partners);
+    setPartners(updated);
+    await fetchDestinationsData();
+    recordAudit("Hapus Semua Mitra", `${total} mitra`);
+    showToast(`Semua (${total}) mitra berhasil dihapus dari database & tampilan publik.`);
   };
 
   const handleUpdateWithdrawalStatus = async (
@@ -1174,7 +1257,7 @@ export default function SuperadminDashboardPage() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2.5 self-start sm:self-auto">
+                <div className="flex flex-wrap items-center gap-2.5 self-start sm:self-auto">
                   <button
                     onClick={fetchDestinationsData}
                     disabled={isLoadingDestinations}
@@ -1183,6 +1266,16 @@ export default function SuperadminDashboardPage() {
                   >
                     <RefreshCw className={`w-4 h-4 ${isLoadingDestinations ? "animate-spin" : ""}`} />
                   </button>
+
+                  {destinations.length > 0 && (
+                    <button
+                      onClick={handleDeleteAllDestinations}
+                      className="px-4 py-2 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11.5px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors active:scale-95"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus Semua ({destinations.length})</span>
+                    </button>
+                  )}
 
                   <button
                     onClick={() => setIsAddDestModalOpen(true)}
@@ -1196,7 +1289,16 @@ export default function SuperadminDashboardPage() {
 
               {/* Destinations Table / Cards */}
               <div className="space-y-3.5">
-                {destinations.map((dest) => (
+                {destinations.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center">
+                    <p className="text-sm font-semibold text-[#1a3a34] mb-1">
+                      {isLoadingDestinations ? "Memuat data destinasi dari Supabase..." : "Belum Ada Destinasi di Database"}
+                    </p>
+                    <p className="text-xs text-[#575e5b]">
+                      Katalog destinasi saat ini kosong baik di database maupun di tampilan publik.
+                    </p>
+                  </div>
+                ) : destinations.map((dest) => (
                   <div
                     key={dest.id}
                     className="p-4 sm:p-5 rounded-2xl border border-[#e8e2d9] bg-[#faf8f5] hover:border-[#c29d59] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
@@ -1298,29 +1400,54 @@ export default function SuperadminDashboardPage() {
                 </h3>
               </div>
 
-              <div className="flex items-center gap-1 bg-[#faf8f5] border border-[#e8e2d9] p-1 rounded-full text-[10.5px] sm:text-[11px] self-start sm:self-auto">
-                <button
-                  onClick={() => setPartnerFilter("all")}
-                  className={`px-3 py-1 rounded-full font-semibold transition-all ${
-                    partnerFilter === "all" ? "bg-[#1a3a34] text-white" : "text-[#575e5b]"
-                  }`}
-                >
-                  Semua ({partners.length})
-                </button>
-                <button
-                  onClick={() => setPartnerFilter("pending")}
-                  className={`px-3 py-1 rounded-full font-semibold transition-all ${
-                    partnerFilter === "pending" ? "bg-[#1a3a34] text-white" : "text-[#575e5b]"
-                  }`}
-                >
-                  Menunggu ({partners.filter((p) => p.status === "Menunggu Verifikasi").length})
-                </button>
+              <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                <div className="flex items-center gap-1 bg-[#faf8f5] border border-[#e8e2d9] p-1 rounded-full text-[10.5px] sm:text-[11px]">
+                  <button
+                    onClick={() => setPartnerFilter("all")}
+                    className={`px-3 py-1 rounded-full font-semibold transition-all ${
+                      partnerFilter === "all" ? "bg-[#1a3a34] text-white" : "text-[#575e5b]"
+                    }`}
+                  >
+                    Semua ({partners.length})
+                  </button>
+                  <button
+                    onClick={() => setPartnerFilter("pending")}
+                    className={`px-3 py-1 rounded-full font-semibold transition-all ${
+                      partnerFilter === "pending" ? "bg-[#1a3a34] text-white" : "text-[#575e5b]"
+                    }`}
+                  >
+                    Menunggu ({partners.filter((p) => p.status === "Menunggu Verifikasi").length})
+                  </button>
+                </div>
+
+                {partners.length > 0 && (
+                  <button
+                    onClick={handleDeleteAllPartners}
+                    className="px-3.5 py-1.5 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors active:scale-95"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Hapus Semua Mitra</span>
+                  </button>
+                )}
               </div>
             </div>
 
             {/* Partner Verification List */}
             <div className="space-y-3">
-              {filteredPartners.map((item) => (
+              {filteredPartners.length === 0 ? (
+                <div className="p-8 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center">
+                  <p className="text-sm font-semibold text-[#1a3a34] mb-1">
+                    {partners.length === 0
+                      ? "Belum Ada Mitra Terdaftar"
+                      : "Tidak Ada Mitra dengan Status Menunggu"}
+                  </p>
+                  <p className="text-xs text-[#575e5b]">
+                    {partners.length === 0
+                      ? "Semua data mitra bersih di database dan tampilan publik hingga ada pendaftaran baru."
+                      : "Pilih filter Semua untuk melihat daftar mitra yang sudah terverifikasi."}
+                  </p>
+                </div>
+              ) : filteredPartners.map((item) => (
                 <div
                   key={item.id}
                   className="p-4 rounded-2xl border border-[#e8e2d9] hover:border-[#c29d59] bg-[#faf8f5] flex flex-col md:flex-row md:items-center justify-between gap-3.5 transition-all"
@@ -1351,7 +1478,7 @@ export default function SuperadminDashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
                     {item.status === "Menunggu Verifikasi" ? (
                       <>
                         <button
@@ -1373,6 +1500,14 @@ export default function SuperadminDashboardPage() {
                         <CheckCircle2 className="w-4 h-4" /> Terverifikasi
                       </span>
                     )}
+                    <button
+                      onClick={() => handleDeletePartner(item)}
+                      className="px-3 py-1.5 rounded-full border border-red-300 hover:bg-red-50 text-red-600 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1 transition-colors active:scale-95"
+                      title="Hapus permanen mitra dan listing miliknya"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Hapus</span>
+                    </button>
                   </div>
                 </div>
               ))}
