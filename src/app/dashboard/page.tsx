@@ -10,7 +10,14 @@ import { clearActiveUserSession, normalizePhone } from "@/lib/auth";
 import { generateQrDataUrl } from "@/lib/qris";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { openPrintableReceipt } from "@/lib/receipt";
-import { generateCustomerCode } from "@/lib/analytics";
+import {
+  CustomerFeedback,
+  FEEDBACK_CATEGORIES,
+  FeedbackCategory,
+  fetchAllFeedbacksWithSync,
+  generateCustomerCode,
+  submitFeedbackWithSync,
+} from "@/lib/analytics";
 import {
   Ticket,
   Calendar,
@@ -38,6 +45,8 @@ import {
   LogOut,
   Clock,
   Lock,
+  Star,
+  Tag,
 } from "lucide-react";
 
 export default function DashboardWisatawanPage() {
@@ -45,6 +54,59 @@ export default function DashboardWisatawanPage() {
   const [activeTab, setActiveTab] = useState("tiket");
   const [showQrModal, setShowQrModal] = useState<string | null>(null);
   const [activeQrDataUrl, setActiveQrDataUrl] = useState<string>("");
+  const [copiedRepeatCode, setCopiedRepeatCode] = useState(false);
+
+  // Customer feedback states
+  const [submittedFeedbacks, setSubmittedFeedbacks] = useState<CustomerFeedback[]>([]);
+  const [feedbackTicket, setFeedbackTicket] = useState<any | null>(null);
+  const [fbRating, setFbRating] = useState(5);
+  const [fbCategory, setFbCategory] =
+    useState<FeedbackCategory>("Produk & Layanan");
+  const [fbComment, setFbComment] = useState("");
+  const [fbRecommend, setFbRecommend] = useState(true);
+  const [isSubmittingFb, setIsSubmittingFb] = useState(false);
+
+  useEffect(() => {
+    fetchAllFeedbacksWithSync().then((list) => setSubmittedFeedbacks(list));
+  }, []);
+
+  const handleOpenFeedback = (tkt: any) => {
+    const existing = submittedFeedbacks.find(
+      (f) => f.bookingCode === tkt.bookingCode
+    );
+    setFbRating(existing?.rating || 5);
+    setFbCategory(existing?.category || "Produk & Layanan");
+    setFbComment(existing?.comment || "");
+    setFbRecommend(existing?.wouldRecommend ?? true);
+    setFeedbackTicket(tkt);
+  };
+
+  const handleSubmitTicketFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!feedbackTicket) return;
+    setIsSubmittingFb(true);
+    try {
+      const saved = await submitFeedbackWithSync({
+        bookingCode: feedbackTicket.bookingCode,
+        customerCode: feedbackTicket.customerCode || "-",
+        customerName: feedbackTicket.customerName || userProfile.name,
+        product: feedbackTicket.destination,
+        rating: fbRating,
+        category: fbCategory,
+        comment:
+          fbComment.trim() ||
+          `Rating ${fbRating}/5 pada kategori ${fbCategory}`,
+        wouldRecommend: fbRecommend,
+      });
+      setSubmittedFeedbacks((prev) => [
+        saved,
+        ...prev.filter((f) => f.bookingCode !== saved.bookingCode),
+      ]);
+      setFeedbackTicket(null);
+    } finally {
+      setIsSubmittingFb(false);
+    }
+  };
 
   useEffect(() => {
     if (showQrModal) {
@@ -269,6 +331,9 @@ export default function DashboardWisatawanPage() {
                   time: d.visit_time || "08:00 - 17:00 WIB",
                   visitors: `${d.visitors} Orang`,
                   addons: cleanAddons,
+                  grossAmount: meta.grossAmount,
+                  discountAmount: meta.discountAmount,
+                  promoCode: meta.promoCode,
                   totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
                   paymentChannel: meta.paymentChannel || "QRIS Resmi SINDAR TOBA",
                   acquisitionChannel: meta.acquisitionChannel || "Website Langsung",
@@ -462,6 +527,49 @@ export default function DashboardWisatawanPage() {
               </span>
             </div>
 
+            {activeTickets.length > 0 && (
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#1a3a34] to-[#234d45] text-white border border-[#c29d59]/50 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-start sm:items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#c29d59]/20 border border-[#c29d59] text-[#c29d59] flex items-center justify-center shrink-0">
+                    <Tag className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#c29d59] block">
+                      Voucher Pelanggan Setia (Repeat Buyer)
+                    </span>
+                    <p className="text-xs sm:text-[13px] text-white/90">
+                      Gunakan kode promo{" "}
+                      <strong className="font-mono text-[#c29d59]">REPEAT15</strong> saat
+                      checkout berikutnya untuk mendapatkan <strong>Diskon 15%</strong>!
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      navigator.clipboard.writeText("REPEAT15");
+                      setCopiedRepeatCode(true);
+                      setTimeout(() => setCopiedRepeatCode(false), 2000);
+                    }
+                  }}
+                  className="self-start sm:self-auto px-4 py-2 rounded-full bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] text-[11px] font-bold uppercase tracking-wider flex items-center gap-1.5 shrink-0"
+                >
+                  {copiedRepeatCode ? (
+                    <>
+                      <Check className="w-3.5 h-3.5" />
+                      <span>Tersalin!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-3.5 h-3.5" />
+                      <span>Salin REPEAT15</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            )}
+
             {activeTickets.length === 0 ? (
               <div className="bg-white border border-[#e8e2d9] rounded-3xl p-8 sm:p-12 text-center space-y-4 shadow-sm">
                 <div className="w-16 h-16 rounded-full bg-[#1a3a34]/10 text-[#c29d59] mx-auto flex items-center justify-center">
@@ -574,69 +682,104 @@ export default function DashboardWisatawanPage() {
                     </div>
 
                     {/* Actions & QR Code Trigger */}
-                    <div className="pt-3.5 border-t border-[#e8e2d9] flex items-center gap-2">
-                      <button
-                        onClick={() => setShowQrModal(tkt.bookingCode)}
-                        className={`flex-1 py-2.5 px-3 rounded-xl text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
-                          tkt.status?.toLowerCase().includes("menunggu")
-                            ? "bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300"
-                            : "bg-[#1a3a34] hover:bg-[#122a25] text-white"
-                        }`}
-                      >
-                        {tkt.status?.toLowerCase().includes("menunggu") ? (
-                          <>
-                            <Clock className="w-4 h-4 text-amber-700" />
-                            <span>Menunggu Verifikasi</span>
-                          </>
-                        ) : (
-                          <>
-                            <QrCode className="w-4 h-4 text-[#c29d59]" />
-                            <span>QR Code E-Tiket</span>
-                          </>
-                        )}
-                      </button>
+                    <div className="pt-3.5 border-t border-[#e8e2d9] space-y-2.5">
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => setShowQrModal(tkt.bookingCode)}
+                          className={`flex-1 py-2.5 px-3 rounded-xl text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
+                            tkt.status?.toLowerCase().includes("menunggu")
+                              ? "bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300"
+                              : "bg-[#1a3a34] hover:bg-[#122a25] text-white"
+                          }`}
+                        >
+                          {tkt.status?.toLowerCase().includes("menunggu") ? (
+                            <>
+                              <Clock className="w-4 h-4 text-amber-700" />
+                              <span>Menunggu Verifikasi</span>
+                            </>
+                          ) : (
+                            <>
+                              <QrCode className="w-4 h-4 text-[#c29d59]" />
+                              <span>QR Code E-Tiket</span>
+                            </>
+                          )}
+                        </button>
 
-                      <a
-                        href={`https://wa.me/${tkt.organizerPhone}?text=Halo%20${encodeURIComponent(tkt.organizerName)},%20saya%20pemegang%20tiket%20${tkt.bookingCode}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-emerald-700 transition-colors"
-                        title="Hubungi Pengelola via WhatsApp"
-                      >
-                        <MessageCircle className="w-4 h-4" />
-                      </a>
+                        <a
+                          href={`https://wa.me/${tkt.organizerPhone}?text=Halo%20${encodeURIComponent(tkt.organizerName)},%20saya%20pemegang%20tiket%20${tkt.bookingCode}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-emerald-700 transition-colors"
+                          title="Hubungi Pengelola via WhatsApp"
+                        >
+                          <MessageCircle className="w-4 h-4" />
+                        </a>
 
-                      <button
-                        onClick={async () => {
-                          const isPendingStatus = (tkt.status || "")
-                            .toLowerCase()
-                            .includes("menunggu");
-                          const qrUrl = !isPendingStatus
-                            ? await generateQrDataUrl(tkt.bookingCode, 240)
-                            : undefined;
-                          openPrintableReceipt({
-                            bookingCode: tkt.bookingCode,
-                            customerCode: tkt.customerCode,
-                            customerName: tkt.customerName || userProfile.name,
-                            customerEmail: tkt.customerEmail || userProfile.email,
-                            customerPhone: tkt.customerPhone || userProfile.phone,
-                            destination: tkt.destination,
-                            visitDate: tkt.date,
-                            visitors: tkt.visitors,
-                            addons: tkt.addons,
-                            totalPaid: tkt.totalPaid,
-                            paymentChannel: tkt.paymentChannel || "QRIS Resmi SINDAR TOBA",
-                            acquisitionChannel: tkt.acquisitionChannel,
-                            status: tkt.status,
-                            purchasedAt: tkt.purchasedAt,
-                            qrDataUrl: qrUrl,
-                          });
-                        }}
-                        className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] transition-colors"
-                        title="Cetak / Simpan Kuitansi PDF"
-                      >
-                        <Download className="w-4 h-4" />
-                      </button>
+                        <button
+                          onClick={async () => {
+                            const isPendingStatus = (tkt.status || "")
+                              .toLowerCase()
+                              .includes("menunggu");
+                            const qrUrl = !isPendingStatus
+                              ? await generateQrDataUrl(tkt.bookingCode, 240)
+                              : undefined;
+                            openPrintableReceipt({
+                              bookingCode: tkt.bookingCode,
+                              customerCode: tkt.customerCode,
+                              customerName: tkt.customerName || userProfile.name,
+                              customerEmail: tkt.customerEmail || userProfile.email,
+                              customerPhone: tkt.customerPhone || userProfile.phone,
+                              destination: tkt.destination,
+                              visitDate: tkt.date,
+                              visitors: tkt.visitors,
+                              addons: tkt.addons,
+                              grossAmount: tkt.grossAmount,
+                              discountAmount: tkt.discountAmount,
+                              promoCode: tkt.promoCode,
+                              totalPaid: tkt.totalPaid,
+                              paymentChannel: tkt.paymentChannel || "QRIS Resmi SINDAR TOBA",
+                              acquisitionChannel: tkt.acquisitionChannel,
+                              status: tkt.status,
+                              purchasedAt: tkt.purchasedAt,
+                              qrDataUrl: qrUrl,
+                            });
+                          }}
+                          className="p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] transition-colors"
+                          title="Cetak / Simpan Kuitansi PDF"
+                        >
+                          <Download className="w-4 h-4" />
+                        </button>
+                      </div>
+
+                      {(() => {
+                        const existingFb = submittedFeedbacks.find(
+                          (f) => f.bookingCode === tkt.bookingCode
+                        );
+                        return (
+                          <button
+                            type="button"
+                            onClick={() => handleOpenFeedback(tkt)}
+                            className={`w-full py-2 px-3 rounded-xl border text-[11.5px] font-semibold flex items-center justify-center gap-1.5 transition-colors ${
+                              existingFb
+                                ? "bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-50"
+                                : "bg-[#faf8f5] border-[#e8e2d9] text-[#1a3a34] hover:border-[#c29d59]"
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                existingFb
+                                  ? "fill-[#c29d59] text-[#c29d59]"
+                                  : "text-[#c29d59]"
+                              }`}
+                            />
+                            <span>
+                              {existingFb
+                                ? `Feedback Terkirim (★ ${existingFb.rating}/5) • Ubah`
+                                : "Beri Ulasan & Feedback Kepuasan"}
+                            </span>
+                          </button>
+                        );
+                      })()}
                     </div>
                   </div>
                 ))}
@@ -1357,6 +1500,124 @@ export default function DashboardWisatawanPage() {
             </div>
           );
         })()}
+
+        {/* Customer Feedback Modal */}
+        {feedbackTicket && (
+          <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl border border-[#c29d59]/40 relative space-y-4">
+              <button
+                type="button"
+                onClick={() => setFeedbackTicket(null)}
+                className="p-1.5 rounded-full hover:bg-stone-100 text-stone-500 absolute top-5 right-5"
+              >
+                <X className="w-5 h-5" />
+              </button>
+
+              <div>
+                <span className="font-cinzel text-[10.5px] font-bold text-[#c29d59] uppercase tracking-wider block">
+                  Survei Kepuasan Pelanggan
+                </span>
+                <h3 className="font-newsreader text-2xl font-bold text-[#1a3a34]">
+                  Beri Feedback Pengalaman Anda
+                </h3>
+                <p className="text-xs text-[#575e5b] mt-0.5">
+                  {feedbackTicket.destination} ({feedbackTicket.bookingCode})
+                </p>
+              </div>
+
+              <form onSubmit={handleSubmitTicketFeedback} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="font-semibold text-[#1a3a34] block mb-1.5">
+                    Penilaian Keseluruhan:
+                  </label>
+                  <div className="flex items-center gap-2">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => setFbRating(star)}
+                        className="p-1.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] hover:border-[#c29d59]"
+                      >
+                        <Star
+                          className={`w-5 h-5 ${
+                            star <= fbRating
+                              ? "fill-[#c29d59] text-[#c29d59]"
+                              : "text-stone-300"
+                          }`}
+                        />
+                      </button>
+                    ))}
+                    <span className="ml-1 font-bold text-[#1a3a34]">
+                      {fbRating}/5 Bintang
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-[#1a3a34] block mb-1">
+                    Kategori Aspek Masukan:
+                  </label>
+                  <select
+                    value={fbCategory}
+                    onChange={(e) =>
+                      setFbCategory(e.target.value as FeedbackCategory)
+                    }
+                    className="w-full px-3 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                  >
+                    {FEEDBACK_CATEGORIES.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="font-semibold text-[#1a3a34] block mb-1">
+                    Apa yang paling bernilai dan apa yang masih kurang?
+                  </label>
+                  <textarea
+                    rows={3}
+                    required
+                    value={fbComment}
+                    onChange={(e) => setFbComment(e.target.value)}
+                    placeholder="Contoh: Alur QRIS cepat dan jelas, namun informasi jam buka perlu diperjelas..."
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                  />
+                </div>
+
+                <label className="flex items-center gap-2.5 p-3 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={fbRecommend}
+                    onChange={(e) => setFbRecommend(e.target.checked)}
+                    className="accent-[#1a3a34]"
+                  />
+                  <span className="text-[#1a3a34] font-medium">
+                    Saya akan merekomendasikan SINDAR TOBA kepada orang lain
+                  </span>
+                </label>
+
+                <div className="flex items-center justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setFeedbackTicket(null)}
+                    className="px-4 py-2 rounded-full text-stone-600 hover:bg-stone-100 font-semibold"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingFb}
+                    className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-bold uppercase tracking-wider"
+                  >
+                    {isSubmittingFb ? "Menyimpan..." : "Kirim Feedback"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </main>
 
       <Footer />

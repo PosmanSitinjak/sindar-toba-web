@@ -30,6 +30,9 @@ import {
   Eye,
   Clock,
   Receipt,
+  BarChart3,
+  Star,
+  Wallet,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { fallbackDestinations } from "@/lib/destinations";
@@ -37,16 +40,27 @@ import { unpackTicketAddons } from "@/lib/ticketMeta";
 import {
   ACQUISITION_CHANNELS,
   AcquisitionChannel,
+  CustomerFeedback,
+  EXPENSE_CATEGORIES,
+  ExpenseCategory,
+  ExpenseRecord,
+  FEEDBACK_CATEGORIES,
+  deleteExpenseRecord,
   downloadCsvFile,
+  fetchAllFeedbacksWithSync,
   generateCustomerCode,
+  getStoredExpenses,
   parseRupiah,
+  saveExpenseRecord,
 } from "@/lib/analytics";
 import { openPrintableReceipt } from "@/lib/receipt";
 import { generateQrDataUrl } from "@/lib/qris";
 
 export default function SuperadminDashboardPage() {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState<"destinasi" | "mitra" | "transaksi">("destinasi");
+  const [activeTab, setActiveTab] = useState<
+    "destinasi" | "mitra" | "transaksi" | "laporan"
+  >("destinasi");
   const [partnerFilter, setPartnerFilter] = useState("all");
   const [channelFilter, setChannelFilter] = useState<"all" | AcquisitionChannel>("all");
   const [weatherAlertActive, setWeatherAlertActive] = useState(false);
@@ -296,6 +310,61 @@ export default function SuperadminDashboardPage() {
   const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
   const [viewingProofTx, setViewingProofTx] = useState<any | null>(null);
 
+  // Feedbacks & Operational Expenses State
+  const [feedbacks, setFeedbacks] = useState<CustomerFeedback[]>([]);
+  const [isLoadingFeedbacks, setIsLoadingFeedbacks] = useState(false);
+  const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
+  const [expDate, setExpDate] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
+  const [expCategory, setExpCategory] =
+    useState<ExpenseCategory>("Pencairan Mitra");
+  const [expDesc, setExpDesc] = useState("");
+  const [expAmount, setExpAmount] = useState("");
+  const [expProofRef, setExpProofRef] = useState("");
+
+  const fetchFeedbacksData = async () => {
+    setIsLoadingFeedbacks(true);
+    try {
+      const list = await fetchAllFeedbacksWithSync();
+      setFeedbacks(list);
+    } finally {
+      setIsLoadingFeedbacks(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchFeedbacksData();
+    setExpenses(getStoredExpenses());
+  }, []);
+
+  const handleAddExpense = (e: React.FormEvent) => {
+    e.preventDefault();
+    const numericAmt = parseInt(expAmount.replace(/\D/g, ""), 10) || 0;
+    if (!expDesc.trim() || numericAmt <= 0) {
+      showToast("Lengkapi keterangan dan nominal pengeluaran yang valid.");
+      return;
+    }
+    const updated = saveExpenseRecord({
+      date: expDate,
+      category: expCategory,
+      description: expDesc.trim(),
+      amount: numericAmt,
+      proofRef: expProofRef.trim() || "-",
+    });
+    setExpenses(updated);
+    setExpDesc("");
+    setExpAmount("");
+    setExpProofRef("");
+    showToast("Catatan pengeluaran operasional berhasil disimpan!");
+  };
+
+  const handleDeleteExpense = (id: string) => {
+    if (!window.confirm("Hapus catatan pengeluaran ini?")) return;
+    setExpenses(deleteExpenseRecord(id));
+    showToast("Catatan pengeluaran dihapus.");
+  };
+
   // Sync Transactions from LocalStorage & Supabase tickets
   const fetchTransactionsData = async () => {
     setIsLoadingTransactions(true);
@@ -364,7 +433,10 @@ export default function SuperadminDashboardPage() {
               visitDate: meta.visitDateDisplay || d.visit_date,
               visitorsLabel: `${d.visitors} Orang`,
               addons: cleanAddons,
-              grossAmount: Number(d.total_paid) || 0,
+              grossAmount: Number(meta.grossAmount ?? d.total_paid) || 0,
+              discountAmount: Number(meta.discountAmount ?? localMatch?.discountAmount ?? 0) || 0,
+              promoCode: meta.promoCode || localMatch?.promoCode || "",
+              isRepeatBuyer: Boolean(meta.isRepeatBuyer ?? localMatch?.isRepeatBuyer),
               amount: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
               channel: meta.paymentChannel || localMatch?.channel || "QRIS Resmi SINDAR TOBA",
               acquisitionChannel:
@@ -638,6 +710,157 @@ export default function SuperadminDashboardPage() {
           (tx) => (tx.acquisitionChannel || "Website Langsung") === channelFilter
         );
 
+  // Financial & Expense Calculations
+  const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
+  const totalDiscounts = paidTransactions.reduce(
+    (sum, tx) => sum + (Number(tx.discountAmount) || 0),
+    0
+  );
+  const netProfit = totalGrossRevenue - totalExpenses;
+  const grossMarginPct =
+    totalGrossRevenue > 0
+      ? Math.round((netProfit / totalGrossRevenue) * 1000) / 10
+      : 0;
+
+  // Weekly Trend Buckets (last 5 weeks ending this week)
+  const getWeekStartDate = (isoOrDate: Date): Date => {
+    const d = new Date(isoOrDate);
+    d.setHours(0, 0, 0, 0);
+    const day = d.getDay();
+    const diff = day === 0 ? -6 : 1 - day; // Monday start
+    d.setDate(d.getDate() + diff);
+    return d;
+  };
+
+  const weeklyBuckets = (() => {
+    const currentWeekStart = getWeekStartDate(new Date());
+    const weeks: { key: string; label: string; count: number; revenue: number }[] = [];
+    for (let offset = 4; offset >= 0; offset--) {
+      const start = new Date(currentWeekStart);
+      start.setDate(start.getDate() - offset * 7);
+      const key = start.toISOString().split("T")[0];
+      const label = start.toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+      });
+      weeks.push({ key, label: `Mg ${label}`, count: 0, revenue: 0 });
+    }
+    const bucketMap = new Map(weeks.map((w) => [w.key, w]));
+
+    validTransactions.forEach((tx) => {
+      const parsed = tx.dateISO ? new Date(tx.dateISO) : new Date();
+      if (Number.isNaN(parsed.getTime())) return;
+      const ws = getWeekStartDate(parsed).toISOString().split("T")[0];
+      const target = bucketMap.get(ws);
+      if (target) {
+        target.count += 1;
+        if (!tx.escrowStatus?.toLowerCase().includes("menunggu")) {
+          target.revenue += parseRupiah(tx.amount);
+        }
+      }
+    });
+
+    return weeks;
+  })();
+
+  const maxWeeklyCount = Math.max(1, ...weeklyBuckets.map((w) => w.count));
+
+  // Feedback Analytics
+  const avgFeedbackRating =
+    feedbacks.length > 0
+      ? Math.round(
+          (feedbacks.reduce((s, f) => s + (f.rating || 0), 0) / feedbacks.length) * 10
+        ) / 10
+      : 0;
+  const recommendRatePct =
+    feedbacks.length > 0
+      ? Math.round(
+          (feedbacks.filter((f) => f.wouldRecommend).length / feedbacks.length) * 100
+        )
+      : 0;
+  const feedbackCategoryCounts = FEEDBACK_CATEGORIES.map((cat) => {
+    const matches = feedbacks.filter((f) => f.category === cat);
+    return {
+      category: cat,
+      count: matches.length,
+      avgRating:
+        matches.length > 0
+          ? Math.round(
+              (matches.reduce((s, m) => s + (m.rating || 0), 0) / matches.length) * 10
+            ) / 10
+          : 0,
+    };
+  }).sort((a, b) => b.count - a.count);
+
+  const handleExportFinanceCsv = () => {
+    const todayStr = new Date().toISOString().split("T")[0];
+    const headers = ["Jenis", "Tanggal", "Kategori", "Keterangan / Produk", "Referensi", "Masuk (Rp)", "Keluar (Rp)"];
+    const rows: unknown[][] = [];
+
+    paidTransactions.forEach((tx) => {
+      rows.push([
+        "Pemasukan",
+        tx.dateFormatted || "-",
+        tx.acquisitionChannel || "Website Langsung",
+        `${tx.item} (${tx.traveler})`,
+        tx.trxId,
+        parseRupiah(tx.amount),
+        0,
+      ]);
+    });
+
+    expenses.forEach((exp) => {
+      rows.push([
+        "Pengeluaran",
+        exp.date,
+        exp.category,
+        exp.description,
+        exp.proofRef || "-",
+        0,
+        exp.amount,
+      ]);
+    });
+
+    rows.push(["RINGKASAN", todayStr, "Total Pemasukan Lunas", "-", "-", totalGrossRevenue, 0]);
+    rows.push(["RINGKASAN", todayStr, "Total Pengeluaran", "-", "-", 0, totalExpenses]);
+    rows.push(["RINGKASAN", todayStr, `Laba Bersih (Margin ${grossMarginPct}%)`, "-", "-", netProfit, 0]);
+
+    downloadCsvFile(`Laporan_Keuangan_SINDAR_TOBA_${todayStr}.csv`, headers, rows);
+    showToast("Laporan keuangan CSV berhasil diunduh!");
+  };
+
+  const handleExportFeedbacksCsv = () => {
+    if (feedbacks.length === 0) {
+      showToast("Belum ada data feedback untuk diunduh.");
+      return;
+    }
+    const headers = [
+      "Tanggal",
+      "Kode Booking",
+      "Kode Pelanggan",
+      "Nama Pelanggan",
+      "Produk",
+      "Kategori Tema",
+      "Rating (1-5)",
+      "Rekomendasi",
+      "Komentar",
+    ];
+    const rows = feedbacks.map((f) => [
+      new Date(f.createdAt).toLocaleDateString("id-ID"),
+      f.bookingCode,
+      f.customerCode,
+      f.customerName,
+      f.product,
+      f.category,
+      f.rating,
+      f.wouldRecommend ? "Ya" : "Tidak",
+      f.comment,
+    ]);
+    const todayStr = new Date().toISOString().split("T")[0];
+    downloadCsvFile(`Rekap_Feedback_SINDAR_TOBA_${todayStr}.csv`, headers, rows);
+    showToast("Rekap feedback pelanggan CSV berhasil diunduh!");
+  };
+
   const filteredPartners =
     partnerFilter === "all"
       ? partners
@@ -818,7 +1041,7 @@ export default function SuperadminDashboardPage() {
         </section>
 
         {/* Admin Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-[#e8e2d9] pb-3">
+        <div className="flex flex-wrap items-center gap-2 border-b border-[#e8e2d9] pb-3">
           <button
             onClick={() => setActiveTab("destinasi")}
             className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${
@@ -851,6 +1074,17 @@ export default function SuperadminDashboardPage() {
           >
             <CreditCard className="w-4 h-4 text-[#c29d59]" />
             <span>Audit Transaksi ({recentTransactions.length})</span>
+          </button>
+          <button
+            onClick={() => setActiveTab("laporan")}
+            className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold uppercase tracking-wider transition-all flex items-center gap-2 ${
+              activeTab === "laporan"
+                ? "bg-[#1a3a34] text-white shadow-sm"
+                : "bg-white text-[#575e5b] hover:bg-[#faf8f5] border border-[#e8e2d9]"
+            }`}
+          >
+            <BarChart3 className="w-4 h-4 text-[#c29d59]" />
+            <span>Keuangan, Tren &amp; Feedback ({feedbacks.length})</span>
           </button>
         </div>
 
@@ -1298,6 +1532,484 @@ export default function SuperadminDashboardPage() {
                 </table>
               </div>
             )}
+          </div>
+        )}
+
+        {/* TAB 4: REKAP KEUANGAN, GRAFIK TREN MINGGUAN & ANALISIS FEEDBACK */}
+        {activeTab === "laporan" && (
+          <div className="space-y-6">
+            {/* 1. Grafik Tren Transaksi Mingguan (Line Chart) */}
+            <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block">
+                    Grafik Pertumbuhan Mingguan
+                  </span>
+                  <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                    Tren Jumlah Transaksi &amp; Omzet Per Minggu
+                  </h3>
+                </div>
+                <span className="text-xs font-semibold text-[#575e5b] bg-[#faf8f5] px-3 py-1 rounded-full border border-[#e8e2d9]">
+                  5 Minggu Terakhir (Data Real-Time)
+                </span>
+              </div>
+
+              {/* SVG Responsive Line Chart */}
+              <div className="w-full overflow-x-auto">
+                <div className="min-w-[500px] bg-[#faf8f5] border border-[#e8e2d9] rounded-2xl p-4 sm:p-5">
+                  {(() => {
+                    const width = 620;
+                    const height = 190;
+                    const padX = 48;
+                    const padY = 26;
+                    const innerW = width - padX * 2;
+                    const innerH = height - padY * 2;
+                    const points = weeklyBuckets.map((w, i) => {
+                      const x =
+                        padX +
+                        (weeklyBuckets.length > 1
+                          ? (i / (weeklyBuckets.length - 1)) * innerW
+                          : innerW / 2);
+                      const y =
+                        padY + innerH - (w.count / maxWeeklyCount) * innerH;
+                      return { ...w, x, y };
+                    });
+                    const polylinePoints = points
+                      .map((p) => `${p.x},${p.y}`)
+                      .join(" ");
+
+                    return (
+                      <svg
+                        viewBox={`0 0 ${width} ${height + 24}`}
+                        className="w-full h-52 overflow-visible"
+                      >
+                        {/* Horizontal grid lines */}
+                        {[0, 0.5, 1].map((ratio, idx) => {
+                          const y = padY + innerH - ratio * innerH;
+                          const labelVal = Math.round(maxWeeklyCount * ratio);
+                          return (
+                            <g key={idx}>
+                              <line
+                                x1={padX}
+                                y1={y}
+                                x2={width - padX}
+                                y2={y}
+                                stroke="#e8e2d9"
+                                strokeDasharray="4 4"
+                              />
+                              <text
+                                x={padX - 10}
+                                y={y + 4}
+                                textAnchor="end"
+                                fontSize="10"
+                                fill="#575e5b"
+                              >
+                                {labelVal}
+                              </text>
+                            </g>
+                          );
+                        })}
+
+                        {/* Connecting Line */}
+                        <polyline
+                          fill="none"
+                          stroke="#1a3a34"
+                          strokeWidth="3"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          points={polylinePoints}
+                        />
+
+                        {/* Data Points & Labels */}
+                        {points.map((p, idx) => (
+                          <g key={idx}>
+                            <circle
+                              cx={p.x}
+                              cy={p.y}
+                              r="6"
+                              fill="#c29d59"
+                              stroke="#1a3a34"
+                              strokeWidth="2.5"
+                            />
+                            <text
+                              x={p.x}
+                              y={p.y - 12}
+                              textAnchor="middle"
+                              fontSize="11"
+                              fontWeight="700"
+                              fill="#1a3a34"
+                            >
+                              {p.count} trx
+                            </text>
+                            <text
+                              x={p.x}
+                              y={height + 12}
+                              textAnchor="middle"
+                              fontSize="10.5"
+                              fontWeight="600"
+                              fill="#575e5b"
+                            >
+                              {p.label}
+                            </text>
+                          </g>
+                        ))}
+                      </svg>
+                    );
+                  })()}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {weeklyBuckets.map((w) => (
+                  <div
+                    key={w.key}
+                    className="p-3 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-center"
+                  >
+                    <span className="text-[10.5px] font-bold text-[#575e5b] block">
+                      {w.label}
+                    </span>
+                    <span className="font-cinzel text-sm font-bold text-[#1a3a34] block mt-0.5">
+                      {w.count} Transaksi
+                    </span>
+                    <span className="text-[10.5px] font-semibold text-emerald-700">
+                      Rp {w.revenue.toLocaleString("id-ID")}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 2. Rekap Keuangan & Pencatatan Biaya Operasional */}
+            <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block">
+                    Pembukuan &amp; Margin Usaha
+                  </span>
+                  <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                    Rekap Keuangan &amp; Biaya Operasional
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleExportFinanceCsv}
+                  className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#c29d59]" />
+                  <span>Unduh Laporan Keuangan (CSV)</span>
+                </button>
+              </div>
+
+              {/* Financial Summary Pills */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+                <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-emerald-800 block">
+                    Pendapatan Kotor (Lunas)
+                  </span>
+                  <span className="font-cinzel text-xl font-bold text-[#1a3a34] block mt-1">
+                    Rp {totalGrossRevenue.toLocaleString("id-ID")}
+                  </span>
+                  <span className="text-[11px] text-emerald-700">
+                    Dari {paidTransactions.length} transaksi terverifikasi
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9]">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#575e5b] block">
+                    Total Biaya &amp; Pencairan Mitra
+                  </span>
+                  <span className="font-cinzel text-xl font-bold text-[#b8653a] block mt-1">
+                    Rp {totalExpenses.toLocaleString("id-ID")}
+                  </span>
+                  <span className="text-[11px] text-[#575e5b]">
+                    {expenses.length} item pengeluaran tercatat
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-[#1a3a34] text-white">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#c29d59] block">
+                    Laba Kotor &amp; Margin
+                  </span>
+                  <span className="font-cinzel text-xl font-bold block mt-1">
+                    Rp {netProfit.toLocaleString("id-ID")}
+                  </span>
+                  <span className="text-[11px] text-emerald-300">
+                    Margin Aktual: {grossMarginPct}%
+                  </span>
+                </div>
+
+                <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200">
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-amber-800 block">
+                    Total Diskon Promo Diberikan
+                  </span>
+                  <span className="font-cinzel text-xl font-bold text-[#1a3a34] block mt-1">
+                    Rp {totalDiscounts.toLocaleString("id-ID")}
+                  </span>
+                  <span className="text-[11px] text-amber-800">
+                    Insentif TOBA10 / WELCOME5K / REPEAT15
+                  </span>
+                </div>
+              </div>
+
+              {/* Add Expense Form */}
+              <form
+                onSubmit={handleAddExpense}
+                className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] space-y-3"
+              >
+                <span className="text-xs font-bold text-[#1a3a34] flex items-center gap-1.5">
+                  <Wallet className="w-4 h-4 text-[#c29d59]" />
+                  <span>Catat Pengeluaran Operasional / Pencairan ke Mitra</span>
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+                  <input
+                    type="date"
+                    value={expDate}
+                    onChange={(e) => setExpDate(e.target.value)}
+                    required
+                    className="px-3 py-2 rounded-xl bg-white border border-[#e8e2d9] text-[#1a3a34]"
+                  />
+                  <select
+                    value={expCategory}
+                    onChange={(e) =>
+                      setExpCategory(e.target.value as ExpenseCategory)
+                    }
+                    className="px-3 py-2 rounded-xl bg-white border border-[#e8e2d9] text-[#1a3a34]"
+                  >
+                    {EXPENSE_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="Keterangan (mis. Setor ke Pokdarwis)"
+                    value={expDesc}
+                    onChange={(e) => setExpDesc(e.target.value)}
+                    required
+                    className="px-3 py-2 rounded-xl bg-white border border-[#e8e2d9] text-[#1a3a34]"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Nominal Rp (mis. 90000)"
+                    value={expAmount}
+                    onChange={(e) => setExpAmount(e.target.value)}
+                    required
+                    className="px-3 py-2 rounded-xl bg-white border border-[#e8e2d9] text-[#1a3a34]"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="No. Bukti / Ref"
+                      value={expProofRef}
+                      onChange={(e) => setExpProofRef(e.target.value)}
+                      className="flex-1 min-w-0 px-3 py-2 rounded-xl bg-white border border-[#e8e2d9] text-[#1a3a34]"
+                    />
+                    <button
+                      type="submit"
+                      className="px-4 py-2 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-bold uppercase tracking-wider shrink-0"
+                    >
+                      + Catat
+                    </button>
+                  </div>
+                </div>
+              </form>
+
+              {/* Expense List */}
+              {expenses.length > 0 && (
+                <div className="overflow-x-auto no-scrollbar">
+                  <table className="w-full text-left text-xs min-w-[560px]">
+                    <thead>
+                      <tr className="border-b border-[#e8e2d9] text-[#575e5b] uppercase text-[10px] tracking-wider">
+                        <th className="pb-2">Tanggal</th>
+                        <th className="pb-2">Kategori</th>
+                        <th className="pb-2">Keterangan</th>
+                        <th className="pb-2">No. Bukti</th>
+                        <th className="pb-2 text-right">Nominal</th>
+                        <th className="pb-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#e8e2d9]/60">
+                      {expenses.map((exp) => (
+                        <tr key={exp.id} className="hover:bg-[#faf8f5]">
+                          <td className="py-2.5 font-mono">{exp.date}</td>
+                          <td className="py-2.5">
+                            <span className="px-2 py-0.5 rounded-full bg-stone-100 border border-[#e8e2d9] text-[10px] font-semibold">
+                              {exp.category}
+                            </span>
+                          </td>
+                          <td className="py-2.5 font-medium text-[#1a3a34]">
+                            {exp.description}
+                          </td>
+                          <td className="py-2.5 text-[#575e5b] font-mono">
+                            {exp.proofRef || "-"}
+                          </td>
+                          <td className="py-2.5 text-right font-bold text-[#b8653a]">
+                            Rp {exp.amount.toLocaleString("id-ID")}
+                          </td>
+                          <td className="py-2.5 text-right">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteExpense(exp.id)}
+                              className="p-1 rounded-lg hover:bg-red-50 text-red-600"
+                              title="Hapus"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* 3. Analisis Feedback & Frekuensi Keluhan Pelanggan */}
+            <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm space-y-5">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block">
+                    Evaluasi Kepuasan &amp; Iterasi Produk
+                  </span>
+                  <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                    Rekap Feedback &amp; Frekuensi Tema Pelanggan ({feedbacks.length})
+                  </h3>
+                </div>
+                <div className="flex items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={fetchFeedbacksData}
+                    disabled={isLoadingFeedbacks}
+                    className="p-2 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34]"
+                    title="Refresh Feedback"
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 ${isLoadingFeedbacks ? "animate-spin" : ""}`}
+                    />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportFeedbacksCsv}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[11px] font-semibold uppercase tracking-wider"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#c29d59]" />
+                    <span>Unduh Feedback (CSV)</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Rating & Category Frequency Grid */}
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] flex flex-col justify-center space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-bold text-[#575e5b] uppercase">
+                      Rata-rata Kepuasan
+                    </span>
+                    <Star className="w-4 h-4 fill-[#c29d59] text-[#c29d59]" />
+                  </div>
+                  <div className="font-cinzel text-3xl font-bold text-[#1a3a34]">
+                    {avgFeedbackRating > 0 ? `${avgFeedbackRating} / 5.0` : "-"}
+                  </div>
+                  <div className="text-xs text-[#575e5b]">
+                    Tingkat Rekomendasi:{" "}
+                    <strong className="text-emerald-700">
+                      {feedbacks.length > 0 ? `${recommendRatePct}% Ya` : "-"}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-2 p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] space-y-2.5">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block">
+                    Frekuensi Masukan per Tema (Top 3 Prioritas Iterasi):
+                  </span>
+                  <div className="space-y-2">
+                    {feedbackCategoryCounts.map((item, idx) => {
+                      const pct =
+                        feedbacks.length > 0
+                          ? Math.round((item.count / feedbacks.length) * 100)
+                          : 0;
+                      return (
+                        <div key={item.category} className="space-y-1 text-xs">
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-[#1a3a34] flex items-center gap-1.5">
+                              <span>{item.category}</span>
+                              {idx < 3 && item.count > 0 && (
+                                <span className="px-1.5 py-0.2 rounded bg-amber-100 text-[#b8653a] text-[9.5px] font-bold">
+                                  Top #{idx + 1}
+                                </span>
+                              )}
+                            </span>
+                            <span className="text-[#575e5b] font-mono text-[11px]">
+                              {item.count} respon ({pct}%)
+                              {item.avgRating > 0 ? ` • ★ ${item.avgRating}` : ""}
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-white border border-[#e8e2d9] overflow-hidden">
+                            <div
+                              className="h-full bg-[#1a3a34] rounded-full transition-all"
+                              style={{ width: `${pct}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              {/* Feedback Transcripts List */}
+              {feedbacks.length === 0 ? (
+                <div className="p-6 text-center bg-[#faf8f5] rounded-2xl border border-dashed border-[#e8e2d9] text-xs text-[#575e5b]">
+                  Belum ada feedback pelanggan yang masuk. Pelanggan dapat mengisi feedback langsung setelah upload bukti bayar atau melalui Dashboard Wisatawan.
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                  {feedbacks.map((fb) => (
+                    <div
+                      key={fb.id}
+                      className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] space-y-2 text-xs"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <span className="font-bold text-[#1a3a34] block">
+                            {fb.customerName}{" "}
+                            <span className="font-mono text-[#b8653a] text-[10.5px]">
+                              ({fb.customerCode})
+                            </span>
+                          </span>
+                          <span className="text-[10.5px] text-[#575e5b]">
+                            {fb.product} • {fb.bookingCode}
+                          </span>
+                        </div>
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#c29d59]/50 font-bold text-[#1a3a34] shrink-0">
+                          ★ {fb.rating}/5
+                        </span>
+                      </div>
+                      <p className="text-[#2c3531] leading-relaxed italic">
+                        &ldquo;{fb.comment}&rdquo;
+                      </p>
+                      <div className="flex items-center justify-between text-[10.5px] pt-1 border-t border-[#e8e2d9]">
+                        <span className="px-2 py-0.5 rounded-full bg-white border border-[#e8e2d9] font-semibold text-[#1a3a34]">
+                          {fb.category}
+                        </span>
+                        <span
+                          className={
+                            fb.wouldRecommend
+                              ? "text-emerald-700 font-semibold"
+                              : "text-red-600 font-semibold"
+                          }
+                        >
+                          {fb.wouldRecommend
+                            ? "✓ Merekomendasikan"
+                            : "Belum Merekomendasikan"}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 

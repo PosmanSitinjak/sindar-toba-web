@@ -7,6 +7,10 @@ export interface TicketMetaPayload {
   paymentRef: string;
   proofDataUrl?: string;
   acquisitionChannel?: string;
+  grossAmount?: number;
+  discountAmount?: number;
+  promoCode?: string;
+  isRepeatBuyer?: boolean;
   visitDateDisplay?: string;
   purchasedAt: string;
 }

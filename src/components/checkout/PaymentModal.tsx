@@ -24,21 +24,29 @@ import {
   Upload,
   Image as ImageIcon,
   Receipt,
+  Tag,
+  Star,
+  Sparkles,
 } from "lucide-react";
 import OfficialQrisCard from "./OfficialQrisCard";
 import { generateQrDataUrl } from "@/lib/qris";
-import { SITE_CONFIG } from "@/lib/config";
+import { SITE_CONFIG, evaluatePromoCode } from "@/lib/config";
 import {
   ACQUISITION_CHANNELS,
   AcquisitionChannel,
+  FEEDBACK_CATEGORIES,
+  FeedbackCategory,
   captureAcquisitionChannelFromUrl,
+  countCustomerOrders,
   generateCustomerCode,
+  submitFeedbackWithSync,
 } from "@/lib/analytics";
 import { openPrintableReceipt } from "@/lib/receipt";
 import {
   compressProofImage,
   packTicketAddons,
   toSafeIsoDate,
+  unpackTicketAddons,
 } from "@/lib/ticketMeta";
 
 export type PaymentChannel = "qris";
@@ -124,6 +132,26 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
   const [acquisitionChannel, setAcquisitionChannel] =
     useState<AcquisitionChannel>("Website Langsung");
 
+  // Promo & repeat buyer states
+  const [isRepeatBuyer, setIsRepeatBuyer] = useState(false);
+  const [promoInput, setPromoInput] = useState("");
+  const [appliedPromoCode, setAppliedPromoCode] = useState("");
+  const [discountAmount, setDiscountAmount] = useState(0);
+  const [promoFeedback, setPromoFeedback] = useState<{
+    valid: boolean;
+    message: string;
+  } | null>(null);
+
+  // Post-transaction quick feedback states
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [fbRating, setFbRating] = useState(5);
+  const [fbCategory, setFbCategory] =
+    useState<FeedbackCategory>("Alur Pemesanan & UI");
+  const [fbComment, setFbComment] = useState("");
+  const [fbRecommend, setFbRecommend] = useState(true);
+  const [isSubmittingFb, setIsSubmittingFb] = useState(false);
+  const [fbSubmitted, setFbSubmitted] = useState(false);
+
   // Payment session details
   const [bookingCode, setBookingCode] = useState("");
   const [finalAmount, setFinalAmount] = useState(item.totalAmount);
@@ -135,6 +163,8 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
   const [ticketQrUrl, setTicketQrUrl] = useState<string>("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
+  const discountedSubtotal = Math.max(0, item.totalAmount - discountAmount);
+
   useEffect(() => {
     if (!isOpen) return;
     setStep("method");
@@ -145,6 +175,16 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     setIssuedTicket(null);
     setTicketQrUrl("");
     setSecondsLeft(900);
+    setPromoInput("");
+    setAppliedPromoCode("");
+    setDiscountAmount(0);
+    setPromoFeedback(null);
+    setShowFeedbackForm(false);
+    setFbRating(5);
+    setFbCategory("Alur Pemesanan & UI");
+    setFbComment("");
+    setFbRecommend(true);
+    setFbSubmitted(false);
 
     if (typeof window !== "undefined") {
       const role = localStorage.getItem("sindar_role");
@@ -159,6 +199,63 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     }
   }, [isOpen]);
 
+  // Detect repeat buyer status from localStorage & Supabase
+  useEffect(() => {
+    if (!isOpen) return;
+    const identifier = customerEmail.trim() || customerPhone.trim();
+    if (!identifier) {
+      setIsRepeatBuyer(false);
+      return;
+    }
+
+    const localCount = countCustomerOrders(identifier);
+    if (localCount > 0) {
+      setIsRepeatBuyer(true);
+      return;
+    }
+
+    let cancelled = false;
+    if (isSupabaseConfigured && supabase) {
+      const targetCode = generateCustomerCode(identifier);
+      const cleanEmail = customerEmail.trim().toLowerCase();
+      const cleanPhoneDigits = customerPhone.replace(/\D/g, "");
+
+      supabase
+        .from("tickets")
+        .select("addons, status")
+        .order("created_at", { ascending: false })
+        .limit(100)
+        .then(({ data, error }) => {
+          if (cancelled || error || !Array.isArray(data)) return;
+          const hasPriorOrder = data.some((row: any) => {
+            if ((row.status || "").toLowerCase().includes("ditolak")) return false;
+            const { meta } = unpackTicketAddons(row.addons);
+            if (meta.customerCode && meta.customerCode === targetCode) return true;
+            if (
+              cleanEmail &&
+              meta.customerEmail &&
+              meta.customerEmail.trim().toLowerCase() === cleanEmail
+            ) {
+              return true;
+            }
+            if (
+              cleanPhoneDigits.length >= 8 &&
+              meta.customerPhone &&
+              meta.customerPhone.replace(/\D/g, "") === cleanPhoneDigits
+            ) {
+              return true;
+            }
+            return false;
+          });
+          setIsRepeatBuyer(hasPriorOrder);
+        });
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, customerEmail, customerPhone]);
+
   useEffect(() => {
     if (!isOpen || step !== "pay") return;
     const timer = setInterval(() => {
@@ -168,6 +265,50 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
   }, [isOpen, step]);
 
   if (!isOpen) return null;
+
+  const handleApplyPromo = (codeOverride?: string) => {
+    const codeToTry = (codeOverride ?? promoInput).trim().toUpperCase();
+    if (codeOverride) setPromoInput(codeToTry);
+    const res = evaluatePromoCode(codeToTry, item.totalAmount, isRepeatBuyer);
+    setPromoFeedback({ valid: res.valid, message: res.message });
+    if (res.valid) {
+      setAppliedPromoCode(res.rule?.code || codeToTry);
+      setDiscountAmount(res.discount);
+    } else {
+      setAppliedPromoCode("");
+      setDiscountAmount(0);
+    }
+  };
+
+  const handleClearPromo = () => {
+    setPromoInput("");
+    setAppliedPromoCode("");
+    setDiscountAmount(0);
+    setPromoFeedback(null);
+  };
+
+  const handleSubmitQuickFeedback = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!issuedTicket) return;
+    setIsSubmittingFb(true);
+    try {
+      await submitFeedbackWithSync({
+        bookingCode: issuedTicket.bookingCode,
+        customerCode: issuedTicket.customerCode,
+        customerName: issuedTicket.customerName || customerName.trim() || "Wisatawan",
+        product: issuedTicket.destination,
+        rating: fbRating,
+        category: fbCategory,
+        comment:
+          fbComment.trim() ||
+          `Rating ${fbRating}/5 pada kategori ${fbCategory}`,
+        wouldRecommend: fbRecommend,
+      });
+      setFbSubmitted(true);
+    } finally {
+      setIsSubmittingFb(false);
+    }
+  };
 
   const formatCountdown = (sec: number) => {
     const mins = Math.floor(sec / 60)
@@ -220,6 +361,10 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
       paymentRef: params.referenceNote,
       proofDataUrl: params.proofImage || undefined,
       acquisitionChannel,
+      grossAmount: item.totalAmount,
+      discountAmount,
+      promoCode: appliedPromoCode || undefined,
+      isRepeatBuyer,
       visitDateDisplay: item.visitDate,
       purchasedAt: nowIso,
     };
@@ -236,6 +381,9 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
       visitorsCount: item.visitorsCount,
       addons: item.addons,
       grossAmount: item.totalAmount,
+      discountAmount,
+      promoCode: appliedPromoCode || undefined,
+      isRepeatBuyer,
       totalPaidNumeric: params.paidAmount,
       totalPaid: `Rp ${params.paidAmount.toLocaleString("id-ID")}`,
       status: params.status,
@@ -274,9 +422,11 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
         item.addons.length > 0 ? " + " + item.addons[0] : ""
       }`,
       quantity: item.visitorsCount,
-      grossAmount: params.paidAmount,
-      discountAmount: 0,
+      grossAmount: item.totalAmount,
+      discountAmount,
       netAmount: params.paidAmount,
+      promoCode: appliedPromoCode || undefined,
+      isRepeatBuyer,
       amount: `Rp ${params.paidAmount.toLocaleString("id-ID")}`,
       channel: channelLabel,
       acquisitionChannel,
@@ -394,7 +544,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: newBookingCode,
-          amount: item.totalAmount,
+          amount: Math.max(1000, discountedSubtotal),
           itemTitle: item.title,
           quantity: item.visitorsCount,
           customerName: customerName.trim(),
@@ -424,7 +574,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
             onSuccess: async () => {
               await persistBooking({
                 code: newBookingCode,
-                paidAmount: item.totalAmount,
+                paidAmount: discountedSubtotal,
                 status: "Lunas (Siap Digunakan)",
                 escrowStatus: "Tertahan di Escrow SINDAR TOBA",
                 referenceNote: `MIDTRANS-${newBookingCode}`,
@@ -433,7 +583,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
             onPending: async () => {
               await persistBooking({
                 code: newBookingCode,
-                paidAmount: item.totalAmount,
+                paidAmount: discountedSubtotal,
                 status: "Menunggu Verifikasi Pembayaran",
                 escrowStatus: "Menunggu Penyelesaian Gateway",
                 referenceNote: `PENDING-${newBookingCode}`,
@@ -457,7 +607,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
         }
       }
 
-      setFinalAmount(data.finalAmount || item.totalAmount);
+      setFinalAmount(data.finalAmount || discountedSubtotal);
       setSecondsLeft(900);
       setStep("pay");
     } catch (err) {
@@ -603,6 +753,95 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                   {item.addons.length > 0 ? "+Layanan Tambahan" : item.geositeLabel}
                 </span>
               </div>
+              {discountAmount > 0 && (
+                <div className="pt-1.5 mt-1 border-t border-[#e8e2d9]/70 flex justify-between text-[11.5px] font-semibold text-emerald-700">
+                  <span>Diskon Promo ({appliedPromoCode}):</span>
+                  <span>- Rp {discountAmount.toLocaleString("id-ID")}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Kode Promo & Insentif Pelanggan Setia */}
+            <div className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] flex items-center gap-1.5">
+                  <Tag className="w-3.5 h-3.5 text-[#b8653a]" />
+                  <span>Kode Promo / Diskon</span>
+                </label>
+                {isRepeatBuyer && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-[#c29d59]/60 text-[10px] font-bold text-[#b8653a]">
+                    <Sparkles className="w-3 h-3" />
+                    Repeat Buyer
+                  </span>
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
+                  placeholder={
+                    isRepeatBuyer ? "Pakai REPEAT15 (Diskon 15%)" : "Contoh: TOBA10 / WELCOME5K"
+                  }
+                  className="flex-1 px-3 py-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs font-mono uppercase text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                />
+                {appliedPromoCode ? (
+                  <button
+                    type="button"
+                    onClick={handleClearPromo}
+                    className="px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-[11px] font-bold"
+                  >
+                    Hapus
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyPromo()}
+                    className="px-4 py-2 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-bold uppercase tracking-wider"
+                  >
+                    Terapkan
+                  </button>
+                )}
+              </div>
+
+              {/* Quick Promo Chips */}
+              <div className="flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                <span className="text-[#575e5b]">Tersedia:</span>
+                {isRepeatBuyer && (
+                  <button
+                    type="button"
+                    onClick={() => handleApplyPromo("REPEAT15")}
+                    className="px-2 py-0.5 rounded-full bg-amber-50 hover:bg-amber-100 border border-[#c29d59] text-[#b8653a] font-mono font-bold transition-colors"
+                  >
+                    REPEAT15 (-15%)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => handleApplyPromo("TOBA10")}
+                  className="px-2 py-0.5 rounded-full bg-[#faf8f5] hover:bg-stone-100 border border-[#e8e2d9] text-[#1a3a34] font-mono font-semibold transition-colors"
+                >
+                  TOBA10 (-10%)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleApplyPromo("WELCOME5K")}
+                  className="px-2 py-0.5 rounded-full bg-[#faf8f5] hover:bg-stone-100 border border-[#e8e2d9] text-[#1a3a34] font-mono font-semibold transition-colors"
+                >
+                  WELCOME5K (-5rb)
+                </button>
+              </div>
+
+              {promoFeedback && (
+                <p
+                  className={`text-[11px] font-medium ${
+                    promoFeedback.valid ? "text-emerald-700" : "text-red-600"
+                  }`}
+                >
+                  {promoFeedback.message}
+                </p>
+              )}
             </div>
 
             {/* Data Pemesan */}
@@ -770,7 +1009,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                   <>
                     <span>
                       Tampilkan QRIS Pembayaran (Rp{" "}
-                      {item.totalAmount.toLocaleString("id-ID")})
+                      {discountedSubtotal.toLocaleString("id-ID")})
                     </span>
                     <ArrowRight className="w-4 h-4 text-[#c29d59]" />
                   </>
@@ -1070,7 +1309,9 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                     visitDate: issuedTicket.date,
                     visitors: issuedTicket.visitors,
                     addons: issuedTicket.addons,
-                    grossAmount: issuedTicket.totalPaidNumeric,
+                    grossAmount: issuedTicket.grossAmount,
+                    discountAmount: issuedTicket.discountAmount,
+                    promoCode: issuedTicket.promoCode,
                     totalPaid: issuedTicket.totalPaid,
                     paymentChannel: issuedTicket.paymentChannel,
                     acquisitionChannel: issuedTicket.acquisitionChannel,
@@ -1084,6 +1325,113 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                 <Receipt className="w-4 h-4 text-[#c29d59]" />
                 <span>Cetak / Simpan Bukti Pemesanan (PDF)</span>
               </button>
+
+              {/* Post-Transaction Feedback Form */}
+              <div className="text-left p-3.5 rounded-2xl bg-white border border-[#e8e2d9] space-y-2.5">
+                {fbSubmitted ? (
+                  <div className="flex items-center gap-2 text-xs text-emerald-800 font-semibold">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>
+                      Terima kasih! Masukan Anda tersimpan untuk peningkatan layanan SINDAR TOBA.
+                    </span>
+                  </div>
+                ) : !showFeedbackForm ? (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="text-[11.5px]">
+                      <strong className="text-[#1a3a34] block">
+                        Bagaimana pengalaman pemesanan Anda?
+                      </strong>
+                      <span className="text-[#575e5b] text-[10.5px]">
+                        Bantu kami meningkatkan SINDAR TOBA (15 detik)
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowFeedbackForm(true)}
+                      className="px-3 py-1.5 rounded-full bg-[#faf8f5] hover:bg-stone-100 border border-[#c29d59] text-[11px] font-bold text-[#1a3a34] shrink-0 flex items-center gap-1"
+                    >
+                      <Star className="w-3.5 h-3.5 text-[#c29d59]" />
+                      <span>Beri Masukan</span>
+                    </button>
+                  </div>
+                ) : (
+                  <form onSubmit={handleSubmitQuickFeedback} className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#1a3a34]">
+                        Form Kepuasan Pelanggan
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {[1, 2, 3, 4, 5].map((star) => (
+                          <button
+                            key={star}
+                            type="button"
+                            onClick={() => setFbRating(star)}
+                            className="p-0.5"
+                            aria-label={`Beri ${star} bintang`}
+                          >
+                            <Star
+                              className={`w-4 h-4 ${
+                                star <= fbRating
+                                  ? "fill-[#c29d59] text-[#c29d59]"
+                                  : "text-stone-300"
+                              }`}
+                            />
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <select
+                      value={fbCategory}
+                      onChange={(e) =>
+                        setFbCategory(e.target.value as FeedbackCategory)
+                      }
+                      className="w-full px-3 py-1.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[11.5px] text-[#1a3a34]"
+                    >
+                      {FEEDBACK_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          Topik: {cat}
+                        </option>
+                      ))}
+                    </select>
+
+                    <textarea
+                      rows={2}
+                      value={fbComment}
+                      onChange={(e) => setFbComment(e.target.value)}
+                      placeholder="Apa yang paling membantu atau masih membingungkan saat memesan?"
+                      className="w-full px-3 py-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[11.5px] text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                    />
+
+                    <label className="flex items-center gap-2 text-[11px] text-[#575e5b] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={fbRecommend}
+                        onChange={(e) => setFbRecommend(e.target.checked)}
+                        className="accent-[#1a3a34]"
+                      />
+                      <span>Saya bersedia merekomendasikan SINDAR TOBA ke teman</span>
+                    </label>
+
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setShowFeedbackForm(false)}
+                        className="px-3 py-1.5 rounded-full text-[11px] text-[#575e5b] hover:bg-stone-100"
+                      >
+                        Nanti
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isSubmittingFb}
+                        className="px-4 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-bold uppercase tracking-wider"
+                      >
+                        {isSubmittingFb ? "Menyimpan..." : "Kirim Feedback"}
+                      </button>
+                    </div>
+                  </form>
+                )}
+              </div>
 
               <Link
                 href={isLoggedIn ? "/dashboard" : "/masuk"}

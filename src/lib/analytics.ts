@@ -1,3 +1,5 @@
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+
 export type AcquisitionChannel =
   | "Instagram"
   | "WhatsApp"
@@ -53,6 +55,30 @@ export interface CustomerFeedback {
 const CHANNEL_STORAGE_KEY = "sindar_acquisition_channel";
 const FEEDBACK_STORAGE_KEY = "sindar_customer_feedbacks";
 const TRANSACTIONS_STORAGE_KEY = "sindar_transactions";
+const EXPENSES_STORAGE_KEY = "sindar_operational_expenses";
+
+export type ExpenseCategory =
+  | "Pencairan Mitra"
+  | "Promosi & Konten"
+  | "Operasional & Transport"
+  | "Lainnya";
+
+export interface ExpenseRecord {
+  id: string;
+  date: string;
+  category: ExpenseCategory;
+  description: string;
+  amount: number;
+  proofRef?: string;
+  createdAt: string;
+}
+
+export const EXPENSE_CATEGORIES: ExpenseCategory[] = [
+  "Pencairan Mitra",
+  "Promosi & Konten",
+  "Operasional & Transport",
+  "Lainnya",
+];
 
 export const ACQUISITION_CHANNELS: AcquisitionChannel[] = [
   "Instagram",
@@ -181,13 +207,16 @@ export function getStoredTransactions(): TransactionRecord[] {
 export function countCustomerOrders(emailOrPhone: string): number {
   if (typeof window === "undefined" || !emailOrPhone.trim()) return 0;
   const clean = emailOrPhone.trim().toLowerCase();
+  const cleanDigits = clean.replace(/\D/g, "");
   const code = generateCustomerCode(clean);
   const transactions = getStoredTransactions();
   const trxCount = transactions.filter(
     (t) =>
       t.customerCode === code ||
       (t.customerEmail && t.customerEmail.toLowerCase() === clean) ||
-      (t.customerPhone && t.customerPhone.replace(/\D/g, "") === clean.replace(/\D/g, ""))
+      (cleanDigits.length >= 8 &&
+        t.customerPhone &&
+        t.customerPhone.replace(/\D/g, "") === cleanDigits)
   ).length;
 
   try {
@@ -195,8 +224,10 @@ export function countCustomerOrders(emailOrPhone: string): number {
     const tktCount = Array.isArray(tickets)
       ? tickets.filter(
           (t: any) =>
-            !t.customerEmail ||
-            t.customerEmail.toLowerCase() === clean ||
+            (t.customerEmail && t.customerEmail.toLowerCase() === clean) ||
+            (cleanDigits.length >= 8 &&
+              t.customerPhone &&
+              t.customerPhone.replace(/\D/g, "") === cleanDigits) ||
             t.customerCode === code
         ).length
       : 0;
@@ -236,6 +267,142 @@ export function saveCustomerFeedback(
     }
   }
   return entry;
+}
+
+export async function submitFeedbackWithSync(
+  input: Omit<CustomerFeedback, "id" | "createdAt">
+): Promise<CustomerFeedback> {
+  const entry = saveCustomerFeedback(input);
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      const packedComment = JSON.stringify({
+        __feedback__: true,
+        bookingCode: entry.bookingCode,
+        customerCode: entry.customerCode,
+        product: entry.product,
+        category: entry.category,
+        wouldRecommend: entry.wouldRecommend,
+        comment: entry.comment,
+      });
+
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: entry.customerName || "Wisatawan",
+        rating: Math.max(1, Math.min(5, Math.round(entry.rating || 5))),
+        date: new Date(entry.createdAt).toLocaleDateString("id-ID", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        comment: packedComment,
+      });
+    } catch (err) {
+      console.error("Supabase feedback sync error:", err);
+    }
+  }
+
+  return entry;
+}
+
+export async function fetchAllFeedbacksWithSync(): Promise<CustomerFeedback[]> {
+  const localList = getStoredFeedbacks();
+  if (!isSupabaseConfigured || !supabase) {
+    return localList;
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error || !Array.isArray(data)) {
+      return localList;
+    }
+
+    const remoteList: CustomerFeedback[] = [];
+    for (const row of data) {
+      if (typeof row.comment !== "string") continue;
+      if (!row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed && parsed.__feedback__) {
+          remoteList.push({
+            id: row.id || `FB-${parsed.bookingCode}`,
+            bookingCode: parsed.bookingCode || "-",
+            customerCode: parsed.customerCode || "-",
+            customerName: row.author_name || "Wisatawan",
+            product: parsed.product || "Layanan SINDAR TOBA",
+            rating: Number(row.rating) || 5,
+            category: parsed.category || "Produk & Layanan",
+            comment: parsed.comment || "",
+            wouldRecommend: Boolean(parsed.wouldRecommend),
+            createdAt: row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore non-feedback reviews
+      }
+    }
+
+    const byBooking = new Map<string, CustomerFeedback>();
+    remoteList.forEach((f) => {
+      if (!byBooking.has(f.bookingCode)) byBooking.set(f.bookingCode, f);
+    });
+    localList.forEach((f) => {
+      if (!byBooking.has(f.bookingCode)) byBooking.set(f.bookingCode, f);
+    });
+
+    return Array.from(byBooking.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  } catch {
+    return localList;
+  }
+}
+
+export function getStoredExpenses(): ExpenseRecord[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(EXPENSES_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveExpenseRecord(
+  input: Omit<ExpenseRecord, "id" | "createdAt">
+): ExpenseRecord[] {
+  const entry: ExpenseRecord = {
+    ...input,
+    id: `EXP-${Date.now().toString().slice(-6)}`,
+    createdAt: new Date().toISOString(),
+  };
+  const updated = [entry, ...getStoredExpenses()];
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to save expense:", err);
+    }
+  }
+  return updated;
+}
+
+export function deleteExpenseRecord(id: string): ExpenseRecord[] {
+  const updated = getStoredExpenses().filter((e) => e.id !== id);
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(updated));
+    } catch (err) {
+      console.error("Failed to delete expense:", err);
+    }
+  }
+  return updated;
 }
 
 export function parseRupiah(val: string | number | undefined): number {
