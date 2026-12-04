@@ -5,6 +5,7 @@ import {
   signSessionToken,
   verifySessionToken,
 } from "@/lib/sessionCookie";
+import { getProductionSecurityStatus } from "@/lib/supabaseAdmin";
 
 function buildSessionCookieOptions() {
   return {
@@ -22,7 +23,13 @@ export async function GET(req: NextRequest) {
   if (!session) {
     return NextResponse.json({ authenticated: false, session: null }, { status: 401 });
   }
-  return NextResponse.json({ authenticated: true, session });
+  return NextResponse.json({
+    authenticated: true,
+    session,
+    ...(session.role === "admin"
+      ? { securityStatus: getProductionSecurityStatus() }
+      : {}),
+  });
 }
 
 export async function POST(req: NextRequest) {
@@ -30,15 +37,8 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
 
     if (body?.role === "admin") {
-      const adminEmail = (
-        process.env.ADMIN_EMAIL ||
-        process.env.NEXT_PUBLIC_ADMIN_EMAIL ||
-        "admin@sindartoba.id"
-      ).toLowerCase();
-      const adminPassword =
-        process.env.ADMIN_PASSWORD ||
-        process.env.NEXT_PUBLIC_ADMIN_PASSWORD ||
-        "sindartoba2026";
+      const adminEmail = (process.env.ADMIN_EMAIL || "admin@sindartoba.id").toLowerCase();
+      const adminPassword = process.env.ADMIN_PASSWORD || "sindartoba2026";
 
       const cleanId = String(body.adminId || "").trim().toLowerCase();
       const password = String(body.password || "");

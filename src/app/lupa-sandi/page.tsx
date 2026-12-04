@@ -5,8 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Mail, Lock, CheckCircle2, KeyRound, ArrowRight } from "lucide-react";
-import { findRegisteredUser, resetTravelerPassword } from "@/lib/auth";
-import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { resetTravelerPassword } from "@/lib/auth";
 
 export default function LupaSandiPage() {
   const router = useRouter();
@@ -16,38 +15,45 @@ export default function LupaSandiPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const handleRequestReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setInfoMessage(null);
     const cleanId = identifier.trim();
     if (!cleanId) {
       setErrorMessage("Silakan masukkan email atau nomor WhatsApp Anda.");
       return;
     }
 
-    if (isSupabaseConfigured && supabase && cleanId.includes("@")) {
-      try {
-        const { error } = await supabase.auth.resetPasswordForEmail(cleanId.toLowerCase(), {
-          redirectTo: typeof window !== "undefined" ? `${window.location.origin}/lupa-sandi` : undefined,
-        });
-        if (error) {
-          console.warn("Supabase resetPassword error:", error.message);
-        }
-      } catch (err) {
-        console.error("Supabase reset error:", err);
+    setIsSubmitting(true);
+    try {
+      const res = await fetch("/api/auth/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", identifier: cleanId }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setErrorMessage(data?.error || "Gagal mengirim permintaan OTP.");
+        return;
       }
+      setInfoMessage(data.message || "Kode OTP verifikasi telah diproses di server.");
+      setStep("verify");
+    } catch {
+      setErrorMessage("Tidak dapat terhubung ke server OTP. Silakan coba lagi.");
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setErrorMessage(null);
-    setStep("verify");
   };
 
   const handleVerifyReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
-    if (!otpCode.trim() || otpCode.trim().length < 6) {
-      setErrorMessage("Silakan masukkan kode OTP verifikasi 6 digit.");
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setErrorMessage("Silakan masukkan kode OTP verifikasi 6 digit angka.");
       return;
     }
     if (newPassword.length < 8) {
@@ -59,14 +65,41 @@ export default function LupaSandiPage() {
       return;
     }
 
-    const res = await resetTravelerPassword({ identifier, newPassword });
-    if (!res.ok) {
-      setErrorMessage(res.error || "Gagal memperbarui kata sandi.");
-      return;
-    }
+    setIsSubmitting(true);
+    try {
+      const verifyRes = await fetch("/api/auth/otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          identifier: identifier.trim(),
+          otpCode: otpCode.trim(),
+          newPassword,
+        }),
+      });
+      const verifyData = await verifyRes.json();
 
-    setErrorMessage(null);
-    setStep("success");
+      if (!verifyRes.ok || !verifyData?.ok) {
+        setErrorMessage(verifyData?.error || "Kode OTP tidak valid atau kedaluwarsa.");
+        return;
+      }
+
+      const res = await resetTravelerPassword({
+        identifier: verifyData.resolvedEmail || identifier.trim(),
+        newPassword,
+      });
+      if (!res.ok) {
+        setErrorMessage(res.error || "Gagal menyinkronkan kata sandi lokal.");
+        return;
+      }
+
+      setErrorMessage(null);
+      setStep("success");
+    } catch {
+      setErrorMessage("Gagal memverifikasi OTP ke server. Silakan coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -96,10 +129,15 @@ export default function LupaSandiPage() {
             />
           </div>
 
-          {/* Error Banner */}
+          {/* Error / Info Banner */}
           {errorMessage && (
             <div className="mb-5 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
               {errorMessage}
+            </div>
+          )}
+          {infoMessage && (
+            <div className="mb-5 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
+              {infoMessage}
             </div>
           )}
 

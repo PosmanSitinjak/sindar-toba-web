@@ -328,9 +328,29 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     setErrorMessage(null);
     setIsUploadingProof(true);
     try {
-      const compressed = await compressProofImage(file, 600, 0.62);
-      setProofDataUrl(compressed);
-      setProofFileName(file.name);
+      const compressedDataUrl = await compressProofImage(file, 1080, 0.78);
+      // Upload compressed image directly to Supabase Storage via /api/upload/proof
+      const blobRes = await fetch(compressedDataUrl);
+      const blob = await blobRes.blob();
+      const uploadForm = new FormData();
+      uploadForm.append("file", new File([blob], file.name || "proof.jpg", { type: "image/jpeg" }));
+      uploadForm.append("bookingCode", bookingCode || "ST-PROOF");
+
+      const uploadHttp = await fetch("/api/upload/proof", {
+        method: "POST",
+        body: uploadForm,
+      });
+      const uploadJson = await uploadHttp.json().catch(() => null);
+
+      if (uploadHttp.ok && uploadJson?.ok && uploadJson?.publicUrl) {
+        setProofDataUrl(uploadJson.publicUrl);
+        setProofFileName(file.name);
+      } else {
+        // Fallback ke dataURL terkompresi ringan apabila bucket Storage belum siap
+        const lightweight = await compressProofImage(file, 600, 0.62);
+        setProofDataUrl(lightweight);
+        setProofFileName(file.name);
+      }
     } catch (err: any) {
       setErrorMessage(err?.message || "Gagal memproses foto bukti pembayaran.");
     } finally {

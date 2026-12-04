@@ -96,16 +96,37 @@ export async function registerMitraWithSync(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").insert({
-        destination_id: null,
-        author_name: entry.businessName,
-        rating: 5,
-        date: entry.dateApplied,
-        comment: JSON.stringify({
-          __mitra_partner__: true,
-          ...entry,
-        }),
+      const { error } = await supabase.from("partners").insert({
+        id: entry.id,
+        code: entry.code,
+        business_name: entry.businessName,
+        owner: entry.owner,
+        regency: entry.regency,
+        category: entry.category,
+        date_applied: entry.dateApplied,
+        status: entry.status,
+        nib: entry.nib || null,
+        email: entry.email || null,
+        phone: entry.phone || null,
+        bank: entry.bank || null,
+        account_number: entry.accountNumber || null,
+        account_holder: entry.accountHolder || null,
+        password_digest: entry.passwordDigest || null,
       });
+
+      if (error) {
+        // Fallback ke reviews bila tabel partners belum dimigrasi
+        await supabase.from("reviews").insert({
+          destination_id: null,
+          author_name: entry.businessName,
+          rating: 5,
+          date: entry.dateApplied,
+          comment: JSON.stringify({
+            __mitra_partner__: true,
+            ...entry,
+          }),
+        });
+      }
     } catch (err) {
       console.error("Supabase mitra register sync error:", err);
     }
@@ -118,7 +139,7 @@ export async function updateMitraStatusWithSync(
   partnerId: string,
   status: string
 ): Promise<RegisteredMitraRecord[]> {
-  let updated = getStoredPartners().map((p) =>
+  const updated = getStoredPartners().map((p) =>
     p.id === partnerId ? { ...p, status } : p
   );
 
@@ -127,6 +148,17 @@ export async function updateMitraStatusWithSync(
       localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(updated));
     } catch (err) {
       console.error("Failed to update local partner status:", err);
+    }
+
+    try {
+      const res = await fetch("/api/admin/partners", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerId, status }),
+      });
+      if (res.ok) return updated;
+    } catch {
+      // Fallback below if called outside authenticated session
     }
   }
 
@@ -162,6 +194,42 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
   }
 
   try {
+    // 1. Utamakan tabel PostgreSQL resmi public.partners bila sudah dimigrasi
+    const { data: partnersData, error: partnersErr } = await supabase
+      .from("partners")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (!partnersErr && Array.isArray(partnersData)) {
+      const mapped: RegisteredMitraRecord[] = partnersData.map((r: any) => ({
+        id: String(r.id),
+        code: String(r.code),
+        businessName: r.business_name || "-",
+        owner: r.owner || "-",
+        regency: r.regency || "Samosir",
+        category: r.category || "Wisata",
+        dateApplied: r.date_applied || "-",
+        status: r.status || "Menunggu Verifikasi",
+        nib: r.nib || "",
+        email: r.email || undefined,
+        phone: r.phone || undefined,
+        bank: r.bank || undefined,
+        accountNumber: r.account_number || undefined,
+        accountHolder: r.account_holder || undefined,
+        passwordDigest: r.password_digest || undefined,
+      }));
+
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(mapped));
+        } catch {
+          // Ignore storage error
+        }
+      }
+      return mapped;
+    }
+
+    // 2. Fallback transisi membaca reviews JSON sebelum SQL migration dijalankan
     const { data, error } = await supabase
       .from("reviews")
       .select("*")
@@ -177,7 +245,6 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
     const deletedCodes = new Set<string>();
     let sawDeleteAll = false;
 
-    // Rows are sorted newest first -> anything before __mitra_delete_all__ happened after the wipe
     for (const row of data) {
       if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
       try {
@@ -249,40 +316,16 @@ export async function deleteMitraWithSync(
     } catch {
       // Ignore storage error
     }
-  }
 
-  if (isSupabaseConfigured && supabase) {
     try {
-      await supabase
-        .from("reviews")
-        .delete()
-        .like("comment", "%__mitra_partner__%")
-        .like("comment", `%${partnerId}%`);
-
-      await supabase.from("reviews").insert({
-        destination_id: null,
-        author_name: "Admin SINDAR TOBA",
-        rating: 5,
-        date: new Date().toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        comment: JSON.stringify({
-          __mitra_delete__: true,
-          partnerId,
-          partnerCode: partnerCode || "",
-        }),
+      const res = await fetch("/api/admin/partners", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ partnerId, partnerCode }),
       });
-
-      if (partnerCode) {
-        await supabase
-          .from("destinations")
-          .delete()
-          .contains("tags", [`mitra:${partnerCode}`]);
-      }
-    } catch (err) {
-      console.error("Supabase delete mitra sync error:", err);
+      if (res.ok) return updated;
+    } catch {
+      // Fallback if network error
     }
   }
 
@@ -307,42 +350,15 @@ export async function deleteAllMitrasWithSync(
     } catch {
       // Ignore storage error
     }
-  }
 
-  if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").delete().like("comment", "%__mitra_partner__%");
-      await supabase.from("reviews").delete().like("comment", "%__mitra_status__%");
-      await supabase.from("reviews").delete().like("comment", "%__mitra_profile__%");
-
-      await supabase.from("reviews").insert({
-        destination_id: null,
-        author_name: "Admin SINDAR TOBA",
-        rating: 5,
-        date: new Date().toLocaleDateString("id-ID", {
-          day: "2-digit",
-          month: "short",
-          year: "numeric",
-        }),
-        comment: JSON.stringify({
-          __mitra_delete_all__: true,
-          deletedAt: new Date().toISOString(),
-        }),
+      await fetch("/api/admin/partners", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true, codes }),
       });
-
-      await supabase
-        .from("destinations")
-        .delete()
-        .contains("tags", ["Mitra Resmi"]);
-
-      for (const code of codes) {
-        await supabase
-          .from("destinations")
-          .delete()
-          .contains("tags", [`mitra:${code}`]);
-      }
-    } catch (err) {
-      console.error("Supabase delete all mitras sync error:", err);
+    } catch {
+      // Ignore
     }
   }
 
@@ -494,16 +510,30 @@ export async function recordMitraWithdrawalWithSync(input: {
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").insert({
-        destination_id: null,
-        author_name: input.mitraName,
-        rating: 5,
-        date: new Date().toISOString().split("T")[0],
-        comment: JSON.stringify({
-          __mitra_withdraw__: true,
-          ...entry,
-        }),
+      const { error } = await supabase.from("withdrawals").insert({
+        id: entry.id,
+        mitra_code: entry.mitraCode,
+        mitra_name: entry.mitraName,
+        amount: entry.amount,
+        bank: entry.bank,
+        account_number: entry.accountNumber,
+        account_holder: entry.accountHolder,
+        status: entry.status,
+        created_at: entry.createdAt,
       });
+
+      if (error) {
+        await supabase.from("reviews").insert({
+          destination_id: null,
+          author_name: input.mitraName,
+          rating: 5,
+          date: new Date().toISOString().split("T")[0],
+          comment: JSON.stringify({
+            __mitra_withdraw__: true,
+            ...entry,
+          }),
+        });
+      }
     } catch (err) {
       console.error("Supabase mitra withdrawal sync error:", err);
     }
@@ -575,6 +605,37 @@ export async function fetchMitraWithdrawalsWithSync(
   if (!isSupabaseConfigured || !supabase || !mitraCode) return localList;
 
   try {
+    // 1. Utamakan tabel PostgreSQL resmi public.withdrawals bila sudah dimigrasi
+    const { data: wdRows, error: wdErr } = await supabase
+      .from("withdrawals")
+      .select("*")
+      .eq("mitra_code", mitraCode)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (!wdErr && Array.isArray(wdRows)) {
+      const mapped: MitraWithdrawalRecord[] = wdRows.map((r: any) => ({
+        id: String(r.id),
+        mitraCode: String(r.mitra_code),
+        mitraName: r.mitra_name || "Mitra SINDAR TOBA",
+        amount: Number(r.amount) || 0,
+        bank: r.bank || "Bank Sumut",
+        accountNumber: r.account_number || "-",
+        accountHolder: r.account_holder || "-",
+        status: r.status || "Menunggu Proses Transfer",
+        createdAt: r.created_at || new Date().toISOString(),
+      }));
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(storageKey, JSON.stringify(mapped));
+        } catch {
+          // Ignore
+        }
+      }
+      return mapped;
+    }
+
+    // 2. Fallback transisi membaca reviews
     const { data, error } = await supabase
       .from("reviews")
       .select("comment, created_at")
@@ -661,6 +722,28 @@ export async function fetchAllWithdrawalsWithSync(): Promise<MitraWithdrawalReco
   }
 
   try {
+    // 1. Utamakan tabel PostgreSQL resmi public.withdrawals bila sudah dimigrasi
+    const { data: wdRows, error: wdErr } = await supabase
+      .from("withdrawals")
+      .select("*")
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (!wdErr && Array.isArray(wdRows)) {
+      return wdRows.map((r: any) => ({
+        id: String(r.id),
+        mitraCode: String(r.mitra_code || "-"),
+        mitraName: r.mitra_name || "Mitra SINDAR TOBA",
+        amount: Number(r.amount) || 0,
+        bank: r.bank || "Bank Sumut",
+        accountNumber: r.account_number || "-",
+        accountHolder: r.account_holder || "-",
+        status: r.status || "Menunggu Proses Transfer",
+        createdAt: r.created_at || new Date().toISOString(),
+      }));
+    }
+
+    // 2. Fallback transisi membaca reviews
     const { data, error } = await supabase
       .from("reviews")
       .select("comment, created_at")
@@ -733,6 +816,22 @@ export async function updateMitraWithdrawalStatusWithSync(
     } catch {
       // Ignore
     }
+
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "withdrawal_status",
+          withdrawId,
+          mitraCode,
+          status,
+        }),
+      });
+      if (res.ok) return;
+    } catch {
+      // Fallback below
+    }
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -796,18 +895,33 @@ export async function updateMitraProfileWithSync(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").insert({
-        destination_id: null,
-        author_name: mitraName || "Mitra SINDAR TOBA",
-        rating: 5,
-        date: new Date().toISOString().split("T")[0],
-        comment: JSON.stringify({
-          __mitra_profile_update__: true,
-          mitraCode,
-          ...updates,
-          updatedAt: new Date().toISOString(),
-        }),
-      });
+      const partnerPatch: Record<string, any> = {
+        updated_at: new Date().toISOString(),
+      };
+      if (updates.owner !== undefined) partnerPatch.owner = updates.owner;
+      if (updates.regency !== undefined) partnerPatch.regency = updates.regency;
+      if (updates.gallery !== undefined) partnerPatch.gallery = updates.gallery;
+      if (updates.qrisImage !== undefined) partnerPatch.qris_image = updates.qrisImage;
+
+      const { error } = await supabase
+        .from("partners")
+        .update(partnerPatch)
+        .eq("code", mitraCode);
+
+      if (error) {
+        await supabase.from("reviews").insert({
+          destination_id: null,
+          author_name: mitraName || "Mitra SINDAR TOBA",
+          rating: 5,
+          date: new Date().toISOString().split("T")[0],
+          comment: JSON.stringify({
+            __mitra_profile_update__: true,
+            mitraCode,
+            ...updates,
+            updatedAt: new Date().toISOString(),
+          }),
+        });
+      }
     } catch (err) {
       console.error("Supabase mitra profile update error:", err);
     }
@@ -819,6 +933,27 @@ export async function fetchMitraProfileOverridesWithSync(
 ): Promise<MitraProfileOverrides> {
   if (!isSupabaseConfigured || !supabase || !mitraCode) return {};
   try {
+    // 1. Utamakan kolom tabel PostgreSQL public.partners bila sudah dimigrasi
+    const { data: partnerRow, error: partnerErr } = await supabase
+      .from("partners")
+      .select("owner, regency, gallery, qris_image")
+      .eq("code", mitraCode)
+      .maybeSingle();
+
+    if (!partnerErr && partnerRow) {
+      const res: MitraProfileOverrides = {};
+      if (partnerRow.owner) res.owner = partnerRow.owner;
+      if (partnerRow.regency) res.regency = partnerRow.regency;
+      if (Array.isArray(partnerRow.gallery) && partnerRow.gallery.length > 0) {
+        res.gallery = partnerRow.gallery;
+      }
+      if (partnerRow.qris_image !== undefined && partnerRow.qris_image !== null) {
+        res.qrisImage = partnerRow.qris_image;
+      }
+      return res;
+    }
+
+    // 2. Fallback transisi membaca reviews
     const { data, error } = await supabase
       .from("reviews")
       .select("comment")
@@ -829,7 +964,6 @@ export async function fetchMitraProfileOverridesWithSync(
     if (error || !Array.isArray(data)) return {};
 
     const merged: MitraProfileOverrides = {};
-    // Oldest-to-newest merge or newest-wins for each field
     for (const row of data) {
       if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
       try {

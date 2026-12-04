@@ -84,6 +84,12 @@ export default function SuperadminDashboardPage() {
   const [weatherAlertMessage, setWeatherAlertMessage] = useState(DEFAULT_WEATHER_MESSAGE);
   const [staffName, setStaffName] = useState("Pengelola SINDAR TOBA");
   const [adminActivities, setAdminActivities] = useState<AdminActivityRecord[]>([]);
+  const [securityStatus, setSecurityStatus] = useState<{
+    hasServiceRoleKey: boolean;
+    adminPasswordConfigured: boolean;
+    sessionSecretConfigured: boolean;
+    allConfigured: boolean;
+  } | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -99,6 +105,9 @@ export default function SuperadminDashboardPage() {
       .then((data) => {
         if (data?.session?.name) {
           setStaffName(data.session.name);
+        }
+        if (data?.securityStatus) {
+          setSecurityStatus(data.securityStatus);
         }
       })
       .catch(() => {});
@@ -193,7 +202,7 @@ export default function SuperadminDashboardPage() {
     fetchDestinationsData();
   }, []);
 
-  // Handle Delete Destination (Direct Supabase Cloud Deletion)
+  // Handle Delete Destination (Server API + Service Role)
   const handleDeleteDestination = async (id: string, title: string) => {
     if (!window.confirm(`Hapus destinasi "${title}" secara permanen dari database Supabase?`)) {
       return;
@@ -202,27 +211,25 @@ export default function SuperadminDashboardPage() {
     // Optimistic UI update
     setDestinations((prev) => prev.filter((d) => d.id !== id));
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase
-          .from("destinations")
-          .delete()
-          .eq("id", id);
+    try {
+      const res = await fetch("/api/admin/destinations", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json().catch(() => null);
 
-        if (error) {
-          console.error("Supabase delete error:", error);
-          showToast(`Gagal menghapus dari Supabase: ${error.message}`);
-          fetchDestinationsData(); // Rollback
-        } else {
-          recordAudit("Hapus Destinasi", title);
-          showToast(`Destinasi "${title}" BERHASIL dihapus permanen dari Supabase PostgreSQL!`);
-        }
-      } catch (err: any) {
-        console.error("Delete exception:", err);
-        showToast(`Terjadi kesalahan: ${err.message}`);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal menghapus dari Supabase: ${json?.error || "Akses ditolak"}`);
+        fetchDestinationsData(); // Rollback
+      } else {
+        recordAudit("Hapus Destinasi", title);
+        showToast(`Destinasi "${title}" BERHASIL dihapus permanen dari Supabase PostgreSQL!`);
       }
-    } else {
-      showToast(`Destinasi "${title}" telah dihapus secara lokal.`);
+    } catch (err: any) {
+      console.error("Delete exception:", err);
+      showToast(`Terjadi kesalahan: ${err?.message || "Koneksi terputus"}`);
+      fetchDestinationsData();
     }
   };
 
@@ -242,28 +249,25 @@ export default function SuperadminDashboardPage() {
     const total = destinations.length;
     setDestinations([]);
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase
-          .from("destinations")
-          .delete()
-          .neq("id", "");
+    try {
+      const res = await fetch("/api/admin/destinations", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ all: true }),
+      });
+      const json = await res.json().catch(() => null);
 
-        if (error) {
-          console.error("Supabase delete all error:", error);
-          showToast(`Gagal menghapus semua destinasi: ${error.message}`);
-          fetchDestinationsData();
-        } else {
-          recordAudit("Hapus Semua Destinasi", `${total} destinasi`);
-          showToast(`Semua (${total}) destinasi berhasil dihapus permanen dari database & web publik.`);
-        }
-      } catch (err: any) {
-        console.error("Delete all destinations exception:", err);
-        showToast(`Terjadi kesalahan: ${err.message}`);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal menghapus semua destinasi: ${json?.error || "Akses ditolak"}`);
         fetchDestinationsData();
+      } else {
+        recordAudit("Hapus Semua Destinasi", `${total} destinasi`);
+        showToast(`Semua (${total}) destinasi berhasil dihapus permanen dari database & web publik.`);
       }
-    } else {
-      showToast(`Semua (${total}) destinasi dihapus secara lokal.`);
+    } catch (err: any) {
+      console.error("Delete all destinations exception:", err);
+      showToast(`Terjadi kesalahan: ${err?.message || "Koneksi terputus"}`);
+      fetchDestinationsData();
     }
   };
 
@@ -304,21 +308,22 @@ export default function SuperadminDashboardPage() {
     setNewSubregion("");
     setNewDescription("");
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase.from("destinations").insert(newDest);
-        if (error) {
-          console.error("Supabase insert error:", error);
-          showToast(`Gagal menyimpan ke database: ${error.message}`);
-        } else {
-          recordAudit("Tambah Destinasi", newDest.title);
-          showToast(`Destinasi "${newDest.title}" BERHASIL ditambahkan ke Supabase PostgreSQL!`);
-        }
-      } catch (err: any) {
-        console.error("Insert error:", err);
+    try {
+      const res = await fetch("/api/admin/destinations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(newDest),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal menyimpan ke database: ${json?.error || "Akses ditolak"}`);
+        fetchDestinationsData();
+      } else {
+        recordAudit("Tambah Destinasi", newDest.title);
+        showToast(`Destinasi "${newDest.title}" BERHASIL ditambahkan ke Supabase PostgreSQL!`);
       }
-    } else {
-      showToast(`Destinasi "${newDest.title}" berhasil ditambahkan.`);
+    } catch (err: any) {
+      console.error("Insert error:", err);
     }
   };
 
@@ -338,33 +343,23 @@ export default function SuperadminDashboardPage() {
     const target = { ...editingDest, price: rawNum };
     setEditingDest(null);
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase
-          .from("destinations")
-          .update({
-            title: target.title,
-            category: target.category,
-            regency: target.regency,
-            subregion: target.subregion,
-            price: rawNum,
-            price_unit: target.price_unit,
-            description: target.description,
-          })
-          .eq("id", target.id);
+    try {
+      const res = await fetch("/api/admin/destinations", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(target),
+      });
+      const json = await res.json().catch(() => null);
 
-        if (error) {
-          console.error("Supabase update error:", error);
-          showToast(`Gagal update database: ${error.message}`);
-        } else {
-          recordAudit("Edit Destinasi", target.title);
-          showToast(`Destinasi "${target.title}" BERHASIL diupdate di Supabase!`);
-        }
-      } catch (err: any) {
-        console.error("Update error:", err);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal update database: ${json?.error || "Akses ditolak"}`);
+        fetchDestinationsData();
+      } else {
+        recordAudit("Edit Destinasi", target.title);
+        showToast(`Destinasi "${target.title}" BERHASIL diupdate di Supabase!`);
       }
-    } else {
-      showToast(`Perubahan pada "${target.title}" berhasil disimpan.`);
+    } catch (err: any) {
+      console.error("Update error:", err);
     }
   };
 
@@ -633,15 +628,22 @@ export default function SuperadminDashboardPage() {
       setViewingProofTx(null);
     }
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from("tickets")
-          .update({ status: "Lunas (Siap Digunakan)" })
-          .eq("booking_code", bookingCode);
-      } catch (err) {
-        console.error("Verify payment Supabase error:", err);
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "ticket_status",
+          bookingCode,
+          status: "Lunas (Siap Digunakan)",
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        console.warn("Verify payment API warning:", errJson?.error);
       }
+    } catch (err) {
+      console.error("Verify payment API error:", err);
     }
 
     if (typeof window !== "undefined") {
@@ -679,15 +681,22 @@ export default function SuperadminDashboardPage() {
       setViewingProofTx(null);
     }
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from("tickets")
-          .update({ status: "Pembayaran Ditolak (Bukti Tidak Valid)" })
-          .eq("booking_code", bookingCode);
-      } catch (err) {
-        console.error("Reject payment Supabase error:", err);
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "ticket_status",
+          bookingCode,
+          status: "Pembayaran Ditolak (Bukti Tidak Valid)",
+        }),
+      });
+      if (!res.ok) {
+        const errJson = await res.json().catch(() => null);
+        console.warn("Reject payment API warning:", errJson?.error);
       }
+    } catch (err) {
+      console.error("Reject payment API error:", err);
     }
 
     if (typeof window !== "undefined") {
@@ -1079,6 +1088,25 @@ export default function SuperadminDashboardPage() {
 
       {/* Main Container */}
       <main className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6 sm:space-y-8">
+        {/* Production Environment Checklist Notice */}
+        {securityStatus && !securityStatus.allConfigured && (
+          <div className="bg-amber-50 border border-amber-300 text-amber-950 p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="w-5 h-5 text-amber-700 shrink-0 mt-0.5" />
+              <div className="text-xs leading-relaxed">
+                <strong className="block text-[13px] mb-0.5">
+                  Lengkapi Konfigurasi Produksi di Vercel Environment Variables:
+                </strong>
+                <span>
+                  {!securityStatus.hasServiceRoleKey && "• SUPABASE_SERVICE_ROLE_KEY belum diisi (diperlukan agar RLS ketat & upload Storage penuh aktif). "}
+                  {!securityStatus.adminPasswordConfigured && "• ADMIN_PASSWORD belum diubah dari default. "}
+                  {!securityStatus.sessionSecretConfigured && "• AUTH_SESSION_SECRET (min 24 karakter) belum diisi."}
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Weather Alert Banner */}
         {weatherAlertActive && (
           <div className="bg-red-900/90 text-white p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-lg animate-in fade-in">

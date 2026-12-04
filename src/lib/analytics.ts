@@ -411,6 +411,19 @@ export async function saveExpenseWithSync(
   const updated = saveExpenseRecord(input);
   const created = updated[0];
 
+  if (created && typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "expense_add", expense: created }),
+      });
+      if (res.ok) return updated;
+    } catch {
+      // Fallback below
+    }
+  }
+
   if (created && isSupabaseConfigured && supabase) {
     try {
       await supabase.from("reviews").insert({
@@ -434,6 +447,19 @@ export async function saveExpenseWithSync(
 export async function deleteExpenseWithSync(id: string): Promise<ExpenseRecord[]> {
   const updated = deleteExpenseRecord(id);
 
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "expense_delete", id }),
+      });
+      if (res.ok) return updated;
+    } catch {
+      // Fallback below
+    }
+  }
+
   if (isSupabaseConfigured && supabase) {
     try {
       await supabase.from("reviews").insert({
@@ -456,6 +482,22 @@ export async function deleteExpenseWithSync(id: string): Promise<ExpenseRecord[]
 
 export async function fetchAllExpensesWithSync(): Promise<ExpenseRecord[]> {
   const localList = getStoredExpenses();
+
+  if (typeof window !== "undefined") {
+    try {
+      const res = await fetch("/api/admin/operations?resource=expenses");
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.expenses) && json.expenses.length > 0) {
+          localStorage.setItem(EXPENSES_STORAGE_KEY, JSON.stringify(json.expenses));
+          return json.expenses;
+        }
+      }
+    } catch {
+      // Fallback to direct/reviews read if table not yet migrated
+    }
+  }
+
   if (!isSupabaseConfigured || !supabase) {
     return localList;
   }
@@ -597,6 +639,17 @@ export async function logAdminActivityWithSync(input: {
     } catch {
       updated = [entry];
     }
+
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ op: "audit_log", entry }),
+      });
+      if (res.ok) return updated;
+    } catch {
+      // Fallback below
+    }
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -627,6 +680,19 @@ export async function fetchAdminActivitiesWithSync(): Promise<AdminActivityRecor
       if (Array.isArray(parsed)) localList = parsed;
     } catch {
       localList = [];
+    }
+
+    try {
+      const res = await fetch("/api/admin/operations?resource=logs");
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.ok && Array.isArray(json.logs) && json.logs.length > 0) {
+          localStorage.setItem(ADMIN_ACTIVITIES_KEY, JSON.stringify(json.logs));
+          return json.logs;
+        }
+      }
+    } catch {
+      // Fallback below
     }
   }
 
@@ -701,6 +767,22 @@ export async function saveWeatherAlertWithSync(input: {
     } catch {
       // Ignore
     }
+
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "weather_alert",
+          active: state.active,
+          message: state.message,
+          updatedBy: state.updatedBy,
+        }),
+      });
+      if (res.ok) return state;
+    } catch {
+      // Fallback below
+    }
   }
 
   if (isSupabaseConfigured && supabase) {
@@ -744,6 +826,31 @@ export async function fetchWeatherAlertWithSync(): Promise<WeatherAlertState> {
   if (!isSupabaseConfigured || !supabase) return localState;
 
   try {
+    // 1. Baca dari tabel app_settings terlebih dahulu
+    const { data: settingRow, error: settingErr } = await supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "weather_alert")
+      .maybeSingle();
+
+    if (!settingErr && settingRow?.value && typeof settingRow.value.active === "boolean") {
+      const remoteState: WeatherAlertState = {
+        active: Boolean(settingRow.value.active),
+        message: settingRow.value.message || DEFAULT_WEATHER_MESSAGE,
+        updatedBy: settingRow.value.updatedBy || "Admin SINDAR TOBA",
+        updatedAt: settingRow.value.updatedAt || "",
+      };
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(WEATHER_ALERT_KEY, JSON.stringify(remoteState));
+        } catch {
+          // Ignore
+        }
+      }
+      return remoteState;
+    }
+
+    // 2. Fallback transisi membaca reviews
     const { data, error } = await supabase
       .from("reviews")
       .select("comment")
