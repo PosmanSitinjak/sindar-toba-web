@@ -50,13 +50,13 @@ export default function PengalamanPage() {
       location: "Desa Limbong, Sianjur Mula-Mula, Samosir",
       duration: "1 Hari / Camping",
       groupSize: "Pendaki & Grup",
-      price: "Paket via WA (Pos Rp 2rb–5rb)",
+      price: "Pos Rp 2rb–5rb (Tarif Paket Verifikasi)",
       image: "/images/curated/pusuk-buhit-color.jpg",
-      desc: "Pemandu lokal pendakian Gunung Pusuk Buhit (1.972 mdpl) sekaligus penyedia sewa tenda, kompor camping, dan motor lokal (WA: 0813-7501-6861).",
+      desc: "Pemandu lokal pendakian Gunung Pusuk Buhit (1.972 mdpl) sekaligus penyedia sewa tenda, kompor camping, dan motor lokal.",
       highlights: [
         "Didampingi pemandu lokal resmi kawasan Pusuk Buhit",
         "Tersedia sewa tenda, kompor, & motor jalur pendakian",
-        "Konsultasi jalur subuh / camping langsung via WhatsApp",
+        "Pemesanan dan penjadwalan resmi lewat web SINDAR TOBA",
       ],
     },
     {
@@ -130,9 +130,9 @@ export default function PengalamanPage() {
       location: "Bandara Silangit – Balige – Samosir",
       duration: "Harian / Sekali Jalan",
       groupSize: "Armada Avanza/Innova/Hiace",
-      price: "Konfirmasi Tarif WA",
+      price: "Mulai Rp 400.000/hari",
       image: "/images/curated/traveltoba-real.jpg",
-      desc: "Layanan antar-jemput Bandara Sisingamangaraja XII Silangit dan sewa mobil bersama pengemudi lokal terpercaya (WA: 0822-8776-3355).",
+      desc: "Layanan antar-jemput Bandara Sisingamangaraja XII Silangit dan sewa mobil bersama pengemudi lokal terpercaya.",
       highlights: [
         "Penjemputan tepat waktu sesuai jadwal penerbangan Silangit",
         "Armada terawat lengkap dengan driver lokal Danau Toba",

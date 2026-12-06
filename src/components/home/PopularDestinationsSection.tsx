@@ -214,11 +214,7 @@ export default function PopularDestinationsSection() {
                   <div className="pt-3.5 border-t border-[#e8e2d9]/60 flex items-center justify-between">
                     <div>
                       <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
-                        {meta.bookingMode === "info_only"
-                          ? "Estimasi Tiket"
-                          : meta.bookingMode === "umkm_wa"
-                          ? "Harga Produk"
-                          : "Tiket Masuk"}
+                        Tarif / Harga
                       </span>
                       <span className="text-[14px] sm:text-[15px] font-bold text-[#1a3a34]">
                         {item.priceDisplay

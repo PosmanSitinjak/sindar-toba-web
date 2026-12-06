@@ -336,19 +336,13 @@ export default function JelajahiPage() {
                           Non-Halal
                         </span>
                       )}
-                      {meta.bookingMode === "info_only" && (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-[#1a3a34]/90 text-[#c29d59] shadow-sm">
-                          Bayar di Lokasi
-                        </span>
-                      )}
-                      {meta.bookingMode === "umkm_wa" && (
-                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-700 text-white shadow-sm">
-                          Order WA UMKM
-                        </span>
-                      )}
-                      {item.status === "Nonaktif" && (
+                      {item.status === "Nonaktif" ? (
                         <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-sm">
                           Tutup Sementara
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-[#1a3a34]/90 text-[#c29d59] shadow-sm">
+                          Pesan via Web
                         </span>
                       )}
                     </div>
@@ -391,10 +385,6 @@ export default function JelajahiPage() {
                         <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
                           {item.status === "Nonaktif" ? (
                             <span className="text-amber-700 font-bold">Nonaktif (Tutup)</span>
-                          ) : meta.bookingMode === "info_only" ? (
-                            "Estimasi HTM"
-                          ) : meta.bookingMode === "umkm_wa" ? (
-                            "Kisaran Harga"
                           ) : (
                             "Mulai dari"
                           )}

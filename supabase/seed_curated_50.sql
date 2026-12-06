@@ -68,7 +68,7 @@ VALUES
     'malam',
     '/images/curated/tuktuk-siadong.jpg',
     'Penginapan beratap tradisional Batak di Semenanjung Tuktuk Siadong dengan akses pantai danau privat serta fasilitas pinjam kano gratis.',
-    ARRAY['Tepi Danau', 'Kano Gratis', 'Tuktuk Siadong', 'mode:umkm_wa', 'photo:location_only', 'wa:628116547735'],
+    ARRAY['Tepi Danau', 'Kano Gratis', 'Tuktuk Siadong', 'mode:mitra_qr', 'photo:location_only', 'wa:628116547735'],
     'Aktif'
   ),
   (
@@ -83,7 +83,7 @@ VALUES
     'malam',
     '/images/curated/ecovillage-silimalombu.jpg',
     'Farmstay organik tepi Danau Toba berkonsep zero-waste di Desa Silimalombu lengkap dengan kebun botani, yoga, dan sajian hasil bumi komunitas.',
-    ARRAY['Ecovillage', 'Farmstay Organik', 'Onan Runggu', 'mode:info_only', 'photo:verified'],
+    ARRAY['Ecovillage', 'Farmstay Organik', 'Onan Runggu', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -128,7 +128,7 @@ VALUES
     'malam',
     '/images/curated/desa-sigapiton.jpg',
     'Homestay warga di lembah hijau tepi Danau Toba yang diapit perbukitan Ajibata dengan suasana pedesaan tenang dan akses tur desa.',
-    ARRAY['Lembah Sigapiton', 'Ajibata', 'Homestay Warga', 'mode:umkm_wa', 'photo:location_only', 'wa:6285923256365'],
+    ARRAY['Lembah Sigapiton', 'Ajibata', 'Homestay Warga', 'mode:mitra_qr', 'photo:location_only', 'wa:6285923256365'],
     'Aktif'
   ),
   (
@@ -158,7 +158,7 @@ VALUES
     'malam',
     '/images/curated/tao-silalahi-dairi.jpg',
     'Akomodasi desa wisata di pesisir utara Danau Toba (Tao Silalahi) yang jernih dan tenang, tersedia area berkemah, Wi-Fi, dan mushola.',
-    ARRAY['Tao Silalahi', 'Camping', 'Ada Mushola', 'mode:umkm_wa', 'halal:halal', 'photo:location_only', 'wa:6281269624516'],
+    ARRAY['Tao Silalahi', 'Camping', 'Ada Mushola', 'mode:mitra_qr', 'halal:halal', 'photo:location_only', 'wa:6281269624516'],
     'Aktif'
   ),
   (
@@ -173,7 +173,7 @@ VALUES
     'produk',
     '/images/placeholders/needs-verification.svg',
     'Sentra pengrajin diversifikasi fashion ulos Samosir binaan daerah: tas, dompet, kemeja, kebaya, peci motif ulos hingga kain ulos adat.',
-    ARRAY['Fashion Ulos', 'Pangururan', 'Pengrajin Lokal', 'mode:umkm_wa', 'photo:needs_verification', 'wa:6282168818288', 'Mitra Resmi', 'mitra:MIT-UMK-01'],
+    ARRAY['Fashion Ulos', 'Pangururan', 'Pengrajin Lokal', 'mode:mitra_qr', 'photo:needs_verification', 'wa:6282168818288', 'Mitra Resmi', 'mitra:MIT-UMK-01'],
     'Aktif'
   ),
   (
@@ -203,7 +203,7 @@ VALUES
     'produk',
     '/images/placeholders/needs-verification.svg',
     'UMKM kriya tenun ulos asal Tarutung binaan Karya Kreatif Indonesia dengan ragam aksesori hingga set ulos tenun tangan penuh.',
-    ARRAY['Ulos Tarutung', 'Binaan KKI', 'Tenun Tangan', 'mode:info_only', 'photo:needs_verification'],
+    ARRAY['Ulos Tarutung', 'Binaan KKI', 'Tenun Tangan', 'mode:mitra_qr', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -233,7 +233,7 @@ VALUES
     'kemasan',
     '/images/placeholders/needs-verification.svg',
     'UMKM unggulan Kabupaten Dairi yang memproduksi kopi Sidikalang serta cokelat artisan lokal Dairi Chocolate.',
-    ARRAY['Kopi Sidikalang', 'Cokelat Dairi', 'UMKM Dairi', 'mode:umkm_wa', 'halal:halal', 'photo:needs_verification', 'wa:6281223474842'],
+    ARRAY['Kopi Sidikalang', 'Cokelat Dairi', 'UMKM Dairi', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'wa:6281223474842'],
     'Aktif'
   ),
   (
@@ -248,7 +248,7 @@ VALUES
     'kemasan 200-250g',
     '/images/placeholders/needs-verification.svg',
     'Produsen kopi lokal Samosir (Kopi Hutapaung) dalam kemasan bubuk dan biji sangrai 200g–250g binaan Karya Kreatif Indonesia.',
-    ARRAY['Kopi Samosir', 'Binaan KKI', 'Oleh-oleh', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Kopi Samosir', 'Binaan KKI', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -263,7 +263,7 @@ VALUES
     'produk',
     '/images/curated/batikta-balige.jpg',
     'Sentra busana etnik modern khas Toba yang mengolah motif Gorga Batak dan kain ulos menjadi jaket, kemeja, dan pakaian kontemporer.',
-    ARRAY['Batik Gorga', 'Balige', 'Fashion Ulos', 'mode:umkm_wa', 'photo:verified', 'wa:62811949680'],
+    ARRAY['Batik Gorga', 'Balige', 'Fashion Ulos', 'mode:mitra_qr', 'photo:verified', 'wa:62811949680'],
     'Aktif'
   ),
   (
@@ -278,7 +278,7 @@ VALUES
     'kemasan',
     '/images/placeholders/needs-verification.svg',
     'Pusat kurasi oleh-oleh pangan produksi UMKM Toba di Balige: Bolu Gulung Hutanta, Sasagun, Tipa-tipa, Kacang Pesta, dan Kopi Toba.',
-    ARRAY['Oleh-oleh Toba', 'Balige', 'Halal', 'mode:umkm_wa', 'halal:halal', 'photo:needs_verification', 'wa:62811949680'],
+    ARRAY['Oleh-oleh Toba', 'Balige', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'wa:62811949680'],
     'Aktif'
   ),
   (
@@ -293,7 +293,7 @@ VALUES
     'bungkus',
     '/images/placeholders/needs-verification.svg',
     'UMKM keluarga di Pangururan yang memproduksi camilan legendaris Pulau Samosir, Kacang Rondam, yang disangrai dengan teknik pasir tradisional.',
-    ARRAY['Kacang Rondam', 'UMKM Kecil', 'Pangururan', 'mode:umkm_wa', 'halal:halal', 'photo:needs_verification', 'wa:6285261112404'],
+    ARRAY['Kacang Rondam', 'UMKM Kecil', 'Pangururan', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'wa:6285261112404'],
     'Aktif'
   ),
   (
@@ -308,7 +308,7 @@ VALUES
     'kemasan',
     '/images/placeholders/needs-verification.svg',
     'UMKM pangan asal Porsea yang mengolah rempah andaliman menjadi sambal botolan, teri andaliman, dan kacang garing kemasan tahan perjalanan.',
-    ARRAY['Sambal Andaliman', 'Porsea', 'Oleh-oleh', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Sambal Andaliman', 'Porsea', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -338,7 +338,7 @@ VALUES
     'porsi/cup',
     '/images/placeholders/needs-verification.svg',
     'Kafe roastery lokal berkonsep estetik Toba di Balige yang menyajikan Steak Andaliman, kopi Toba panggang lokal, serta jamu tradisional bangun-bangun.',
-    ARRAY['Kopi Toba', 'Roastery', 'Halal', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Kopi Toba', 'Roastery', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -353,7 +353,7 @@ VALUES
     'porsi',
     '/images/placeholders/needs-verification.svg',
     'Warung desa autentik di Pangururan yang terkenal dengan Ayam Napinadar bumbu andaliman, air nira (bagot) segar, dan bolu nira.',
-    ARRAY['Ayam Napinadar', 'Air Nira Bagot', 'Halal', 'mode:umkm_wa', 'halal:halal', 'photo:needs_verification', 'wa:6281388590638', 'Mitra Resmi', 'mitra:MIT-KUL-02'],
+    ARRAY['Ayam Napinadar', 'Air Nira Bagot', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'wa:6281388590638', 'Mitra Resmi', 'mitra:MIT-KUL-02'],
     'Aktif'
   ),
   (
@@ -368,7 +368,7 @@ VALUES
     'porsi',
     '/images/placeholders/needs-verification.svg',
     'Rumah makan khas Batak legendaris di pusat Balige dengan sajian Ikan Mas Arsik, Dali ni Horbo, Saksang, dan BPK (menu Non-Halal).',
-    ARRAY['Kuliner Batak', 'Balige', 'Ikan Arsik', 'mode:umkm_wa', 'halal:non_halal', 'photo:needs_verification', 'wa:6285280372677'],
+    ARRAY['Kuliner Batak', 'Balige', 'Ikan Arsik', 'mode:mitra_qr', 'halal:non_halal', 'photo:needs_verification', 'wa:6285280372677'],
     'Aktif'
   ),
   (
@@ -383,7 +383,7 @@ VALUES
     'porsi',
     '/images/placeholders/needs-verification.svg',
     'Rumah makan khas Batak di kawasan Tuktuk Siadong dengan menu andalan BaGor sambal andaliman (Non-Halal) yang buka dari pagi hingga malam.',
-    ARRAY['Tuktuk Siadong', 'Sambal Andaliman', 'Maps Terverifikasi', 'mode:umkm_wa', 'halal:non_halal', 'photo:needs_verification', 'wa:6282167381178'],
+    ARRAY['Tuktuk Siadong', 'Sambal Andaliman', 'Maps Terverifikasi', 'mode:mitra_qr', 'halal:non_halal', 'photo:needs_verification', 'wa:6282167381178'],
     'Aktif'
   ),
   (
@@ -398,7 +398,7 @@ VALUES
     'porsi utama',
     '/images/placeholders/needs-verification.svg',
     'Restoran terapung di pesisir Teluk Tongging dekat Sipiso-piso dengan hidangan unggulan nila bakar, ikan arsik, dan olahan hasil danau.',
-    ARRAY['Resto Terapung', 'Teluk Tongging', 'Halal', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Resto Terapung', 'Teluk Tongging', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -413,7 +413,7 @@ VALUES
     'porsi/malam',
     '/images/placeholders/needs-verification.svg',
     'Konsep coffee farmstay dan kedai kopi spesialti dataran tinggi Tapanuli Utara di Siborong-Borong dekat akses Bandara Internasional Silangit.',
-    ARRAY['Coffee Farmstay', 'Siborong-Borong', 'Dekat Silangit', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Coffee Farmstay', 'Siborong-Borong', 'Dekat Silangit', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -428,7 +428,7 @@ VALUES
     'cup',
     '/images/placeholders/needs-verification.svg',
     'Kedai kopi lokal di Dolok Sanggul yang merayakan cita rasa dan filosofi kopi arabika dataran tinggi Humbang Hasundutan.',
-    ARRAY['Kopi Humbahas', 'Dolok Sanggul', 'Halal', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Kopi Humbahas', 'Dolok Sanggul', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -443,7 +443,7 @@ VALUES
     'porsi',
     '/images/placeholders/needs-verification.svg',
     'Kedai kopi spesialti di pusat Pangururan dekat kawasan Waterfront dengan pilihan pastry homemade serta hidangan hangat hingga malam.',
-    ARRAY['Kafe Pangururan', 'Pastry Homemade', 'Halal', 'mode:info_only', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Kafe Pangururan', 'Pastry Homemade', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -458,7 +458,7 @@ VALUES
     'orang',
     '/images/placeholders/needs-verification.svg',
     'Kedai kopi lokal sekaligus restoran masakan tradisional Batak di Pasar Pangururan yang menjadi titik kumpul wisatawan dan warga lokal.',
-    ARRAY['Pangururan', 'Kopi & Resto', 'Kuliner Lokal', 'mode:info_only', 'photo:needs_verification'],
+    ARRAY['Pangururan', 'Kopi & Resto', 'Kuliner Lokal', 'mode:mitra_qr', 'photo:needs_verification'],
     'Aktif'
   ),
   (
@@ -473,7 +473,7 @@ VALUES
     'orang',
     '/images/destinations/bukit-holbung.jpg',
     'Savana hijau bergelombang 360° yang menghadap bentang Kaldera Danau Toba dan Gunung Pusuk Buhit, populer untuk menikmati sunrise, sunset, dan berkemah.',
-    ARRAY['Savana Kaldera', 'Sunrise & Camping', 'Bayar di Lokasi', 'mode:info_only', 'photo:verified'],
+    ARRAY['Savana Kaldera', 'Sunrise & Camping', 'Harian Samosir', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -488,7 +488,7 @@ VALUES
     'tiket masuk',
     '/images/curated/bukit-sibea-bea.jpg',
     'Kawasan wisata religi dan lanskap bukit dengan jalan berkelok ikonik menuju puncak berlatar Danau Toba di Kecamatan Harian, Samosir.',
-    ARRAY['Bukit Sibea-bea', 'Panorama Danau', 'Wisata Religi', 'mode:info_only', 'photo:verified'],
+    ARRAY['Bukit Sibea-bea', 'Panorama Danau', 'Wisata Religi', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -503,7 +503,7 @@ VALUES
     'orang',
     '/images/curated/huta-siallagan.jpg',
     'Kampung adat Batak kuno di Desa Ambarita yang menyimpan deretan Rumah Bolon asli serta situs batu persidangan peninggalan Dinasti Siallagan.',
-    ARRAY['Batu Persidangan', 'Rumah Bolon', 'Ambarita', 'mode:info_only', 'photo:verified'],
+    ARRAY['Batu Persidangan', 'Rumah Bolon', 'Ambarita', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -518,7 +518,7 @@ VALUES
     'spot',
     '/images/destinations/desa-tomok.jpg',
     'Pusat sejarah Batak kuno di sisi timur Pulau Samosir, rumah bagi makam sarkofagus batu Raja Sidabutar dan pertunjukan budaya Patung Sigale-gale.',
-    ARRAY['Sigale-gale', 'Makam Sidabutar', 'Warisan Budaya', 'mode:info_only', 'photo:verified'],
+    ARRAY['Sigale-gale', 'Makam Sidabutar', 'Warisan Budaya', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -548,7 +548,7 @@ VALUES
     'orang',
     '/images/curated/air-terjun-efrata.jpg',
     'Air terjun alam asri dengan debit air deras di antara perbukitan hijau Desa Sosor Dolok, mudah dijangkau dengan ±150 m jalan kaki dari parkir.',
-    ARRAY['Air Terjun', 'Harian Samosir', 'Akses Mudah', 'mode:info_only', 'photo:verified'],
+    ARRAY['Air Terjun', 'Harian Samosir', 'Akses Mudah', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -563,7 +563,7 @@ VALUES
     'kunjungan',
     '/images/curated/air-terjun-situmurun.jpg',
     'Air terjun ikonik tujuh tingkat yang airnya langsung jatuh ke perairan Danau Toba dan hanya dapat diakses dari perairan menggunakan kapal wisata.',
-    ARRAY['Akses Kapal', 'Air Terjun', 'Lumban Julu', 'mode:info_only', 'photo:verified'],
+    ARRAY['Akses Kapal', 'Air Terjun', 'Lumban Julu', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -578,7 +578,7 @@ VALUES
     'orang',
     '/images/curated/geosite-sipinsur.jpg',
     'Taman hutan pinus UNESCO Global Geopark di dataran tinggi Paranginan yang menghadap langsung ke bentang luas Danau Toba dan Pulau Sibandang.',
-    ARRAY['Geosite UNESCO', 'Hutan Pinus', 'Humbahas', 'mode:info_only', 'photo:verified'],
+    ARRAY['Geosite UNESCO', 'Hutan Pinus', 'Humbahas', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -593,7 +593,7 @@ VALUES
     'kunjungan',
     '/images/destinations/lembah-bakkara.jpg',
     'Lembah bersejarah tanah kelahiran Raja Sisingamangaraja XII yang dikelilingi tebing kaldera menjulang serta sumber mata air jernih Aek Sipangolu.',
-    ARRAY['Sejarah Batak', 'Mata Air Alami', 'Baktiraja', 'mode:info_only', 'photo:verified'],
+    ARRAY['Sejarah Batak', 'Mata Air Alami', 'Baktiraja', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -608,7 +608,7 @@ VALUES
     'orang',
     '/images/destinations/sipiso-piso.jpg',
     'Air terjun megah setinggi ±120 meter di bibir utara Kaldera Danau Toba yang memancarkan aliran sungai bawah tanah menuju lembah Teluk Tongging.',
-    ARRAY['Air Terjun 120m', 'Teluk Tongging', 'Kab. Karo', 'mode:info_only', 'photo:verified'],
+    ARRAY['Air Terjun 120m', 'Teluk Tongging', 'Kab. Karo', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -623,7 +623,7 @@ VALUES
     'paket',
     '/images/curated/pusuk-buhit-color.jpg',
     'Jasa pemandu lokal berpengalaman untuk pendakian Gunung Pusuk Buhit (1.972 mdpl) sekaligus penyedia tenda, kompor camping, dan motor lokal.',
-    ARRAY['Tour Guide', 'Pusuk Buhit', 'Sewa Tenda', 'mode:umkm_wa', 'photo:location_only', 'wa:6281375016861', 'Mitra Resmi', 'mitra:MIT-AKT-01'],
+    ARRAY['Tour Guide', 'Pusuk Buhit', 'Sewa Tenda', 'mode:mitra_qr', 'photo:location_only', 'wa:6281375016861', 'Mitra Resmi', 'mitra:MIT-AKT-01'],
     'Aktif'
   ),
   (
@@ -638,7 +638,7 @@ VALUES
     'paket',
     '/images/curated/pusuk-buhit-color.jpg',
     'Layanan pemandu trekking Gunung Pusuk Buhit dan penyewaan perlengkapan berkemah lengkap dengan konsultasi jalur via WhatsApp.',
-    ARRAY['Guide Pendakian', 'Camping Gear', 'Pusuk Buhit', 'mode:umkm_wa', 'photo:location_only', 'wa:6281264845434'],
+    ARRAY['Guide Pendakian', 'Camping Gear', 'Pusuk Buhit', 'mode:mitra_qr', 'photo:location_only', 'wa:6281264845434'],
     'Aktif'
   ),
   (
@@ -698,7 +698,7 @@ VALUES
     'hari',
     '/images/placeholders/needs-verification.svg',
     'Layanan penyewaan sepeda motor di sisi selatan Pulau Samosir (Jl. Pasar Nainggolan) untuk akses wisata yang lebih merata.',
-    ARRAY['Sewa Motor', 'Nainggolan', 'Samosir Selatan', 'mode:umkm_wa', 'photo:needs_verification', 'wa:6281361493712'],
+    ARRAY['Sewa Motor', 'Nainggolan', 'Samosir Selatan', 'mode:mitra_qr', 'photo:needs_verification', 'wa:6281361493712'],
     'Aktif'
   ),
   (
@@ -713,7 +713,7 @@ VALUES
     'charter kapal',
     '/images/curated/pravda-holidays.jpg',
     'Operator charter kapal wisata kayu berkapasitas 20–50 penumpang dan paket liburan kaldera dari Parapat ke Batu Gantung, Tomok, hingga keliling Samosir.',
-    ARRAY['Kapal Wisata', 'Parapat – Samosir', 'Grup & Keluarga', 'mode:umkm_wa', 'photo:verified', 'wa:6282161553333', 'Mitra Resmi', 'mitra:MIT-AKT-04'],
+    ARRAY['Kapal Wisata', 'Parapat – Samosir', 'Grup & Keluarga', 'mode:mitra_qr', 'photo:verified', 'wa:6282161553333', 'Mitra Resmi', 'mitra:MIT-AKT-04'],
     'Aktif'
   ),
   (
@@ -728,7 +728,7 @@ VALUES
     'charter rute',
     '/images/curated/speedboat-999.jpg',
     'Layanan charter speedboat privat di Parapat (kapasitas 4–15 orang) untuk mengunjungi Batu Gantung, Air Terjun Situmurun, dan Pulau Samosir.',
-    ARRAY['Speedboat Privat', 'Rute Situmurun', 'Parapat', 'mode:info_only', 'photo:verified'],
+    ARRAY['Speedboat Privat', 'Rute Situmurun', 'Parapat', 'mode:mitra_qr', 'photo:verified'],
     'Aktif'
   ),
   (
@@ -743,7 +743,7 @@ VALUES
     'jam/sesi',
     '/images/curated/pantai-parbaba.jpg',
     'Layanan wisata air Danau Toba untuk sewa Kayak, Stand Up Paddleboard (SUP), Banana Boat, hingga pelayaran Phinisi di Parapat, Tuktuk, dan Parbaba.',
-    ARRAY['Kayak & SUP', 'Banana Boat', 'Pantai Parbaba', 'mode:info_only', 'photo:location_only'],
+    ARRAY['Kayak & SUP', 'Banana Boat', 'Pantai Parbaba', 'mode:mitra_qr', 'photo:location_only'],
     'Aktif'
   ),
   (
@@ -758,7 +758,7 @@ VALUES
     'hari/rute',
     '/images/curated/traveltoba-real.jpg',
     'Layanan antar-jemput resmi Bandara Silangit, sewa mobil harian bersama pengemudi lokal, dan paket tur menuju seluruh kawasan Danau Toba.',
-    ARRAY['Antar-Jemput Silangit', 'Sewa Mobil', 'Driver Lokal', 'mode:umkm_wa', 'photo:verified', 'wa:6282287763355', 'Mitra Resmi', 'mitra:MIT-AKT-05'],
+    ARRAY['Antar-Jemput Silangit', 'Sewa Mobil', 'Driver Lokal', 'mode:mitra_qr', 'photo:verified', 'wa:6282287763355', 'Mitra Resmi', 'mitra:MIT-AKT-05'],
     'Aktif'
   )
 ON CONFLICT (id) DO UPDATE SET

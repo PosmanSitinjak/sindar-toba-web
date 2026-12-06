@@ -64,7 +64,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       ],
       includes: [
         "Jasa pemandu lokal berpengalaman jalur Pusuk Buhit",
-        "Koordinasi sewa tenda, kompor, atau motor jika dibutuhkan via WA",
+        "Koordinasi sewa tenda, kompor, atau motor lokal lewat reservasi web",
         "Penjelasan sejarah budaya kawasan Sianjur Mula-Mula",
       ],
     },
@@ -109,7 +109,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       includes: [
         "Charter kapal wisata kayu kapasitas 20–50 penumpang",
         "Nahkoda lokal berpengalaman perairan Danau Toba",
-        "Jadwal dan rute dapat dikonsultasikan langsung via WA Pravda Holidays",
+        "Jadwal dan rute pelayaran dapat diatur langsung saat pemesanan di SINDAR TOBA",
       ],
     },
     "speedboat-lake-toba-999": {

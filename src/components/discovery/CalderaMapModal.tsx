@@ -432,7 +432,7 @@ export const CALDERA_ROUTES = [
       { name: "Menara Pandang Tele & Pusuk Buhit", type: "Trekking bersama Guide Lokal" },
       { name: "Lembah Bakkara & Aek Sipangolu", type: "Mata Air & Sejarah Batak" },
     ],
-    tips: "Siapkan kondisi kendaraan prima untuk jalur berkelok Tongging–Tele dan koordinasikan pendakian Pusuk Buhit via WA pemandu lokal.",
+    tips: "Siapkan kondisi kendaraan prima untuk jalur berkelok Tongging–Tele dan pesan pemandu pendakian Pusuk Buhit langsung lewat SINDAR TOBA.",
   },
   {
     id: "rute-selatan",

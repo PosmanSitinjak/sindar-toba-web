@@ -558,6 +558,21 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     const newBookingCode = `ST-${new Date().getFullYear()}-${randomSuffix}`;
     setBookingCode(newBookingCode);
 
+    if (discountedSubtotal <= 0) {
+      try {
+        await persistBooking({
+          code: newBookingCode,
+          paidAmount: 0,
+          status: "Lunas (Reservasi Web Terkonfirmasi)",
+          escrowStatus: "Reservasi Tanpa Pembayaran Awal",
+          referenceNote: `WEB-RESERVASI-${newBookingCode}`,
+        });
+      } finally {
+        setIsInitializing(false);
+      }
+      return;
+    }
+
     try {
       const res = await fetch("/api/payment", {
         method: "POST",

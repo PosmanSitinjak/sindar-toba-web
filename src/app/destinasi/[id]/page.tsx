@@ -12,7 +12,7 @@ import {
   CURATED_CATALOG,
   CuratedCatalogEntry,
 } from "@/lib/curatedCatalog";
-import { curatedToDestination, parseDestinationMeta, toWhatsappHref } from "@/lib/destinations";
+import { curatedToDestination, parseDestinationMeta } from "@/lib/destinations";
 import { fetchWishlistWithSync, saveWishlistWithSync } from "@/lib/userData";
 import {
   MapPin,
@@ -106,7 +106,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [addons, setAddons] = useState<{ [key: string]: boolean }>({
     ulos: false,
-    guide: true,
+    guide: false,
   });
 
   // User Authentication State
@@ -487,11 +487,6 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
   const isNonaktif = currentDest.status === "Nonaktif";
   const destMeta = parseDestinationMeta(currentDest.tags, currentDest.photos?.[0]);
-  const bookingMode = destMeta.bookingMode;
-  const waHref = toWhatsappHref(
-    destMeta.whatsappNumber || (currentDest.whatsapp ? String(currentDest.whatsapp) : ""),
-    `Halo pengelola ${currentDest.title}, saya melihat info di SINDAR TOBA dan ingin bertanya / memesan.`
-  );
 
   const handleBooking = () => {
     if (isNonaktif) {
@@ -576,14 +571,9 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 Non-Halal
               </span>
             )}
-            {bookingMode === "info_only" && (
-              <span className="px-3 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[10.5px] font-bold tracking-wider uppercase">
-                Info Resmi · Bayar di Lokasi
-              </span>
-            )}
-            {bookingMode === "umkm_wa" && (
-              <span className="px-3 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-bold tracking-wider uppercase">
-                UMKM · Order via WhatsApp
+            {!isNonaktif && (
+              <span className="px-3 py-0.5 rounded-full bg-[#1a3a34] text-[#c29d59] text-[10.5px] font-bold tracking-wider uppercase">
+                Pemesanan &amp; QRIS SINDAR TOBA
               </span>
             )}
             {destMeta.photoStatus === "needs_verification" && (
@@ -1175,165 +1165,49 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             )}
           </div>
 
-          {/* Right Column (Sticky Reservation / Booking Card) */}
-          {/* Right Column (Sticky Reservation / Info / UMKM Card - Desktop) */}
+          {/* Right Column (Sticky Reservation / Payment Card - Desktop) */}
           <div id="booking-section" className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-6 shadow-xl text-[#1a3a34] lg:sticky lg:top-28">
-            {bookingMode === "info_only" ? (
-              <>
-                <div className="flex items-baseline justify-between pb-4 border-b border-[#e8e2d9]">
-                  <div>
-                    <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">Info Tarif Masuk / Jasa</span>
-                    <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
-                      {currentDest.priceDisplay ||
-                        (basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Gratis / Lokasi")}
-                    </span>
-                    {!currentDest.priceDisplay && basePrice > 0 && (
-                      <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/pengunjung"}</span>
-                    )}
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
-                    <Compass className="w-3 h-3 text-[#c29d59]" />
-                    Bayar di Lokasi
-                  </span>
-                </div>
-
-                <div className="my-5 space-y-3 text-xs text-[#575e5b]">
-                  <div className="p-3.5 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-[#1a3a34] leading-relaxed">
-                    <strong className="block font-semibold mb-1">Informasi Resmi Wisata Toba</strong>
-                    Pembelian tiket masuk, retribusi parkir, atau sewa fasilitas dilakukan langsung di lokasi pengelola tanpa transaksi QRIS di aplikasi.
-                  </div>
-                  <div className="p-3.5 rounded-2xl border border-[#e8e2d9] space-y-2">
-                    <div className="flex items-start gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-[#c29d59] shrink-0 mt-0.5" />
-                      <span><strong className="text-[#1a3a34]">Lokasi:</strong> {currentDest.location}</span>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <Clock className="w-3.5 h-3.5 text-[#c29d59] shrink-0 mt-0.5" />
-                      <span><strong className="text-[#1a3a34]">Jam Operasional:</strong> {currentDest.hours || "08.00 – 18.00 WIB"}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  {waHref && (
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[12px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Tanya Pengelola via WhatsApp</span>
-                    </a>
-                  )}
-                  <Link
-                    href="/rencana-perjalanan"
-                    className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12px] uppercase tracking-wider transition-all flex items-center justify-center gap-2"
-                  >
-                    <Compass className="w-4 h-4 text-[#c29d59]" />
-                    <span>Simpan ke Rencana Perjalanan</span>
-                  </Link>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-[#575e5b] flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-[#c29d59] shrink-0" />
-                  <span>Data terkurasi SINDAR TOBA — tidak ada biaya admin tambahan.</span>
-                </div>
-              </>
-            ) : bookingMode === "umkm_wa" ? (
-              <>
-                <div className="flex items-baseline justify-between pb-4 border-b border-[#e8e2d9]">
-                  <div>
-                    <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">Estimasi Menu / Produk</span>
-                    <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
-                      {currentDest.priceDisplay ||
-                        (basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Harga Variatif")}
-                    </span>
-                    {!currentDest.priceDisplay && basePrice > 0 && (
-                      <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/produk"}</span>
-                    )}
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-bold uppercase tracking-wide">
-                    Order Langsung UMKM
-                  </span>
-                </div>
-
-                <div className="my-5 space-y-3 text-xs text-[#575e5b]">
-                  <div className="p-3.5 rounded-2xl bg-emerald-50/60 border border-emerald-200 text-[#1a3a34] leading-relaxed">
-                    <strong className="block font-semibold mb-1">Pemesanan Langsung ke Pemilik Usaha</strong>
-                    Terhubung langsung ke UMKM lokal Danau Toba via WhatsApp untuk tanya stok, reservasi meja, atau pre-order tanpa potongan komisi platform.
-                  </div>
-                  <div className="p-3.5 rounded-2xl border border-[#e8e2d9] space-y-2">
-                    <div className="flex items-start gap-2">
-                      <MapPin className="w-3.5 h-3.5 text-[#c29d59] shrink-0 mt-0.5" />
-                      <span><strong className="text-[#1a3a34]">Alamat:</strong> {currentDest.location}</span>
-                    </div>
-                    <div className="flex items-start gap-2">
-                      <Clock className="w-3.5 h-3.5 text-[#c29d59] shrink-0 mt-0.5" />
-                      <span><strong className="text-[#1a3a34]">Jam Buka:</strong> {currentDest.hours || "08.00 – 21.00 WIB"}</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-2.5">
-                  {waHref ? (
-                    <a
-                      href={waHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="w-full py-3.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[12px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2"
-                    >
-                      <MessageCircle className="w-4 h-4" />
-                      <span>Order Langsung via WhatsApp</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </a>
-                  ) : (
-                    <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px]">
-                      Nomor WhatsApp pemilik belum ditautkan. Anda dapat mengunjungi lokasi langsung atau menambahkan ke itinerary.
-                    </div>
-                  )}
-                  <Link
-                    href="/rencana-perjalanan"
-                    className="w-full py-3 rounded-full border border-[#e8e2d9] hover:border-[#1a3a34] text-[#1a3a34] font-semibold text-[12px] uppercase tracking-wider transition-all flex items-center justify-center gap-2"
-                  >
-                    <Compass className="w-4 h-4 text-[#c29d59]" />
-                    <span>Masukkan ke Itinerary Wisata</span>
-                  </Link>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-emerald-800 flex items-center gap-2">
-                  <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-                  <span>100% transaksi langsung bersama pelaku UMKM lokal Toba</span>
-                </div>
-              </>
-            ) : (
-              <>
-            <div className="flex items-baseline justify-between pb-4 border-b border-[#e8e2d9]">
+            <div className="flex items-baseline justify-between gap-2 pb-4 border-b border-[#e8e2d9]">
               <div>
-                <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">Harga Tiket Masuk</span>
-                <span className="text-2xl sm:text-3xl font-bold font-cinzel text-[#1a3a34]">
-                  Rp {basePrice.toLocaleString("id-ID")}
+                <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">
+                  {basePrice > 0 ? "Harga / Tarif Resmi" : "Info Tarif Layanan"}
                 </span>
-                <span className="text-[12px] text-[#575e5b] font-normal"> /pengunjung</span>
+                <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
+                  {basePrice > 0
+                    ? `Rp ${basePrice.toLocaleString("id-ID")}`
+                    : currentDest.priceDisplay || "Gratis / Konfirmasi"}
+                </span>
+                {basePrice > 0 && (
+                  <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/orang"}</span>
+                )}
               </div>
               {isNonaktif ? (
-                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1">
+                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 shrink-0">
                   <AlertCircle className="w-3 h-3 text-amber-700" />
                   Ditutup Sementara
                 </span>
               ) : (
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold uppercase tracking-wide">
-                  Tersedia Hari Ini
+                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold uppercase tracking-wide shrink-0">
+                  Tersedia di Web
                 </span>
               )}
             </div>
+
+            {basePrice === 0 && !isNonaktif && (
+              <div className="mt-4 p-3 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-[11.5px] text-[#575e5b] leading-relaxed">
+                <strong className="text-[#1a3a34] block font-semibold">
+                  {currentDest.priceDisplay || "Tarif sedang diverifikasi"}
+                </strong>
+                Anda tetap dapat melakukan reservasi E-Tiket langsung melalui web SINDAR TOBA atau menambahkan layanan tambahan di bawah ini.
+              </div>
+            )}
 
             {isNonaktif && (
               <div className="my-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5">
                 <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <strong className="block font-semibold">Layanan Sedang Ditutup Sementara</strong>
-                  Pengelola mitra telah menonaktifkan pemesanan tiket untuk destinasi ini sementara waktu (perbaikan fasilitas atau jeda operasional).
+                  Pengelola mitra telah menonaktifkan pemesanan tiket untuk layanan ini sementara waktu.
                 </div>
               </div>
             )}
@@ -1344,7 +1218,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-1.5 flex items-center gap-1.5">
                   <Calendar className="w-3.5 h-3.5 text-[#c29d59]" />
-                  Pilih Tanggal Kunjungan
+                  Pilih Tanggal Kunjungan / Pesanan
                 </label>
                 <input
                   type="date"
@@ -1358,7 +1232,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-1.5 flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-[#c29d59]" />
-                  Jumlah Pengunjung
+                  Jumlah Pesanan / Pengunjung
                 </label>
                 <div className="flex items-center justify-between p-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
                   <button
@@ -1367,7 +1241,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                   >
                     -
                   </button>
-                  <span className="font-semibold text-sm">{ticketCount} Tiket</span>
+                  <span className="font-semibold text-sm">{ticketCount} Unit / Tiket</span>
                   <button
                     onClick={() => setTicketCount(ticketCount + 1)}
                     className="w-8 h-8 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-slate-100 active:scale-95"
@@ -1415,8 +1289,12 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             {/* Price Breakdown */}
             <div className="py-3 border-t border-b border-[#e8e2d9] space-y-1.5 text-[12px] text-[#575e5b]">
               <div className="flex justify-between">
-                <span>Tiket Masuk ({ticketCount}x)</span>
-                <span>Rp {(basePrice * ticketCount).toLocaleString("id-ID")}</span>
+                <span>Tarif Dasar ({ticketCount}x)</span>
+                <span>
+                  {basePrice > 0
+                    ? `Rp ${(basePrice * ticketCount).toLocaleString("id-ID")}`
+                    : "Rp 0 (Akses / Konfirmasi)"}
+                </span>
               </div>
               {addons.ulos && (
                 <div className="flex justify-between">
@@ -1453,7 +1331,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 className="w-full py-3.5 mt-5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
               >
                 <LogIn className="w-4 h-4 text-[#c29d59]" />
-                <span>Masuk Akun untuk Pesan Tiket</span>
+                <span>Masuk Akun untuk Pesan &amp; Bayar</span>
                 <ArrowRight className="w-4 h-4 text-[#c29d59]" />
               </button>
             ) : (
@@ -1462,88 +1340,32 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 onClick={handleBooking}
                 className="w-full py-3.5 mt-5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12.5px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
               >
-                <span>Pesan Tiket Resmi Sekarang</span>
+                <span>
+                  {totalPrice > 0
+                    ? "Pesan & Bayar Resmi di Web"
+                    : "Konfirmasi Reservasi Web (Gratis)"}
+                </span>
                 <ArrowRight className="w-4 h-4 text-[#c29d59]" />
               </button>
             )}
 
             {authRole === "guest" && !isNonaktif && (
               <p className="text-[11px] text-[#575e5b] text-center mt-2.5">
-                Masuk ke akun wisatawan agar E-Tiket resmi otomatis tersimpan di dashboard Anda.
+                Masuk ke akun wisatawan agar E-Tiket &amp; bukti bayar QRIS otomatis tersimpan di dashboard Anda.
               </p>
             )}
 
             <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-emerald-800 flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>Tiket resmi terhubung langsung ke pintu masuk Pokdarwis</span>
+              <span>Pembayaran resmi QRIS SINDAR TOBA · E-Tiket QR langsung terbit</span>
             </div>
-              </>
-            )}
           </div>
         </div>
 
         {/* Floating Mobile Bottom Booking Bar */}
         <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3.5 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-lg">
-          {bookingMode === "info_only" ? (
-            <>
-              <div>
-                <span className="text-[10px] text-[#575e5b] block">Info Kunjungan</span>
-                <span className="font-cinzel text-base sm:text-lg font-bold text-[#1a3a34]">
-                  {basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Bayar di Lokasi"}
-                </span>
-              </div>
-              {waHref ? (
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Tanya WA</span>
-                </a>
-              ) : (
-                <Link
-                  href="/rencana-perjalanan"
-                  className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-                >
-                  <Compass className="w-3.5 h-3.5 text-[#c29d59]" />
-                  <span>Atur Rencana</span>
-                </Link>
-              )}
-            </>
-          ) : bookingMode === "umkm_wa" ? (
-            <>
-              <div>
-                <span className="text-[10px] text-[#575e5b] block">Order UMKM</span>
-                <span className="font-cinzel text-base sm:text-lg font-bold text-[#1a3a34]">
-                  {basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Tanya Harga"}
-                </span>
-              </div>
-              {waHref ? (
-                <a
-                  href={waHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-5 py-2.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-                >
-                  <MessageCircle className="w-3.5 h-3.5" />
-                  <span>Order via WA</span>
-                </a>
-              ) : (
-                <Link
-                  href="/rencana-perjalanan"
-                  className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5"
-                >
-                  <Compass className="w-3.5 h-3.5 text-[#c29d59]" />
-                  <span>Simpan Rencana</span>
-                </Link>
-              )}
-            </>
-          ) : (
-            <>
           <div>
-            <span className="text-[10px] text-[#575e5b] block">Total ({ticketCount} Tiket)</span>
+            <span className="text-[10px] text-[#575e5b] block">Total ({ticketCount} Unit)</span>
             <span className="font-cinzel text-lg font-bold text-[#1a3a34]">
               Rp {totalPrice.toLocaleString("id-ID")}
             </span>
@@ -1563,7 +1385,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
             >
               <LogIn className="w-3.5 h-3.5 text-[#c29d59]" />
-              <span>Masuk & Pesan</span>
+              <span>Masuk &amp; Pesan</span>
             </button>
           ) : (
             <button
@@ -1571,11 +1393,9 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               onClick={handleBooking}
               className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
             >
-              <span>Pesan Sekarang</span>
+              <span>Pesan &amp; Bayar</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
             </button>
-          )}
-            </>
           )}
         </div>
 

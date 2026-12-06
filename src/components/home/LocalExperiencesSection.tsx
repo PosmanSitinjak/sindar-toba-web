@@ -21,10 +21,10 @@ export default function LocalExperiencesSection() {
       location: "Sianjur Mula-Mula, Samosir",
       duration: "1 Hari / Camping",
       groupSize: "Pendaki & Grup",
-      price: "Cek Paket WA",
+      price: "Pos Rp 2rb–5rb",
       image: "/images/curated/pusuk-buhit-color.jpg",
       category: "Tour Guide & Trekking",
-      desc: "Pemandu lokal resmi mendaki puncak suci Pusuk Buhit (1.972 mdpl) termasuk opsi sewa tenda, kompor, & motor lokal (WA: 0813-7501-6861).",
+      desc: "Pemandu lokal resmi mendaki puncak suci Pusuk Buhit (1.972 mdpl) termasuk opsi sewa tenda, kompor, & motor lokal.",
     },
     {
       id: "kampung-ulos-huta-raja",
@@ -124,7 +124,7 @@ export default function LocalExperiencesSection() {
                   <div>
                     <span className="text-[10px] text-[#575e5b] block">Mulai dari</span>
                     <span className="text-[14px] sm:text-[15px] font-bold text-[#1a3a34]">
-                      {exp.price.startsWith("Cek") ? exp.price : `Rp ${exp.price}`}
+                      {exp.price.startsWith("Pos") ? exp.price : `Rp ${exp.price}`}
                     </span>
                   </div>
 

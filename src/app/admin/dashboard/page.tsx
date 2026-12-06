@@ -2651,9 +2651,7 @@ export default function SuperadminDashboardPage() {
                       onChange={(e) => setNewBookingMode(e.target.value as BookingMode)}
                       className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
                     >
-                      <option value="mitra_qr">Mitra QRIS & E-Tiket</option>
-                      <option value="info_only">Info Resmi (Bayar di Lokasi)</option>
-                      <option value="umkm_wa">UMKM (Order via WhatsApp)</option>
+                      <option value="mitra_qr">Checkout &amp; QRIS Resmi SINDAR TOBA</option>
                     </select>
                   </div>
 
@@ -2824,9 +2822,7 @@ export default function SuperadminDashboardPage() {
                       }
                       className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
                     >
-                      <option value="mitra_qr">Mitra QRIS & E-Tiket</option>
-                      <option value="info_only">Info Resmi (Bayar di Lokasi)</option>
-                      <option value="umkm_wa">UMKM (Order via WhatsApp)</option>
+                      <option value="mitra_qr">Checkout &amp; QRIS Resmi SINDAR TOBA</option>
                     </select>
                   </div>
 
