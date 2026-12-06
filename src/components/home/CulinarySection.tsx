@@ -43,9 +43,9 @@ export default function CulinarySection() {
       category: "Kuliner Ikonik (Halal)",
       producer: "Pizza Andaliman (Jl. Tarutung KM 1, Balige)",
       price: "Rp 35.000 – Rp 65.000",
-      image: "/images/placeholders/needs-verification.svg",
-      photoVerified: false,
-      notes: "Pizza tipis fusi rempah andaliman khas Batak · Foto asli menantikan unggahan mitra",
+      image: "/images/curated/pizza-andaliman-balige-2.webp",
+      photoVerified: true,
+      notes: "Pizza tipis fusi rempah andaliman khas Batak di Jl. Tarutung KM 1 Balige",
       href: "/destinasi/pizza-andaliman-balige",
     },
   ];
