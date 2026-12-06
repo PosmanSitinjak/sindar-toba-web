@@ -17,9 +17,18 @@ import {
   X,
 } from "lucide-react";
 
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 export default function DetailPengalamanPage({ params }: { params: { id: string } }) {
+  const todayIso = getLocalTodayIso();
   const [participants, setParticipants] = useState(2);
-  const [selectedDate, setSelectedDate] = useState("2026-11-22");
+  const [selectedDate, setSelectedDate] = useState(todayIso);
 
   const experiencesData: { [key: string]: any } = {
     "edukasi-huta-tinggi-dali": {
@@ -31,7 +40,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 200000,
       rating: 4.9,
       reviews: 39,
-      host: "Pengelola Desa Wisata Huta Tinggi (WA: 0852-7059-9924)",
+      host: "Pengelola Desa Wisata Huta Tinggi",
+      phone: "6285270599924",
       image: "/images/curated/huta-tinggi.jpg",
       desc: "Wisata edukasi di Desa Wisata Huta Tinggi (ADWI): memerah susu kerbau, mengolah keju tradisional khas Batak (Dali ni Horbo), dan mengenal kehidupan Rumah Bolon.",
       itinerary: [
@@ -54,7 +64,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 150000,
       rating: 4.9,
       reviews: 34,
-      host: "Lorista Limbong (WA: 0813-7501-6861 / 0813-6110-5230)",
+      host: "Lorista Limbong",
+      phone: "6281375016861",
       image: "/images/curated/pusuk-buhit-color.jpg",
       desc: "Jasa pemandu lokal pendakian Gunung Pusuk Buhit (1.972 mdpl), titik bersejarah masyarakat Batak, lengkap dengan opsi sewa tenda, kompor camping, dan motor lokal.",
       itinerary: [
@@ -77,7 +88,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 75000,
       rating: 4.9,
       reviews: 112,
-      host: "Pengelola & Penenun Kampung Ulos Huta Raja (WA: 0822-7682-6104)",
+      host: "Pengelola & Penenun Kampung Ulos Huta Raja",
+      phone: "6282276826104",
       image: "/images/destinations/tenun-ulos.jpg",
       desc: "Sentra pelestarian tenun gedogan di depan deretan Rumah Bolon asli Samosir dengan ragam motif Ulos Ragidup, Sibolang, dan selendang tenun.",
       itinerary: [
@@ -99,7 +111,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 900000,
       rating: 4.8,
       reviews: 45,
-      host: "Pravda Holidays & Tour (WA: 0821-6155-3333 / 0819-3043-4446)",
+      host: "Pravda Holidays & Tour",
+      phone: "6282161553333",
       image: "/images/curated/pravda-holidays.jpg",
       desc: "Charter kapal kayu wisata Danau Toba untuk rombongan dan keluarga: rute Batu Gantung (Rp 900rb–1,4jt), Tomok/Ambarita (Rp 1,6jt–2,3jt), hingga Full Day Samosir.",
       itinerary: [
@@ -122,6 +135,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       rating: 4.9,
       reviews: 53,
       host: "Speedboat Lake Toba 999 (speedboatlaketoba999.id)",
+      phone: "6281373517459",
       image: "/images/curated/speedboat-999.jpg",
       desc: "Sewa speedboat privat di Parapat untuk keluarga dan grup kecil menuju Air Terjun 7 Tingkat Situmurun, Batu Gantung, dan Pulau Samosir.",
       itinerary: [
@@ -143,7 +157,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 35000,
       rating: 4.9,
       reviews: 56,
-      host: "Koperasi Kopi Lintong Humbahas (WA: 0852-9782-5525)",
+      host: "Koperasi Kopi Lintong Humbahas",
+      phone: "6285297825525",
       image: "/images/destinations/kopi-lintong.jpg",
       desc: "Unit pengolahan hilir & kedai milik Koperasi Kopi Lintong Humbang Hasundutan yang menyediakan seduhan lokal dan kopi kemasan 250g hingga 1 kg.",
       itinerary: [
@@ -164,7 +179,8 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
       price: 400000,
       rating: 4.9,
       reviews: 62,
-      host: "Traveltoba (WA: 0822-8776-3355 · traveltoba.co.id)",
+      host: "Traveltoba (traveltoba.co.id)",
+      phone: "6282287763355",
       image: "/images/curated/traveltoba-real.jpg",
       desc: "Layanan transportasi antar-jemput Bandara Sisingamangaraja XII Silangit, sewa mobil harian + driver lokal, dan paket tour Danau Toba.",
       itinerary: [
@@ -348,6 +364,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
                 </label>
                 <input
                   type="date"
+                  min={todayIso}
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-semibold text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
@@ -516,7 +533,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
             totalAmount: totalCost,
             location: exp.location,
             organizerName: exp.host || "Mitra Pengalaman Toba",
-            organizerPhone: "6281373517459",
+            organizerPhone: exp.phone || "6281373517459",
           }}
         />
       </main>

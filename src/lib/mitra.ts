@@ -100,6 +100,7 @@ export async function registerMitraWithSync(
 
   if (typeof window !== "undefined") {
     try {
+      localStorage.removeItem("sindar_partners_cleared");
       const current = getStoredPartners();
       const updated = [entry, ...current.filter((p) => p.code !== entry.code)];
       localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(updated));
@@ -153,7 +154,10 @@ export async function updateMitraStatusWithSync(
   partnerId: string,
   status: string
 ): Promise<RegisteredMitraRecord[]> {
-  const updated = getStoredPartners().map((p) =>
+  const localPartners = getStoredPartners();
+  const basePartners =
+    localPartners.length > 0 ? localPartners : DEFAULT_ADMIN_PARTNERS;
+  const updated = basePartners.map((p) =>
     p.id === partnerId ? { ...p, status } : p
   );
 
@@ -203,8 +207,13 @@ export async function updateMitraStatusWithSync(
 
 export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[]> {
   const localList = getStoredPartners();
+  const clearedByAdmin =
+    typeof window !== "undefined" &&
+    localStorage.getItem("sindar_partners_cleared") === "1";
+  const effectiveFallback =
+    localList.length > 0 ? localList : clearedByAdmin ? [] : DEFAULT_ADMIN_PARTNERS;
   if (!isSupabaseConfigured || !supabase) {
-    return localList;
+    return effectiveFallback;
   }
 
   try {
@@ -215,6 +224,9 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
       .order("created_at", { ascending: false });
 
     if (!partnersErr && Array.isArray(partnersData)) {
+      if (partnersData.length === 0) {
+        return effectiveFallback;
+      }
       const mapped: RegisteredMitraRecord[] = partnersData.map((r: any) => ({
         id: String(r.id),
         code: String(r.code),
@@ -303,9 +315,9 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
       }
     }
 
-    return merged;
+    return merged.length > 0 ? merged : effectiveFallback;
   } catch {
-    return localList;
+    return effectiveFallback;
   }
 }
 
@@ -313,7 +325,10 @@ export async function deleteMitraWithSync(
   partnerId: string,
   partnerCode?: string
 ): Promise<RegisteredMitraRecord[]> {
-  const updated = getStoredPartners().filter(
+  const localPartners = getStoredPartners();
+  const basePartners =
+    localPartners.length > 0 ? localPartners : DEFAULT_ADMIN_PARTNERS;
+  const updated = basePartners.filter(
     (p) => p.id !== partnerId && (!partnerCode || p.code !== partnerCode)
   );
 
@@ -360,6 +375,7 @@ export async function deleteAllMitrasWithSync(
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify([]));
+      localStorage.setItem("sindar_partners_cleared", "1");
       logoutMitraSession();
     } catch {
       // Ignore storage error

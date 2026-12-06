@@ -40,10 +40,21 @@ import {
   Phone,
 } from "lucide-react";
 
+function getLocalTodayIso(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
 function buildDetailFromCurated(item: CuratedCatalogEntry) {
   const mapped = curatedToDestination(item);
   return {
     id: item.id,
+    prdGroup: item.prdGroup,
+    category: item.category,
+    mitraCode: item.mitraCode || "",
     title: item.title,
     badge: item.badge,
     location: item.subregion,
@@ -100,14 +111,20 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     }
   }, [resolvedDestId]);
 
+  const todayIso = getLocalTodayIso();
   const [activeTab, setActiveTab] = useState("tentang");
   const [ticketCount, setTicketCount] = useState(2);
-  const [selectedDate, setSelectedDate] = useState("2026-11-20");
+  const [selectedDate, setSelectedDate] = useState(todayIso);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [addons, setAddons] = useState<{ [key: string]: boolean }>({
     ulos: false,
     guide: false,
   });
+
+  useEffect(() => {
+    setAddons({ ulos: false, guide: false });
+    setActivePhotoIdx(0);
+  }, [resolvedDestId]);
 
   // User Authentication State
   const [authRole, setAuthRole] = useState<"guest" | "user" | "mitra">("guest");
@@ -466,14 +483,20 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     );
   };
 
+  const supportsTourismAddons =
+    currentDest.prdGroup !== "umkm" && currentDest.prdGroup !== "kuliner";
+
   const basePrice = currentDest.basePrice;
   const ulosPrice = 25000;
   const guidePrice = 75000;
 
+  const effectiveUlos = supportsTourismAddons && addons.ulos;
+  const effectiveGuide = supportsTourismAddons && addons.guide;
+
   const totalPrice =
     basePrice * ticketCount +
-    (addons.ulos ? ulosPrice * ticketCount : 0) +
-    (addons.guide ? guidePrice : 0);
+    (effectiveUlos ? ulosPrice * ticketCount : 0) +
+    (effectiveGuide ? guidePrice : 0);
 
   const photos: string[] = currentDest.photos || [];
 
@@ -482,8 +505,8 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   const [isAuthRequiredModalOpen, setIsAuthRequiredModalOpen] = useState(false);
 
   const selectedAddonsList: string[] = [];
-  if (addons.ulos) selectedAddonsList.push("Sewa Kain Ulos Tradisional");
-  if (addons.guide) selectedAddonsList.push("Pemandu Cerita Adat Lokal");
+  if (effectiveUlos) selectedAddonsList.push("Sewa Kain Ulos Tradisional");
+  if (effectiveGuide) selectedAddonsList.push("Pemandu Cerita Adat Lokal");
 
   const isNonaktif = currentDest.status === "Nonaktif";
   const destMeta = parseDestinationMeta(currentDest.tags, currentDest.photos?.[0]);
@@ -1222,6 +1245,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 </label>
                 <input
                   type="date"
+                  min={todayIso}
                   value={selectedDate}
                   onChange={(e) => setSelectedDate(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-semibold text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
@@ -1232,7 +1256,11 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               <div>
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-1.5 flex items-center gap-1.5">
                   <Users className="w-3.5 h-3.5 text-[#c29d59]" />
-                  Jumlah Pesanan / Pengunjung
+                  {currentDest.prdGroup === "umkm" || currentDest.prdGroup === "kuliner"
+                    ? "Jumlah Produk / Porsi"
+                    : currentDest.prdGroup === "homestay"
+                    ? "Jumlah Tamu / Malam"
+                    : "Jumlah Pesanan / Pengunjung"}
                 </label>
                 <div className="flex items-center justify-between p-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
                   <button
@@ -1251,39 +1279,41 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 </div>
               </div>
 
-              {/* Add-ons */}
-              <div className="pt-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-2">
-                  Layanan Tambahan (Opsional):
-                </span>
-                <div className="space-y-2">
-                  <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={addons.ulos}
-                        onChange={(e) => setAddons({ ...addons, ulos: e.target.checked })}
-                        className="rounded text-[#1a3a34]"
-                      />
-                      <span>Sewa Kain Ulos Tradisional</span>
-                    </div>
-                    <span className="font-semibold">+Rp 25.000</span>
-                  </label>
+              {/* Add-ons (Kontekstual hanya untuk destinasi/homestay/aktivitas wisata) */}
+              {supportsTourismAddons && (
+                <div className="pt-2">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-2">
+                    Layanan Tambahan (Opsional):
+                  </span>
+                  <div className="space-y-2">
+                    <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={addons.ulos}
+                          onChange={(e) => setAddons({ ...addons, ulos: e.target.checked })}
+                          className="rounded text-[#1a3a34]"
+                        />
+                        <span>Sewa Kain Ulos Tradisional</span>
+                      </div>
+                      <span className="font-semibold">+Rp 25.000</span>
+                    </label>
 
-                  <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
-                    <div className="flex items-center gap-2">
-                      <input
-                        type="checkbox"
-                        checked={addons.guide}
-                        onChange={(e) => setAddons({ ...addons, guide: e.target.checked })}
-                        className="rounded text-[#1a3a34]"
-                      />
-                      <span>Pemandu Cerita Adat Lokal</span>
-                    </div>
-                    <span className="font-semibold">+Rp 75.000</span>
-                  </label>
+                    <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={addons.guide}
+                          onChange={(e) => setAddons({ ...addons, guide: e.target.checked })}
+                          className="rounded text-[#1a3a34]"
+                        />
+                        <span>Pemandu Cerita Adat Lokal</span>
+                      </div>
+                      <span className="font-semibold">+Rp 75.000</span>
+                    </label>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             {/* Price Breakdown */}
@@ -1296,13 +1326,13 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                     : "Rp 0 (Akses / Konfirmasi)"}
                 </span>
               </div>
-              {addons.ulos && (
+              {effectiveUlos && (
                 <div className="flex justify-between">
                   <span>Sewa Ulos ({ticketCount}x)</span>
                   <span>Rp {(ulosPrice * ticketCount).toLocaleString("id-ID")}</span>
                 </div>
               )}
-              {addons.guide && (
+              {effectiveGuide && (
                 <div className="flex justify-between">
                   <span>Pemandu Cerita Adat</span>
                   <span>Rp {guidePrice.toLocaleString("id-ID")}</span>
@@ -1479,8 +1509,12 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             addons: selectedAddonsList,
             totalAmount: totalPrice,
             location: currentDest.location,
-            organizerName: currentDest.manager || "Pokdarwis Danau Toba",
-            organizerPhone: "6281373517459",
+            organizerName: currentDest.manager || "Mitra Lokal Danau Toba",
+            organizerPhone:
+              currentDest.whatsapp ||
+              (currentDest.contact && /\d{8,}/.test(currentDest.contact)
+                ? currentDest.contact
+                : "6281373517459"),
           }}
         />
       </main>
