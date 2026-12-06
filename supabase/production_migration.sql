@@ -189,6 +189,23 @@ CREATE POLICY "Unggah bukti bayar checkout"
   WITH CHECK (bucket_id = 'payment-proofs');
 
 -- ===============================================================
+-- SUPABASE STORAGE BUCKET UNTUK FOTO LISTING & GALERI MITRA
+-- ===============================================================
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('listing-media', 'listing-media', true)
+ON CONFLICT (id) DO NOTHING;
+
+DROP POLICY IF EXISTS "Publik baca foto listing" ON storage.objects;
+CREATE POLICY "Publik baca foto listing"
+  ON storage.objects FOR SELECT
+  USING (bucket_id = 'listing-media');
+
+DROP POLICY IF EXISTS "Unggah foto listing mitra" ON storage.objects;
+CREATE POLICY "Unggah foto listing mitra"
+  ON storage.objects FOR INSERT
+  WITH CHECK (bucket_id = 'listing-media');
+
+-- ===============================================================
 -- ROW LEVEL SECURITY (RLS) KETAT PRODUKSI
 -- Catatan: Server API memakai SUPABASE_SERVICE_ROLE_KEY (bypass RLS otomatis).
 -- Klien browser (ANON_KEY) tidak bisa mengubah/menghapus destinasi, log admin,

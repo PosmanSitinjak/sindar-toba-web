@@ -891,6 +891,17 @@ export async function updateMitraProfileWithSync(
     } catch (err) {
       console.error("Local mitra profile update error:", err);
     }
+
+    try {
+      const res = await fetch("/api/mitra/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updates),
+      });
+      if (res.ok) return;
+    } catch {
+      // Fallback below
+    }
   }
 
   if (isSupabaseConfigured && supabase) {

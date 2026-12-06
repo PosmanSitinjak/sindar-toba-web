@@ -35,7 +35,14 @@ import {
   Wallet,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { fallbackDestinations } from "@/lib/destinations";
+import PhotoUploadField from "@/components/mitra/PhotoUploadField";
+import {
+  BookingMode,
+  HalalStatus,
+  buildDestinationTags,
+  fallbackDestinations,
+  parseDestinationMeta,
+} from "@/lib/destinations";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import {
   ACQUISITION_CHANNELS,
@@ -175,6 +182,10 @@ export default function SuperadminDashboardPage() {
   const [newPriceUnit, setNewPriceUnit] = useState("orang");
   const [newImage, setNewImage] = useState("/images/destinations/bukit-holbung.jpg");
   const [newDescription, setNewDescription] = useState("");
+  const [newBookingMode, setNewBookingMode] = useState<BookingMode>("mitra_qr");
+  const [newHalalStatus, setNewHalalStatus] = useState<HalalStatus>("unspecified");
+  const [newWhatsapp, setNewWhatsapp] = useState("");
+  const [newMitraCode, setNewMitraCode] = useState("");
 
   // Fetch Destinations from Supabase
   const fetchDestinationsData = async () => {
@@ -298,7 +309,13 @@ export default function SuperadminDashboardPage() {
       price_unit: newPriceUnit,
       image: newImage || "/images/destinations/bukit-holbung.jpg",
       description: newDescription.trim() || "Destinasi terkurasi SINDAR TOBA Danau Toba.",
-      tags: [newCategory, newRegency],
+      tags: buildDestinationTags({
+        baseTags: [newCategory, newRegency],
+        bookingMode: newBookingMode,
+        halalStatus: newHalalStatus,
+        whatsappNumber: newWhatsapp,
+        mitraCode: newMitraCode,
+      }),
     };
 
     setDestinations([newDest, ...destinations]);
@@ -307,6 +324,10 @@ export default function SuperadminDashboardPage() {
     setNewPrice("");
     setNewSubregion("");
     setNewDescription("");
+    setNewBookingMode("mitra_qr");
+    setNewHalalStatus("unspecified");
+    setNewWhatsapp("");
+    setNewMitraCode("");
 
     try {
       const res = await fetch("/api/admin/destinations", {
@@ -337,10 +358,34 @@ export default function SuperadminDashboardPage() {
         ? parseInt(editingDest.price.replace(/\D/g, "")) || 0
         : editingDest.price;
 
+    const updatedTags = buildDestinationTags({
+      baseTags:
+        Array.isArray(editingDest._displayTags) && editingDest._displayTags.length > 0
+          ? editingDest._displayTags
+          : [editingDest.category, editingDest.regency].filter(Boolean),
+      bookingMode: editingDest._bookingMode || "mitra_qr",
+      halalStatus: editingDest._halalStatus || "unspecified",
+      whatsappNumber: editingDest._whatsapp || "",
+      mitraCode: editingDest._mitraCode || "",
+    });
+
+    const target = {
+      id: editingDest.id,
+      title: editingDest.title,
+      category: editingDest.category,
+      regency: editingDest.regency,
+      subregion: editingDest.subregion,
+      price: rawNum,
+      price_unit: editingDest.price_unit,
+      image: editingDest.image,
+      description: editingDest.description,
+      tags: updatedTags,
+      status: editingDest.status || "Aktif",
+    };
+
     setDestinations((prev) =>
-      prev.map((d) => (d.id === editingDest.id ? { ...editingDest, price: rawNum } : d))
+      prev.map((d) => (d.id === editingDest.id ? { ...d, ...target } : d))
     );
-    const target = { ...editingDest, price: rawNum };
     setEditingDest(null);
 
     try {
@@ -1390,7 +1435,17 @@ export default function SuperadminDashboardPage() {
                       </Link>
 
                       <button
-                        onClick={() => setEditingDest({ ...dest })}
+                        onClick={() => {
+                          const meta = parseDestinationMeta(dest.tags);
+                          setEditingDest({
+                            ...dest,
+                            _bookingMode: meta.bookingMode,
+                            _halalStatus: meta.halalStatus,
+                            _whatsapp: meta.whatsappNumber,
+                            _mitraCode: meta.mitraCode,
+                            _displayTags: meta.displayTags,
+                          });
+                        }}
                         className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-[#c29d59]/50 hover:bg-[#c29d59]/10 text-[#1a3a34] text-xs font-semibold flex items-center gap-1 transition-colors"
                         title="Edit Data Destinasi"
                       >
@@ -2574,23 +2629,68 @@ export default function SuperadminDashboardPage() {
                   />
                 </div>
 
-                <div>
-                  <label className="font-semibold block mb-1 text-[#1a3a34]">Foto Destinasi</label>
-                  <select
-                    value={newImage}
-                    onChange={(e) => setNewImage(e.target.value)}
-                    className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
-                  >
-                    <option value="/images/destinations/bukit-holbung.jpg">Bukit Holbung</option>
-                    <option value="/images/destinations/desa-tomok.jpg">Desa Tomok</option>
-                    <option value="/images/destinations/lembah-bakkara.jpg">Lembah Bakkara</option>
-                    <option value="/images/destinations/kopi-lintong.jpg">Kopi Lintong</option>
-                    <option value="/images/destinations/tenun-ulos.jpg">Tenun Ulos Huta Raja</option>
-                    <option value="/images/destinations/bukit-tarabunga.jpg">Bukit Tarabunga</option>
-                    <option value="/images/destinations/sipiso-piso.jpg">Air Terjun Sipiso-piso</option>
-                    <option value="/images/destinations/sigale-gale.jpg">Patung Sigale-gale</option>
-                  </select>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Mode Publikasi *</label>
+                    <select
+                      value={newBookingMode}
+                      onChange={(e) => setNewBookingMode(e.target.value as BookingMode)}
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="mitra_qr">Mitra QRIS & E-Tiket</option>
+                      <option value="info_only">Info Resmi (Bayar di Lokasi)</option>
+                      <option value="umkm_wa">UMKM (Order via WhatsApp)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Label Halal / Non-Halal</label>
+                    <select
+                      value={newHalalStatus}
+                      onChange={(e) => setNewHalalStatus(e.target.value as HalalStatus)}
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="unspecified">Tidak perlu / Umum</option>
+                      <option value="halal">Halal</option>
+                      <option value="non_halal">Non-Halal</option>
+                    </select>
+                  </div>
                 </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">No. WhatsApp Pengelola</label>
+                    <input
+                      type="text"
+                      value={newWhatsapp}
+                      onChange={(e) => setNewWhatsapp(e.target.value)}
+                      placeholder="62812..."
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Tautkan Akun Mitra</label>
+                    <select
+                      value={newMitraCode}
+                      onChange={(e) => setNewMitraCode(e.target.value)}
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="">Tidak tertaut (Kurasi Admin)</option>
+                      {partners.map((p) => (
+                        <option key={p.code} value={p.code}>
+                          {p.businessName} ({p.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <PhotoUploadField
+                  folder="destinations"
+                  label="Foto Utama Destinasi / Bisnis"
+                  value={newImage}
+                  onChange={setNewImage}
+                />
 
                 <div>
                   <label className="font-semibold block mb-1 text-[#1a3a34]">Deskripsi Singkat</label>
@@ -2699,6 +2799,73 @@ export default function SuperadminDashboardPage() {
                     />
                   </div>
                 </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Mode Publikasi</label>
+                    <select
+                      value={editingDest._bookingMode || "mitra_qr"}
+                      onChange={(e) =>
+                        setEditingDest({ ...editingDest, _bookingMode: e.target.value as BookingMode })
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="mitra_qr">Mitra QRIS & E-Tiket</option>
+                      <option value="info_only">Info Resmi (Bayar di Lokasi)</option>
+                      <option value="umkm_wa">UMKM (Order via WhatsApp)</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Label Halal / Non-Halal</label>
+                    <select
+                      value={editingDest._halalStatus || "unspecified"}
+                      onChange={(e) =>
+                        setEditingDest({ ...editingDest, _halalStatus: e.target.value as HalalStatus })
+                      }
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="unspecified">Tidak perlu / Umum</option>
+                      <option value="halal">Halal</option>
+                      <option value="non_halal">Non-Halal</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">No. WhatsApp Pengelola</label>
+                    <input
+                      type="text"
+                      value={editingDest._whatsapp || ""}
+                      onChange={(e) => setEditingDest({ ...editingDest, _whatsapp: e.target.value })}
+                      placeholder="62812..."
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-[#1a3a34]">Tautkan Akun Mitra</label>
+                    <select
+                      value={editingDest._mitraCode || ""}
+                      onChange={(e) => setEditingDest({ ...editingDest, _mitraCode: e.target.value })}
+                      className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
+                    >
+                      <option value="">Tidak tertaut (Kurasi Admin)</option>
+                      {partners.map((p) => (
+                        <option key={p.code} value={p.code}>
+                          {p.businessName} ({p.code})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <PhotoUploadField
+                  folder="destinations"
+                  label="Foto Utama Destinasi / Bisnis"
+                  value={editingDest.image || ""}
+                  onChange={(url) => setEditingDest({ ...editingDest, image: url })}
+                />
 
                 <div>
                   <label className="font-semibold block mb-1 text-[#1a3a34]">Deskripsi Singkat</label>

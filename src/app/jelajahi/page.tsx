@@ -5,7 +5,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import CalderaMapModal from "@/components/discovery/CalderaMapModal";
-import { fetchDestinations, Destination } from "@/lib/destinations";
+import { fetchDestinations, Destination, parseDestinationMeta } from "@/lib/destinations";
 import { isSupabaseConfigured } from "@/lib/supabase";
 import {
   Search,
@@ -279,7 +279,9 @@ export default function JelajahiPage() {
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-              {filteredListings.map((item) => (
+              {filteredListings.map((item) => {
+                const meta = parseDestinationMeta(item.tags);
+                return (
                 <div
                   key={item.id}
                   className="group bg-white rounded-2xl border border-[#e8e2d9] overflow-hidden flex flex-col justify-between hover:border-[#c29d59] hover:shadow-xl transition-all duration-300"
@@ -296,6 +298,26 @@ export default function JelajahiPage() {
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
                         {item.category}
                       </span>
+                      {meta.halalStatus === "halal" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-600 text-white shadow-sm">
+                          Halal
+                        </span>
+                      )}
+                      {meta.halalStatus === "non_halal" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-rose-700 text-white shadow-sm">
+                          Non-Halal
+                        </span>
+                      )}
+                      {meta.bookingMode === "info_only" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-[#1a3a34]/90 text-[#c29d59] shadow-sm">
+                          Bayar di Lokasi
+                        </span>
+                      )}
+                      {meta.bookingMode === "umkm_wa" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-700 text-white shadow-sm">
+                          Order WA UMKM
+                        </span>
+                      )}
                       {item.status === "Nonaktif" && (
                         <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-500 text-white shadow-sm">
                           Tutup Sementara
@@ -325,7 +347,7 @@ export default function JelajahiPage() {
                       </p>
 
                       <div className="flex flex-wrap gap-1.5 mb-5">
-                        {item.tags.map((tag, idx) => (
+                        {meta.displayTags.map((tag, idx) => (
                           <span
                             key={idx}
                             className="px-2.5 py-0.5 rounded-full bg-[#faf8f5] border border-[#e8e2d9] text-[10.5px] font-medium text-[#575e5b]"
@@ -341,6 +363,10 @@ export default function JelajahiPage() {
                         <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
                           {item.status === "Nonaktif" ? (
                             <span className="text-amber-700 font-bold">Nonaktif (Tutup)</span>
+                          ) : meta.bookingMode === "info_only" ? (
+                            "Estimasi HTM"
+                          ) : meta.bookingMode === "umkm_wa" ? (
+                            "Kisaran Harga"
                           ) : (
                             "Mulai dari"
                           )}
@@ -361,7 +387,8 @@ export default function JelajahiPage() {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
 

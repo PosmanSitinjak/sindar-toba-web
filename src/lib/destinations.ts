@@ -1,5 +1,99 @@
 import { supabase, isSupabaseConfigured } from "./supabase";
 
+export type BookingMode = "mitra_qr" | "info_only" | "umkm_wa";
+export type HalalStatus = "unspecified" | "halal" | "non_halal";
+
+export interface DestinationMeta {
+  bookingMode: BookingMode;
+  halalStatus: HalalStatus;
+  whatsappNumber: string;
+  mitraCode: string;
+  displayTags: string[];
+}
+
+export function parseDestinationMeta(tags?: string[]): DestinationMeta {
+  const list = Array.isArray(tags) ? tags.map(String) : [];
+  let bookingMode: BookingMode = "mitra_qr";
+  let halalStatus: HalalStatus = "unspecified";
+  let whatsappNumber = "";
+  let mitraCode = "";
+  const displayTags: string[] = [];
+
+  for (const tag of list) {
+    if (tag === "mode:info_only") {
+      bookingMode = "info_only";
+    } else if (tag === "mode:umkm_wa") {
+      bookingMode = "umkm_wa";
+    } else if (tag === "mode:mitra_qr") {
+      bookingMode = "mitra_qr";
+    } else if (tag === "halal:halal") {
+      halalStatus = "halal";
+    } else if (tag === "halal:non_halal") {
+      halalStatus = "non_halal";
+    } else if (tag.startsWith("wa:")) {
+      whatsappNumber = tag.slice(3).trim();
+    } else if (tag.startsWith("mitra:")) {
+      mitraCode = tag.slice(6).trim();
+    } else if (tag.trim()) {
+      displayTags.push(tag);
+    }
+  }
+
+  return {
+    bookingMode,
+    halalStatus,
+    whatsappNumber,
+    mitraCode,
+    displayTags,
+  };
+}
+
+export function buildDestinationTags(params: {
+  baseTags?: string[];
+  bookingMode?: BookingMode;
+  halalStatus?: HalalStatus;
+  whatsappNumber?: string;
+  mitraCode?: string;
+}): string[] {
+  const cleaned = (params.baseTags || []).filter(
+    (t) =>
+      t &&
+      !t.startsWith("mode:") &&
+      !t.startsWith("halal:") &&
+      !t.startsWith("wa:") &&
+      !t.startsWith("mitra:") &&
+      t !== "Mitra Resmi"
+  );
+
+  const mode = params.bookingMode || "mitra_qr";
+  cleaned.push(`mode:${mode}`);
+
+  if (params.halalStatus && params.halalStatus !== "unspecified") {
+    cleaned.push(`halal:${params.halalStatus}`);
+  }
+
+  const cleanWa = (params.whatsappNumber || "").replace(/[^\d+]/g, "");
+  if (cleanWa.length >= 8) {
+    cleaned.push(`wa:${cleanWa}`);
+  }
+
+  const cleanMitra = (params.mitraCode || "").trim().toUpperCase();
+  if (cleanMitra) {
+    cleaned.push("Mitra Resmi");
+    cleaned.push(`mitra:${cleanMitra}`);
+  }
+
+  return Array.from(new Set(cleaned));
+}
+
+export function toWhatsappHref(phone: string, text?: string): string {
+  let digits = (phone || "").replace(/\D/g, "");
+  if (digits.startsWith("0")) digits = "62" + digits.slice(1);
+  if (!digits) return "";
+  const query = text ? `?text=${encodeURIComponent(text)}` : "";
+  return `https://wa.me/${digits}${query}`;
+}
+
 export interface Destination {
   id: string;
   title: string;

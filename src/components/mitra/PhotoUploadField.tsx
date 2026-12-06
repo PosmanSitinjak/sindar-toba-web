@@ -55,11 +55,45 @@ export function compressImageToDataUrl(
   });
 }
 
+/**
+ * Uploads an image file to Supabase Storage (/api/upload/media) after light compression,
+ * falling back smoothly to compressed JPEG Data URL when Storage isn't configured yet.
+ */
+export async function uploadMediaImageToStorage(
+  file: File,
+  folder = "listings"
+): Promise<string> {
+  const compressed = await compressImageToDataUrl(file, 1200, 0.84);
+  try {
+    const blobRes = await fetch(compressed);
+    const blob = await blobRes.blob();
+    const form = new FormData();
+    form.append(
+      "file",
+      new File([blob], file.name || "photo.jpg", { type: "image/jpeg" })
+    );
+    form.append("folder", folder);
+
+    const res = await fetch("/api/upload/media", {
+      method: "POST",
+      body: form,
+    });
+    const json = await res.json().catch(() => null);
+    if (res.ok && json?.ok && json?.publicUrl) {
+      return json.publicUrl;
+    }
+  } catch {
+    // Fallback to compressed JPEG Data URL if offline/unconfigured
+  }
+  return compressed;
+}
+
 interface PhotoUploadFieldProps {
   value: string;
   onChange: (newImageUrl: string) => void;
   label?: string;
   helperText?: string;
+  folder?: string;
 }
 
 export default function PhotoUploadField({
@@ -67,6 +101,7 @@ export default function PhotoUploadField({
   onChange,
   label = "Foto Utama Layanan / Destinasi",
   helperText,
+  folder = "listings",
 }: PhotoUploadFieldProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -86,8 +121,8 @@ export default function PhotoUploadField({
 
     setIsProcessing(true);
     try {
-      const compressed = await compressImageToDataUrl(file);
-      onChange(compressed);
+      const uploadedUrl = await uploadMediaImageToStorage(file, folder);
+      onChange(uploadedUrl);
     } catch {
       setUploadError("Gagal memproses foto. Silakan coba gambar lain.");
     } finally {

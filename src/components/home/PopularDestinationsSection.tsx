@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Star, MapPin, ArrowRight, Compass } from "lucide-react";
-import { fetchDestinations, Destination } from "@/lib/destinations";
+import { fetchDestinations, Destination, parseDestinationMeta } from "@/lib/destinations";
 
 export default function PopularDestinationsSection() {
   const [activeTab, setActiveTab] = useState("Semua");
@@ -130,7 +130,9 @@ export default function PopularDestinationsSection() {
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
-            {filteredDestinations.map((item) => (
+            {filteredDestinations.map((item) => {
+              const meta = parseDestinationMeta(item.tags);
+              return (
               <div
                 key={item.id}
                 className="group bg-white rounded-2xl border border-[#e8e2d9] overflow-hidden flex flex-col justify-between hover:border-[#c29d59] hover:shadow-xl transition-all duration-300"
@@ -145,10 +147,20 @@ export default function PopularDestinationsSection() {
                   <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-black/20" />
 
                   {/* Top Badge */}
-                  <div className="absolute top-3 left-3">
+                  <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
-                      {item.tags?.[0] || item.category}
+                      {meta.displayTags[0] || item.category}
                     </span>
+                    {meta.halalStatus === "halal" && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-600 text-white shadow-sm">
+                        Halal
+                      </span>
+                    )}
+                    {meta.halalStatus === "non_halal" && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-rose-700 text-white shadow-sm">
+                        Non-Halal
+                      </span>
+                    )}
                   </div>
 
                   {/* Rating Badge */}
@@ -182,7 +194,13 @@ export default function PopularDestinationsSection() {
                   {/* Card Footer: Price & CTA */}
                   <div className="pt-3.5 border-t border-[#e8e2d9]/60 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">Tiket Masuk</span>
+                      <span className="text-[10px] text-[#575e5b] uppercase tracking-wider block">
+                        {meta.bookingMode === "info_only"
+                          ? "Estimasi Tiket"
+                          : meta.bookingMode === "umkm_wa"
+                          ? "Harga Produk"
+                          : "Tiket Masuk"}
+                      </span>
                       <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
                         {item.price === "Free" ? "Gratis" : `Rp ${item.price}`}
                         <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit || "org"}</span>
@@ -199,7 +217,8 @@ export default function PopularDestinationsSection() {
                   </div>
                 </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 

@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 
 import PhotoUploadField, {
-  compressImageToDataUrl,
+  uploadMediaImageToStorage,
 } from "@/components/mitra/PhotoUploadField";
 import {
   fetchMitraProfileOverridesWithSync,
@@ -235,44 +235,64 @@ export default function DashboardMitraPage() {
       })
       .catch(() => {});
 
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from("destinations")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const mitraTag = `mitra:${business.code}`;
-            const ownedRows = data.filter((d: any) => {
-              const tags: string[] = Array.isArray(d.tags) ? d.tags : [];
-              return tags.includes(mitraTag);
-            });
+    fetch("/api/mitra/listings")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.ok && Array.isArray(json.listings) && json.listings.length > 0) {
+          setListings(
+            json.listings.map((d: any) => ({
+              id: d.id,
+              title: d.title,
+              category: d.category,
+              price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
+              quota: "Tersedia",
+              status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
+              image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
+              description: d.description || "",
+            }))
+          );
+          return;
+        }
+        if (isSupabaseConfigured && supabase) {
+          supabase
+            .from("destinations")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .then(({ data, error }) => {
+              if (!error && data && data.length > 0) {
+                const mitraTag = `mitra:${business.code}`;
+                const ownedRows = data.filter((d: any) => {
+                  const tags: string[] = Array.isArray(d.tags) ? d.tags : [];
+                  return tags.includes(mitraTag);
+                });
 
-            if (ownedRows.length > 0) {
-              setListings(
-                ownedRows.map((d: any) => ({
-                  id: d.id,
-                  title: d.title,
-                  category: d.category,
-                  price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
-                  quota: "Tersedia",
-                  status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
-                  image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
-                  description: d.description || "",
-                }))
-              );
-            }
-          }
-        });
-    } else {
-      setListings((prev) =>
-        prev.map((l) => ({
-          ...l,
-          image: photoOverrides[l.id] || l.image,
-          status: statusOverrides[l.id] || l.status || "Aktif",
-        }))
-      );
-    }
+                if (ownedRows.length > 0) {
+                  setListings(
+                    ownedRows.map((d: any) => ({
+                      id: d.id,
+                      title: d.title,
+                      category: d.category,
+                      price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
+                      quota: "Tersedia",
+                      status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
+                      image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
+                      description: d.description || "",
+                    }))
+                  );
+                }
+              }
+            });
+        } else {
+          setListings((prev) =>
+            prev.map((l) => ({
+              ...l,
+              image: photoOverrides[l.id] || l.image,
+              status: statusOverrides[l.id] || l.status || "Aktif",
+            }))
+          );
+        }
+      })
+      .catch(() => {});
   }, [business.code, isAuthChecked]);
 
   const saveListingPhotoOverride = (id: string, imageUrl?: string) => {
@@ -306,8 +326,8 @@ export default function DashboardMitraPage() {
       const uploadedUrls: string[] = [];
       for (const file of Array.from(files).slice(0, 4)) {
         if (file.type.startsWith("image/")) {
-          const dataUrl = await compressImageToDataUrl(file, 900, 0.8);
-          uploadedUrls.push(dataUrl);
+          const uploadedUrl = await uploadMediaImageToStorage(file, "gallery");
+          uploadedUrls.push(uploadedUrl);
         }
       }
       if (uploadedUrls.length > 0) {
@@ -369,7 +389,7 @@ export default function DashboardMitraPage() {
   // Form State for Withdraw
   const [withdrawAmount, setWithdrawAmount] = useState<string>("5250000");
 
-  // Handle Add Listing Submit (Direct Supabase Cloud Insertion)
+  // Handle Add Listing Submit (Authenticated Server API + Storage)
   const handleAddListing = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim() || !newPrice.trim() || !newQuota.trim()) {
@@ -410,11 +430,12 @@ export default function DashboardMitraPage() {
     setNewDesc("");
     setNewImage("/images/destinations/bukit-holbung.jpg");
 
-    // Execute insert in Supabase
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const cleanRegency = (business.regency || "Samosir").replace(/^Kabupaten\s+/i, "").trim() || "Samosir";
-        const { error } = await supabase.from("destinations").insert({
+    try {
+      const cleanRegency = (business.regency || "Samosir").replace(/^Kabupaten\s+/i, "").trim() || "Samosir";
+      const res = await fetch("/api/mitra/listings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
           id: newId,
           title: newEntry.title,
           category: newCategory,
@@ -426,24 +447,20 @@ export default function DashboardMitraPage() {
           price_unit: newUnit.replace(/\//g, "").trim(),
           image: finalImage,
           description: newDesc.trim() || `Layanan resmi terkurasi SINDAR TOBA oleh ${business.name}.`,
-          tags: [newCategory, "Mitra Resmi", `mitra:${business.code}`],
-        });
-
-        if (error) {
-          console.error("Supabase insert error:", error);
-          showToast(`Layanan tersimpan lokal (Supabase: ${error.message})`);
-        } else {
-          showToast(`Layanan & foto "${newEntry.title}" BERHASIL tersimpan di Database Supabase!`);
-        }
-      } catch (err: any) {
-        console.error("Insert exception:", err);
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal menyimpan ke server (${json?.error || "cek sesi login mitra"})`);
+      } else {
+        showToast(`Layanan & foto "${newEntry.title}" BERHASIL tersimpan di Database Supabase!`);
       }
-    } else {
-      showToast(`Layanan & foto "${newEntry.title}" berhasil diterbitkan ke katalog!`);
+    } catch {
+      showToast(`Layanan "${newEntry.title}" tersimpan sementara di browser.`);
     }
   };
 
-  // Handle Update / Edit Listing (Direct Supabase Cloud Update)
+  // Handle Update / Edit Listing (Authenticated Server API)
   const handleUpdateListing = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingListing) return;
@@ -460,49 +477,34 @@ export default function DashboardMitraPage() {
 
     const isNonaktif = updatedItem.status === "Nonaktif";
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const rawNum = parseInt(updatedItem.price.replace(/\D/g, "")) || 0;
-        // Try updating with status
-        let { error } = await supabase
-          .from("destinations")
-          .update({
-            title: updatedItem.title,
-            category: updatedItem.category,
-            price: rawNum,
-            image: finalImage,
-            status: updatedItem.status,
-          })
-          .eq("id", updatedItem.id);
-
-        if (error) {
-          // If status column doesn't exist yet in Supabase table schema, fallback to columns without status
-          console.warn("Supabase update with status failed, falling back without status column:", error.message);
-          const retryRes = await supabase
-            .from("destinations")
-            .update({
-              title: updatedItem.title,
-              category: updatedItem.category,
-              price: rawNum,
-              image: finalImage,
-            })
-            .eq("id", updatedItem.id);
-          error = retryRes.error;
-        }
-
-        if (error) {
-          console.error("Supabase update error:", error);
+    try {
+      const rawNum = parseInt(updatedItem.price.replace(/\D/g, "")) || 0;
+      const res = await fetch("/api/mitra/listings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: updatedItem.id,
+          title: updatedItem.title,
+          category: updatedItem.category,
+          price: rawNum,
+          image: finalImage,
+          status: updatedItem.status,
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        if (isNonaktif) {
+          showToast(`Status "${updatedItem.title}" dinonaktifkan. Pemesanan publik telah ditutup sementara.`);
         } else {
-          if (isNonaktif) {
-            showToast(`Status "${updatedItem.title}" dinonaktifkan. Pemesanan publik telah ditutup sementara.`);
-          } else {
-            showToast(`Status "${updatedItem.title}" diaktifkan dan siap menerima pesanan wisatawan.`);
-          }
-          return;
+          showToast(`Perubahan & foto "${updatedItem.title}" berhasil diperbarui di database!`);
         }
-      } catch (err) {
-        console.error("Update exception:", err);
+        return;
       }
+      if (json?.error) {
+        console.warn("Mitra PATCH warning:", json.error);
+      }
+    } catch (err) {
+      console.error("Update exception:", err);
     }
 
     if (isNonaktif) {
@@ -512,32 +514,28 @@ export default function DashboardMitraPage() {
     }
   };
 
-  // Handle Delete Listing (Direct Supabase Cloud Deletion)
+  // Handle Delete Listing (Authenticated Server API)
   const handleDeleteListing = async (id: string) => {
     const target = listings.find((l) => l.id === id);
-    
+
     // Optimistic UI update
     setListings(listings.filter((l) => l.id !== id));
     setEditingListing(null);
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const { error } = await supabase
-          .from("destinations")
-          .delete()
-          .eq("id", id);
-
-        if (error) {
-          console.error("Supabase delete error:", error);
-          showToast(`Gagal menghapus dari database: ${error.message}`);
-        } else {
-          showToast(`Layanan "${target?.title || id}" BERHASIL dihapus permanen dari Database Supabase!`);
-        }
-      } catch (err: any) {
-        console.error("Delete exception:", err);
+    try {
+      const res = await fetch("/api/mitra/listings", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        showToast(`Gagal menghapus dari database: ${json?.error || "Akses ditolak"}`);
+      } else {
+        showToast(`Layanan "${target?.title || id}" BERHASIL dihapus permanen dari Database Supabase!`);
       }
-    } else {
-      showToast(`Layanan "${target?.title || id}" telah dihapus.`);
+    } catch {
+      showToast(`Layanan "${target?.title || id}" telah dihapus secara lokal.`);
     }
   };
 

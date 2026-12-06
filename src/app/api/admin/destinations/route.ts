@@ -65,18 +65,32 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { error } = await supabaseServer
+    const patchFields: Record<string, any> = {
+      title: target.title,
+      category: target.category,
+      regency: target.regency,
+      subregion: target.subregion,
+      price: Number(target.price) || 0,
+      price_unit: target.price_unit,
+      description: target.description,
+    };
+    if (target.image !== undefined) patchFields.image = target.image;
+    if (Array.isArray(target.tags)) patchFields.tags = target.tags;
+    if (target.status !== undefined) patchFields.status = target.status;
+
+    let { error } = await supabaseServer
       .from("destinations")
-      .update({
-        title: target.title,
-        category: target.category,
-        regency: target.regency,
-        subregion: target.subregion,
-        price: Number(target.price) || 0,
-        price_unit: target.price_unit,
-        description: target.description,
-      })
+      .update(patchFields)
       .eq("id", target.id);
+
+    if (error && String(error.message || "").toLowerCase().includes("status")) {
+      const { status: _omitted, ...withoutStatus } = patchFields;
+      const retry = await supabaseServer
+        .from("destinations")
+        .update(withoutStatus)
+        .eq("id", target.id);
+      error = retry.error;
+    }
 
     if (error) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
