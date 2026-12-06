@@ -19,83 +19,124 @@ export default function PengalamanPage() {
 
   const categories = [
     "Semua",
+    "Desa Wisata ADWI",
+    "Tour Guide & Trekking",
     "Kriya & Tenun",
-    "Agrowisata Kopi",
-    "Wisata Danau",
-    "Gastronomi Lokal",
+    "Kapal & Watersport",
+    "Sewa Kendaraan & Kopi",
   ];
 
   const experiences = [
     {
-      id: "menenun-ulos",
-      title: "Workshop Menenun Ulos bersama Maestro Desa Suhi-suhi",
+      id: "edukasi-huta-tinggi-dali",
+      title: "Paket Edukasi Dali ni Horbo & Rumah Bolon Desa Huta Tinggi",
+      category: "Desa Wisata ADWI",
+      location: "Desa Wisata Huta Tinggi, Pangururan, Samosir",
+      duration: "Setengah Hari / 2D1N",
+      groupSize: "Individu & Rombongan",
+      price: "Rp 200.000 – Rp 300.000",
+      image: "/images/curated/huta-tinggi.jpg",
+      desc: "Wisata edukasi memerah susu kerbau, mengolah keju tradisional Batak (Dali ni Horbo), dan mengenal budaya Rumah Bolon (WA: 0852-7059-9924).",
+      highlights: [
+        "Praktek memerah susu kerbau & membuat Dali ni Horbo",
+        "Tur edukasi Rumah Bolon bersama pengelola ADWI",
+        "Opsi menginap di Homestay Rumah Bolon Huta Tinggi",
+      ],
+    },
+    {
+      id: "guide-pusuk-buhit-lorista",
+      title: "Pendakian Gunung Pusuk Buhit bersama Guide Lokal Lorista Limbong",
+      category: "Tour Guide & Trekking",
+      location: "Desa Limbong, Sianjur Mula-Mula, Samosir",
+      duration: "1 Hari / Camping",
+      groupSize: "Pendaki & Grup",
+      price: "Paket via WA (Pos Rp 2rb–5rb)",
+      image: "/images/curated/pusuk-buhit-color.jpg",
+      desc: "Pemandu lokal pendakian Gunung Pusuk Buhit (1.972 mdpl) sekaligus penyedia sewa tenda, kompor camping, dan motor lokal (WA: 0813-7501-6861).",
+      highlights: [
+        "Didampingi pemandu lokal resmi kawasan Pusuk Buhit",
+        "Tersedia sewa tenda, kompor, & motor jalur pendakian",
+        "Konsultasi jalur subuh / camping langsung via WhatsApp",
+      ],
+    },
+    {
+      id: "kampung-ulos-huta-raja",
+      title: "Workshop Menenun Ulos Gedogan di Kampung Ulos Huta Raja",
       category: "Kriya & Tenun",
-      location: "Lumban Suhi-suhi, Samosir",
-      duration: "3 Jam",
-      groupSize: "Maks. 6 orang",
-      price: "175.000",
-      rating: 4.9,
-      reviews: 340,
+      location: "Lumban Suhi-Suhi Toruan, Pangururan, Samosir",
+      duration: "Kunjungan Fleksibel",
+      groupSize: "Semua Pengunjung",
+      price: "Rp 75.000 – jutaan",
       image: "/images/destinations/tenun-ulos.jpg",
-      desc: "Pelajari filosofi ragi motif Harungguan, teknik pewarnaan alam dari daun tanaman lokal, dan praktik menenun langsung di alat tenun gedog tradisional.",
+      desc: "Menyaksikan langsung proses menenun Ulos Ragidup, Sibolang, dan selendang di depan Rumah Bolon bersama para penenun lokal (WA: 0822-7682-6104).",
       highlights: [
-        "Praktek menenun langsung bersama inang penenun senior",
-        "Suvenir selendang tenun mini buatan tangan",
-        "Teh serai hangat & kue tradisional khas Batak",
+        "Belajar teknik tenun gedogan langsung dengan penenun",
+        "Berfoto di deretan Rumah Bolon asli Samosir",
+        "Belanja selendang & Ulos adat langsung dari pengrajin",
       ],
     },
     {
-      id: "kopi-lintong",
-      title: "Jelajah Kebun & Cupping Kopi Arabika Lintong Specialty",
-      category: "Agrowisata Kopi",
-      location: "Lintongnihuta, Humbahas",
-      duration: "4 Jam",
-      groupSize: "Maks. 8 orang",
-      price: "220.000",
-      rating: 4.9,
-      reviews: 215,
+      id: "pravda-boat-danau-toba",
+      title: "Charter Kapal Wisata Danau Toba — Pravda Holidays & Tour",
+      category: "Kapal & Watersport",
+      location: "Parapat – Batu Gantung – Tomok – Samosir",
+      duration: "Half Day / Full Day",
+      groupSize: "20–50 penumpang",
+      price: "Rp 900.000 – Rp 9.000.000",
+      image: "/images/curated/pravda-holidays.jpg",
+      desc: "Sewa kapal kayu wisata rute Batu Gantung (Rp 900rb–1,4jt), Tomok/Ambarita (Rp 1,6jt–2,3jt), hingga keliling Samosir Full Day (WA: 0821-6155-3333).",
+      highlights: [
+        "Kapal wisata kayu kapasitas 20–50 penumpang",
+        "Tersedia opsi rute Batu Gantung, Tomok, & Full Samosir",
+        "Dioperasikan resmi oleh Pravda Holidays & Tour",
+      ],
+    },
+    {
+      id: "speedboat-lake-toba-999",
+      title: "Charter Speedboat Privat — Speedboat Lake Toba 999",
+      category: "Kapal & Watersport",
+      location: "Pelabuhan Parapat – Situmurun – Tomok",
+      duration: "Sesuai Rute",
+      groupSize: "4–15 penumpang",
+      price: "Rp 1.000.000 – Rp 4.500.000",
+      image: "/images/curated/speedboat-999.jpg",
+      desc: "Charter speedboat privat kapasitas keluarga atau grup kecil (4–15 orang) ke Air Terjun Situmurun, Batu Gantung, dan Tomok (speedboatlaketoba999.id).",
+      highlights: [
+        "Armada speedboat privat nyaman untuk 4–15 orang",
+        "Akses langsung menuju Air Terjun Situmurun & Batu Gantung",
+        "Termasuk pelampung keselamatan & nahkoda berpengalaman",
+      ],
+    },
+    {
+      id: "sitalbak-kopi-lintong",
+      title: "Cupping & Belanja Kopi Arabika Lintong — Si Talbak Coffee",
+      category: "Sewa Kendaraan & Kopi",
+      location: "Kab. Humbang Hasundutan (±40 mnt dari Silangit)",
+      duration: "Kunjungan Fleksibel",
+      groupSize: "Semua Pengunjung",
+      price: "Rp 35.000 – Rp 400.000",
       image: "/images/destinations/kopi-lintong.jpg",
-      desc: "Menyusuri kebun kopi vulkanik di ketinggian 1.400 mdpl, memetik ceri kopi merah, memahami proses giling basah (wet-hulled), serta teknik sangrai khas Batak.",
+      desc: "Kedai seduh dan unit pengolahan kopi Arabika Lintong milik Koperasi Kopi Lintong Humbahas (WA: 0852-9782-5525).",
       highlights: [
-        "Sesi cupping 3 varietas kopi Arabika Lintong",
-        "Bawa pulang 200gr biji kopi sangrai segar",
-        "Makan siang bersama keluarga petani di kebun",
+        "Kopi Arabika Lintong kemasan 250g (Rp 35rb–75rb+) & 1 kg",
+        "Sesi cupping kopi langsung di koperasi petani Humbahas",
+        "Mudah diakses dalam perjalanan dari Bandara Silangit",
       ],
     },
     {
-      id: "perahu-solu",
-      title: "Pelayaran Damai Kaldera dengan Perahu Kayu Solu Bolon",
-      category: "Wisata Danau",
-      location: "Perairan Tuk-tuk, Samosir",
-      duration: "2 Jam",
-      groupSize: "Maks. 10 orang",
-      price: "250.000",
-      rating: 4.8,
-      reviews: 480,
-      image: "/images/destinations/bukit-holbung.jpg",
-      desc: "Mengarungi danau vulkanik hening saat kabut pagi merekah dengan perahu kayu bertatahkan ornamen Gorga Batak menuju teluk-teluk tersembunyi.",
+      id: "traveltoba-silangit",
+      title: "Antar-Jemput Bandara Silangit & Tour — Traveltoba",
+      category: "Sewa Kendaraan & Kopi",
+      location: "Bandara Silangit – Balige – Samosir",
+      duration: "Harian / Sekali Jalan",
+      groupSize: "Armada Avanza/Innova/Hiace",
+      price: "Konfirmasi Tarif WA",
+      image: "/images/curated/traveltoba-real.jpg",
+      desc: "Layanan antar-jemput Bandara Sisingamangaraja XII Silangit dan sewa mobil bersama pengemudi lokal terpercaya (WA: 0822-8776-3355).",
       highlights: [
-        "Perahu kayu tradisional berstandar pelampung",
-        "Spot foto terbaik dengan refleksi tebing kaldera",
-        "Pemandu lokal bercerita tentang legenda danau",
-      ],
-    },
-    {
-      id: "kuliner-andaliman",
-      title: "Masterclass Kuliner Rempah Andaliman & Ikan Mas Arsik",
-      category: "Gastronomi Lokal",
-      location: "Meat, Balige, Toba",
-      duration: "3.5 Jam",
-      groupSize: "Maks. 6 orang",
-      price: "190.000",
-      rating: 4.9,
-      reviews: 190,
-      image: "/images/destinations/lembah-bakkara.jpg",
-      desc: "Mengenal 'merica Batak' andaliman yang memberikan sensasi getir segar khas, dipadukan kecombrang dan asam gelugur untuk meracik Ikan Mas Arsik otentik.",
-      highlights: [
-        "Bahan baku segar dari pasar tradisional Balige",
-        "Makan siang lengkap hasil masakan Anda",
-        "Buku resep rempah pusaka keluarga Batak",
+        "Penjemputan tepat waktu sesuai jadwal penerbangan Silangit",
+        "Armada terawat lengkap dengan driver lokal Danau Toba",
+        "Rute fleksibel menuju Balige, Parapat, maupun Samosir",
       ],
     },
   ];
@@ -187,14 +228,13 @@ export default function PengalamanPage() {
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1 text-[11.5px] sm:text-[12px] font-bold text-[#1a3a34]">
-                        <Star className="w-3.5 h-3.5 fill-[#c29d59] text-[#c29d59]" />
-                        <span>{exp.rating}</span>
-                        <span className="text-[#575e5b] font-normal">({exp.reviews})</span>
-                      </div>
+                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+                        <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                        Foto & Data Terverifikasi
+                      </span>
                     </div>
 
-                    <Link href={`/pengalaman/${exp.id}`}>
+                    <Link href={`/destinasi/${exp.id}`}>
                       <h2 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34] mb-2 sm:mb-3 hover:text-[#b8653a] transition-colors leading-snug">
                         {exp.title}
                       </h2>
@@ -222,19 +262,19 @@ export default function PengalamanPage() {
                   {/* Booking Bar */}
                   <div className="pt-4 border-t border-[#e8e2d9] flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 sm:gap-4">
                     <div>
-                      <span className="text-[10px] text-[#575e5b] block">Tarif Per Peserta:</span>
-                      <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
-                        Rp {exp.price}
+                      <span className="text-[10px] text-[#575e5b] block">Kisaran Tarif / Paket:</span>
+                      <span className="text-lg sm:text-xl font-bold font-cinzel text-[#1a3a34]">
+                        {exp.price}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2.5">
                       <Link
-                        href={`/pengalaman/${exp.id}`}
+                        href={`/destinasi/${exp.id}`}
                         className="w-full sm:w-auto px-6 py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-sm active:scale-95 text-center"
                       >
                         <Calendar className="w-4 h-4 text-[#c29d59]" />
-                        <span>Reservasi Aktivitas</span>
+                        <span>Lihat Detail & Pesan</span>
                       </Link>
                     </div>
                   </div>

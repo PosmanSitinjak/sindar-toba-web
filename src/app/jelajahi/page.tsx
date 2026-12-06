@@ -38,30 +38,39 @@ export default function JelajahiPage() {
         kat === "destinasi" ||
         kat === "alam" ||
         kat.includes("geosite") ||
-        kat.includes("wisata alam") ||
-        kat === "paket-tur" ||
-        kat.includes("perahu") ||
-        kat.includes("solu")
+        kat.includes("wisata alam")
       ) {
         setSelectedCategory("Geosite Alam");
       } else if (kat === "budaya" || kat.includes("warisan")) {
         setSelectedCategory("Warisan Budaya");
-      } else if (kat === "kuliner" || kat.includes("kopi")) {
+      } else if (kat === "kuliner" || (kat.includes("kuliner") && !kat.includes("kriya"))) {
         setSelectedCategory("Kuliner Khas");
-      } else if (kat === "kriya" || kat === "tenun" || kat.includes("ulos")) {
-        setSelectedCategory("Kriya & Tenun");
+      } else if (kat === "kriya" || kat === "tenun" || kat.includes("ulos") || kat.includes("umkm")) {
+        setSelectedCategory("UMKM & Kriya");
       } else if (kat === "penginapan" || kat === "homestay" || kat.includes("villa")) {
         setSelectedCategory("Homestay & Villa");
+      } else if (
+        kat === "paket-tur" ||
+        kat.includes("aktivitas") ||
+        kat.includes("kapal") ||
+        kat.includes("rental") ||
+        kat.includes("guide") ||
+        kat.includes("transportasi") ||
+        kat.includes("perahu") ||
+        kat.includes("solu")
+      ) {
+        setSelectedCategory("Aktivitas & Transportasi");
       }
 
       const reg = (params.get("region") || "").toLowerCase().trim();
       if (reg && !reg.includes("semua")) {
         if (reg.includes("samosir")) setSelectedRegency("Samosir");
         else if (reg.includes("parapat") || reg.includes("simalungun")) setSelectedRegency("Simalungun (Parapat)");
-        else if (reg.includes("balige") || reg.includes("tarabunga")) setSelectedRegency("Toba (Balige)");
+        else if (reg.includes("balige") || reg.includes("tarabunga") || reg.includes("toba")) setSelectedRegency("Toba (Balige)");
         else if (reg.includes("tongging") || reg.includes("sipiso") || reg.includes("karo")) setSelectedRegency("Karo (Tongging)");
-        else if (reg.includes("humbang") || reg.includes("bakkara")) setSelectedRegency("Humbang Hasundutan");
-        else if (reg.includes("tapanuli")) setSelectedRegency("Tapanuli Utara");
+        else if (reg.includes("humbang") || reg.includes("bakkara") || reg.includes("lintong")) setSelectedRegency("Humbang Hasundutan");
+        else if (reg.includes("dairi") || reg.includes("silalahi")) setSelectedRegency("Dairi");
+        else if (reg.includes("tapanuli") || reg.includes("silangit") || reg.includes("tarutung")) setSelectedRegency("Tapanuli Utara");
       }
     }
 
@@ -86,9 +95,10 @@ export default function JelajahiPage() {
     "Semua",
     "Geosite Alam",
     "Warisan Budaya",
-    "Kuliner Khas",
-    "Kriya & Tenun",
     "Homestay & Villa",
+    "UMKM & Kriya",
+    "Kuliner Khas",
+    "Aktivitas & Transportasi",
   ];
 
   const regencies = [
@@ -99,10 +109,11 @@ export default function JelajahiPage() {
     "Tapanuli Utara",
     "Simalungun (Parapat)",
     "Karo (Tongging)",
+    "Dairi",
   ];
 
   const parsePriceNumber = (priceStr: string) => {
-    if (!priceStr || priceStr.toLowerCase() === "free" || priceStr.toLowerCase() === "gratis") {
+    if (!priceStr || priceStr.toLowerCase() === "free" || priceStr.toLowerCase() === "gratis" || priceStr.toLowerCase() === "konfirmasi") {
       return 0;
     }
     return parseInt(priceStr.replace(/\D/g, ""), 10) || 0;
@@ -110,15 +121,22 @@ export default function JelajahiPage() {
 
   const filteredListings = listings
     .filter((item) => {
+      const q = searchQuery.toLowerCase();
       const matchSearch =
-        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.subregion.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        item.title.toLowerCase().includes(q) ||
+        item.description.toLowerCase().includes(q) ||
+        item.subregion.toLowerCase().includes(q) ||
+        (item.address || "").toLowerCase().includes(q) ||
+        (item.ownerOrManager || "").toLowerCase().includes(q) ||
+        (item.tags || []).some((t) => t.toLowerCase().includes(q));
       const matchCategory =
         selectedCategory === "Semua" ||
         item.category === selectedCategory ||
         (selectedCategory === "Homestay & Villa" &&
-          item.category.toLowerCase().includes("homestay"));
+          item.category.toLowerCase().includes("homestay")) ||
+        (selectedCategory === "UMKM & Kriya" &&
+          (item.category === "Kriya & Tenun" || item.category === "UMKM & Kriya"));
       const matchRegency =
         selectedRegency === "Semua Kabupaten" ||
         item.regency
@@ -280,7 +298,7 @@ export default function JelajahiPage() {
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
               {filteredListings.map((item) => {
-                const meta = parseDestinationMeta(item.tags);
+                const meta = parseDestinationMeta(item.tags, item.image);
                 return (
                 <div
                   key={item.id}
@@ -298,6 +316,16 @@ export default function JelajahiPage() {
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
                         {item.category}
                       </span>
+                      {meta.photoStatus === "needs_verification" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-600 text-white shadow-sm">
+                          Perlu Verifikasi Foto
+                        </span>
+                      )}
+                      {meta.photoStatus === "location_only" && (
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-slate-700/90 text-white shadow-sm">
+                          Foto Kawasan
+                        </span>
+                      )}
                       {meta.halalStatus === "halal" && (
                         <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-600 text-white shadow-sm">
                           Halal
@@ -371,9 +399,17 @@ export default function JelajahiPage() {
                             "Mulai dari"
                           )}
                         </span>
-                        <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
-                          {item.price === "Free" ? "Gratis" : `Rp ${item.price}`}
-                          <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit}</span>
+                        <span className="text-[14px] sm:text-[15px] font-bold text-[#1a3a34]">
+                          {item.priceDisplay
+                            ? item.priceDisplay
+                            : item.price === "Free"
+                            ? "Gratis"
+                            : item.price === "Konfirmasi"
+                            ? "Konfirmasi"
+                            : `Rp ${item.price}`}
+                          {!item.priceDisplay && (
+                            <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit}</span>
+                          )}
                         </span>
                       </div>
 

@@ -1,20 +1,32 @@
 import { supabase, isSupabaseConfigured } from "./supabase";
+import {
+  CURATED_BY_ID,
+  CURATED_CATALOG,
+  CuratedCatalogEntry,
+  CuratedPhotoStatus,
+  NEEDS_VERIFICATION_IMAGE,
+} from "./curatedCatalog";
 
 export type BookingMode = "mitra_qr" | "info_only" | "umkm_wa";
 export type HalalStatus = "unspecified" | "halal" | "non_halal";
+export type PhotoStatus = CuratedPhotoStatus;
 
 export interface DestinationMeta {
   bookingMode: BookingMode;
   halalStatus: HalalStatus;
+  photoStatus: PhotoStatus;
   whatsappNumber: string;
   mitraCode: string;
   displayTags: string[];
 }
 
-export function parseDestinationMeta(tags?: string[]): DestinationMeta {
+export function parseDestinationMeta(tags?: string[], image?: string): DestinationMeta {
   const list = Array.isArray(tags) ? tags.map(String) : [];
   let bookingMode: BookingMode = "mitra_qr";
   let halalStatus: HalalStatus = "unspecified";
+  let photoStatus: PhotoStatus =
+    image && image.includes("needs-verification") ? "needs_verification" : "verified";
+  let hasExplicitPhotoTag = false;
   let whatsappNumber = "";
   let mitraCode = "";
   const displayTags: string[] = [];
@@ -30,6 +42,15 @@ export function parseDestinationMeta(tags?: string[]): DestinationMeta {
       halalStatus = "halal";
     } else if (tag === "halal:non_halal") {
       halalStatus = "non_halal";
+    } else if (tag === "photo:verified") {
+      photoStatus = "verified";
+      hasExplicitPhotoTag = true;
+    } else if (tag === "photo:location_only") {
+      photoStatus = "location_only";
+      hasExplicitPhotoTag = true;
+    } else if (tag === "photo:needs_verification") {
+      photoStatus = "needs_verification";
+      hasExplicitPhotoTag = true;
     } else if (tag.startsWith("wa:")) {
       whatsappNumber = tag.slice(3).trim();
     } else if (tag.startsWith("mitra:")) {
@@ -39,9 +60,14 @@ export function parseDestinationMeta(tags?: string[]): DestinationMeta {
     }
   }
 
+  if (!hasExplicitPhotoTag && (!image || image.includes("needs-verification"))) {
+    photoStatus = "needs_verification";
+  }
+
   return {
     bookingMode,
     halalStatus,
+    photoStatus,
     whatsappNumber,
     mitraCode,
     displayTags,
@@ -52,6 +78,7 @@ export function buildDestinationTags(params: {
   baseTags?: string[];
   bookingMode?: BookingMode;
   halalStatus?: HalalStatus;
+  photoStatus?: PhotoStatus;
   whatsappNumber?: string;
   mitraCode?: string;
 }): string[] {
@@ -60,6 +87,7 @@ export function buildDestinationTags(params: {
       t &&
       !t.startsWith("mode:") &&
       !t.startsWith("halal:") &&
+      !t.startsWith("photo:") &&
       !t.startsWith("wa:") &&
       !t.startsWith("mitra:") &&
       t !== "Mitra Resmi"
@@ -70,6 +98,10 @@ export function buildDestinationTags(params: {
 
   if (params.halalStatus && params.halalStatus !== "unspecified") {
     cleaned.push(`halal:${params.halalStatus}`);
+  }
+
+  if (params.photoStatus) {
+    cleaned.push(`photo:${params.photoStatus}`);
   }
 
   const cleanWa = (params.whatsappNumber || "").replace(/[^\d+]/g, "");
@@ -103,110 +135,92 @@ export interface Destination {
   rating: number;
   reviews: number;
   price: string;
+  priceDisplay?: string;
   priceUnit: string;
   image: string;
   description: string;
   tags: string[];
   status?: "Aktif" | "Nonaktif";
+  mapsUrl?: string;
+  contact?: string;
+  hours?: string;
+  address?: string;
+  facilities?: string[];
+  ownerOrManager?: string;
+  photoNote?: string;
+  dataNote?: string;
+  source?: string;
 }
 
-export const fallbackDestinations: Destination[] = [
-  {
-    id: "bukit-holbung",
-    title: "Bukit Holbung Samosir",
-    category: "Geosite Alam",
-    regency: "Samosir",
-    subregion: "Harian Boho, Samosir",
-    rating: 4.9,
-    reviews: 1240,
-    price: "15.000",
-    priceUnit: "tiket",
-    image: "/images/destinations/bukit-holbung.jpg",
-    description: "Pemandangan bukit savana hijau yang membentang luas berhadapan langsung dengan bentang kaldera Danau Toba.",
-    tags: ["Geosite UNESCO", "Sunset Point", "Trekking Ringan"],
-  },
-  {
-    id: "desa-tomok",
-    title: "Desa Wisata Tomok & Makam Raja Sidabutar",
-    category: "Warisan Budaya",
-    regency: "Samosir",
-    subregion: "Simanindo, Samosir",
-    rating: 4.8,
-    reviews: 890,
-    price: "25.000",
-    priceUnit: "orang",
-    image: "/images/destinations/desa-tomok.jpg",
-    description: "Pusat kebudayaan Batak kuno, makam sarkofagus batu Raja Sidabutar, dan pertunjukan sakral Patung Sigale-gale.",
-    tags: ["Cagar Budaya", "Museum Batak", "Sigale-gale"],
-  },
-  {
-    id: "lembah-bakkara",
-    title: "Lembah Bakkara & Aek Sipangolu",
-    category: "Geosite Alam",
-    regency: "Humbang Hasundutan",
-    subregion: "Bakti Raja, Humbahas",
-    rating: 4.9,
-    reviews: 520,
-    price: "20.000",
-    priceUnit: "orang",
-    image: "/images/destinations/lembah-bakkara.jpg",
-    description: "Lembah subur diapit tebing kaldera, mata air abadi Aek Sipangolu, dan istana pahlawan Raja Sisingamangaraja.",
-    tags: ["Mata Air Alami", "Situs Sejarah", "Bawang Bakkara"],
-  },
-  {
-    id: "kopi-lintong-roastery",
-    title: "Sentra Kopi Arabika Lintong & Cupping Room",
-    category: "Kuliner Khas",
-    regency: "Humbang Hasundutan",
-    subregion: "Lintongnihuta, Humbahas",
-    rating: 4.9,
-    reviews: 310,
-    price: "45.000",
-    priceUnit: "porsi",
-    image: "/images/destinations/kopi-lintong.jpg",
-    description: "Cicipi kemurnian kopi specialty dataran tinggi 1.400 mdpl dengan aroma rempah tanah vulkanik yang mendunia.",
-    tags: ["Specialty Coffee", "Agrowisata", "Oleh-oleh"],
-  },
-  {
-    id: "tenun-ulos-suhi-suhi",
-    title: "Kampung Penenun Ulos Huta Raja Suhi-suhi",
-    category: "Kriya & Tenun",
-    regency: "Samosir",
-    subregion: "Pangururan, Samosir",
-    rating: 4.9,
-    reviews: 620,
-    price: "Free",
-    priceUnit: "kunjungan",
-    image: "/images/destinations/tenun-ulos.jpg",
-    description: "Deretan rumah adat Batak tradisional tempat para inang menenun kain Ulos Harungguan dan Sadum secara turun-temurun.",
-    tags: ["Rumah Adat Bolon", "Penenun Asli", "Kriya Budaya"],
-  },
-  {
-    id: "bukit-tarabunga",
-    title: "Bukit Tarabunga Balige",
-    category: "Geosite Alam",
-    regency: "Toba (Balige)",
-    subregion: "Tampahan, Balige",
-    rating: 4.8,
-    reviews: 410,
-    price: "10.000",
-    priceUnit: "orang",
-    image: "/images/destinations/bukit-tarabunga.jpg",
-    description: "Titik terbaik menikmati panorama lengkung air danau kebiruan yang dipagari terasering persawahan hijau.",
-    tags: ["Spot Foto", "Sunset Point", "Persawahan"],
-  },
-];
+export function curatedToDestination(item: CuratedCatalogEntry): Destination {
+  return {
+    id: item.id,
+    title: item.title,
+    category: item.category,
+    regency: item.regency,
+    subregion: item.subregion,
+    rating: item.rating,
+    reviews: item.reviews,
+    price: item.price > 0 ? item.price.toLocaleString("id-ID") : "Konfirmasi",
+    priceDisplay: item.priceDisplay,
+    priceUnit: item.priceUnit,
+    image: item.image || NEEDS_VERIFICATION_IMAGE,
+    description: item.description,
+    tags: buildDestinationTags({
+      baseTags: item.displayTags,
+      bookingMode: item.bookingMode,
+      halalStatus: item.halalStatus,
+      photoStatus: item.photoStatus,
+      whatsappNumber: item.whatsapp,
+      mitraCode: item.mitraCode,
+    }),
+    status: "Aktif",
+    mapsUrl: item.mapsUrl,
+    contact: item.contact,
+    hours: item.hours,
+    address: item.address,
+    facilities: item.facilities,
+    ownerOrManager: item.ownerOrManager,
+    photoNote: item.photoNote,
+    dataNote: item.dataNote,
+    source: item.source,
+  };
+}
+
+export const fallbackDestinations: Destination[] =
+  CURATED_CATALOG.map(curatedToDestination);
+
+const LEGACY_REMOVED_IDS = new Set([
+  "kopi-lintong-roastery",
+  "tenun-ulos-suhi-suhi",
+  "bukit-tarabunga",
+]);
 
 export function applyLocalOverrides(items: Destination[]): Destination[] {
   if (typeof window === "undefined") return items;
   try {
-    const photoOverrides = JSON.parse(localStorage.getItem("sindar_mitra_listing_photos") || "{}") as Record<string, string>;
-    const statusOverrides = JSON.parse(localStorage.getItem("sindar_mitra_listing_status") || "{}") as Record<string, "Aktif" | "Nonaktif">;
-    return items.map((item) => ({
-      ...item,
-      image: photoOverrides[item.id] || item.image,
-      status: statusOverrides[item.id] || item.status || "Aktif",
-    }));
+    const photoOverrides = JSON.parse(
+      localStorage.getItem("sindar_mitra_listing_photos") || "{}"
+    ) as Record<string, string>;
+    const statusOverrides = JSON.parse(
+      localStorage.getItem("sindar_mitra_listing_status") || "{}"
+    ) as Record<string, "Aktif" | "Nonaktif">;
+    return items.map((item) => {
+      const overrideImg = photoOverrides[item.id];
+      const nextTags = overrideImg
+        ? buildDestinationTags({
+            ...parseDestinationMeta(item.tags, overrideImg),
+            baseTags: parseDestinationMeta(item.tags, item.image).displayTags,
+            photoStatus: "verified",
+          })
+        : item.tags;
+      return {
+        ...item,
+        image: overrideImg || item.image,
+        tags: nextTags,
+        status: statusOverrides[item.id] || item.status || "Aktif",
+      };
+    });
   } catch {
     return items;
   }
@@ -227,29 +241,84 @@ export async function fetchDestinations(): Promise<Destination[]> {
       .order("rating", { ascending: false });
 
     if (error) {
-      console.warn("Supabase query error, falling back to local data:", error.message);
+      console.warn("Supabase query error, falling back to local curated catalog:", error.message);
       return applyLocalOverrides(fallbackDestinations);
     }
 
     if (!data || data.length === 0) {
-      return [];
+      return applyLocalOverrides(fallbackDestinations);
     }
 
-    const mapped = data.map((d: any) => ({
-      id: d.id,
-      title: d.title,
-      category: d.category,
-      regency: d.regency,
-      subregion: d.subregion,
-      rating: Number(d.rating),
-      reviews: d.reviews,
-      price: d.price ? Number(d.price).toLocaleString("id-ID") : "Free",
-      priceUnit: d.price_unit,
-      image: d.image,
-      description: d.description,
-      tags: d.tags || [],
-      status: (d.status as "Aktif" | "Nonaktif") || "Aktif",
-    }));
+    // Jika tabel Supabase masih hanya berisi 6 entri seed dummy lama (belum tersinkron 50 data riset),
+    // tetap tampilkan katalog terkurasi terbaru sambil mempertahankan item custom jika ada.
+    const hasCuratedEntries = data.some(
+      (d: any) =>
+        d.id === "homestay-amir-hakim-hariara" ||
+        d.id === "pizza-andaliman-balige" ||
+        d.id === "bukit-sibea-bea"
+    );
+    if (!hasCuratedEntries && data.every((d: any) => LEGACY_REMOVED_IDS.has(d.id) || ["bukit-holbung", "desa-tomok", "lembah-bakkara"].includes(d.id))) {
+      return applyLocalOverrides(fallbackDestinations);
+    }
+
+    const mapped = data
+      .filter((d: any) => !LEGACY_REMOVED_IDS.has(d.id))
+      .map((d: any) => {
+        const curated = CURATED_BY_ID[d.id];
+        const numericPrice = d.price !== null && d.price !== undefined ? Number(d.price) : 0;
+        const rawImage = d.image || curated?.image || NEEDS_VERIFICATION_IMAGE;
+        const dbHasCustomPhoto =
+          d.image &&
+          curated &&
+          d.image !== curated.image &&
+          !String(d.image).includes("needs-verification");
+        const baseMeta = parseDestinationMeta(
+          Array.isArray(d.tags) && d.tags.length > 0 ? d.tags : curated ? curatedToDestination(curated).tags : [],
+          rawImage
+        );
+        const resolvedPhotoStatus: PhotoStatus = dbHasCustomPhoto
+          ? "verified"
+          : baseMeta.photoStatus;
+
+        return {
+          id: d.id,
+          title: d.title || curated?.title || d.id,
+          category: d.category || curated?.category || "Geosite Alam",
+          regency: d.regency || curated?.regency || "Samosir",
+          subregion: d.subregion || curated?.subregion || "Danau Toba",
+          rating: Number(d.rating || curated?.rating || 4.8),
+          reviews: Number(d.reviews || curated?.reviews || 10),
+          price:
+            numericPrice > 0
+              ? numericPrice.toLocaleString("id-ID")
+              : curated?.price === 0
+              ? "Konfirmasi"
+              : "Free",
+          priceDisplay: curated?.priceDisplay,
+          priceUnit: d.price_unit || curated?.priceUnit || "orang",
+          image: rawImage,
+          description: d.description || curated?.description || "",
+          tags: buildDestinationTags({
+            baseTags: baseMeta.displayTags,
+            bookingMode: baseMeta.bookingMode,
+            halalStatus: baseMeta.halalStatus,
+            photoStatus: resolvedPhotoStatus,
+            whatsappNumber: baseMeta.whatsappNumber || curated?.whatsapp,
+            mitraCode: baseMeta.mitraCode || curated?.mitraCode,
+          }),
+          status: (d.status as "Aktif" | "Nonaktif") || "Aktif",
+          mapsUrl: curated?.mapsUrl,
+          contact: curated?.contact,
+          hours: curated?.hours,
+          address: curated?.address,
+          facilities: curated?.facilities,
+          ownerOrManager: curated?.ownerOrManager,
+          photoNote: dbHasCustomPhoto ? "Foto diperbarui langsung oleh pengelola." : curated?.photoNote,
+          dataNote: curated?.dataNote,
+          source: curated?.source,
+        };
+      });
+
     return applyLocalOverrides(mapped);
   } catch {
     return applyLocalOverrides(fallbackDestinations);

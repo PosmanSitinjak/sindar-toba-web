@@ -33,7 +33,7 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [authRole, setAuthRole] = useState<"guest" | "mitra" | "user">("guest");
   const [userName, setUserName] = useState("Wisatawan");
-  const [mitraName, setMitraName] = useState("Homestay Rura Batak");
+  const [mitraName, setMitraName] = useState("Mitra SINDAR TOBA");
   const [weatherAlert, setWeatherAlert] = useState<WeatherAlertState | null>(null);
   const pathname = usePathname();
   const router = useRouter();

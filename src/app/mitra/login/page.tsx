@@ -180,7 +180,7 @@ export default function MitraLoginPage() {
                   type="text"
                   value={partnerCode}
                   onChange={(e) => setPartnerCode(e.target.value)}
-                  placeholder="Contoh: MIT-ST-0482"
+                  placeholder="Contoh: MIT-HSM-01"
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-mono text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
                 />
               </div>

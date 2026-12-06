@@ -282,7 +282,7 @@ export default function PendaftaranMitraPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Homestay Rura Batak Samosir"
+                  placeholder="Contoh: Amir Hakim Homestay Hariara Pohan"
                   value={formData.businessName}
                   onChange={(e) => setFormData({ ...formData, businessName: e.target.value })}
                   className="w-full px-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"

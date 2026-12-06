@@ -44,14 +44,23 @@ export default function PopularDestinationsSection() {
     if (tab === "Pulau Samosir") return loc.includes("samosir");
     if (tab === "Balige") return loc.includes("balige");
     if (tab === "Parapat & Toba") {
-      return loc.includes("parapat") || (loc.includes("toba") && !loc.includes("balige"));
+      return loc.includes("parapat") || loc.includes("toba") || loc.includes("karo");
     }
-    if (tab === "Humbang Hasundutan") return loc.includes("humbang");
+    if (tab === "Humbang Hasundutan") return loc.includes("humbang") || loc.includes("dairi");
     return true;
   };
 
+  // Pada tab "Semua", prioritaskan destinasi & ikon kurasi yang sudah memiliki foto terverifikasi
   const filteredDestinations = destinations
     .filter((d) => matchesTab(d, activeTab))
+    .sort((a, b) => {
+      const ma = parseDestinationMeta(a.tags, a.image);
+      const mb = parseDestinationMeta(b.tags, b.image);
+      const score = (m: ReturnType<typeof parseDestinationMeta>, item: Destination) =>
+        (m.photoStatus === "verified" ? 20 : m.photoStatus === "location_only" ? 10 : 0) +
+        (item.category === "Geosite Alam" || item.category === "Warisan Budaya" ? 5 : 0);
+      return score(mb, b) - score(ma, a);
+    })
     .slice(0, 6);
 
   return (
@@ -131,7 +140,7 @@ export default function PopularDestinationsSection() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8">
             {filteredDestinations.map((item) => {
-              const meta = parseDestinationMeta(item.tags);
+              const meta = parseDestinationMeta(item.tags, item.image);
               return (
               <div
                 key={item.id}
@@ -151,6 +160,16 @@ export default function PopularDestinationsSection() {
                     <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
                       {meta.displayTags[0] || item.category}
                     </span>
+                    {meta.photoStatus === "needs_verification" && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-600 text-white shadow-sm">
+                        Perlu Verifikasi Foto
+                      </span>
+                    )}
+                    {meta.photoStatus === "location_only" && (
+                      <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-slate-700/90 text-white shadow-sm">
+                        Foto Kawasan
+                      </span>
+                    )}
                     {meta.halalStatus === "halal" && (
                       <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-emerald-600 text-white shadow-sm">
                         Halal
@@ -201,9 +220,17 @@ export default function PopularDestinationsSection() {
                           ? "Harga Produk"
                           : "Tiket Masuk"}
                       </span>
-                      <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
-                        {item.price === "Free" ? "Gratis" : `Rp ${item.price}`}
-                        <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit || "org"}</span>
+                      <span className="text-[14px] sm:text-[15px] font-bold text-[#1a3a34]">
+                        {item.priceDisplay
+                          ? item.priceDisplay
+                          : item.price === "Free"
+                          ? "Gratis"
+                          : item.price === "Konfirmasi"
+                          ? "Konfirmasi"
+                          : `Rp ${item.price}`}
+                        {!item.priceDisplay && (
+                          <span className="text-[11px] font-normal text-[#575e5b]"> /{item.priceUnit || "org"}</span>
+                        )}
                       </span>
                     </div>
 

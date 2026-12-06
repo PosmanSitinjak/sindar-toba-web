@@ -96,7 +96,7 @@ export async function POST(req: NextRequest) {
       reviews: Number(body.reviews) || 1,
       price: Number(body.price) || 0,
       price_unit: String(body.price_unit || "orang"),
-      image: String(body.image || "/images/destinations/bukit-holbung.jpg"),
+      image: String(body.image || "/images/placeholders/needs-verification.svg"),
       description: String(
         body.description || `Layanan resmi terkurasi SINDAR TOBA oleh ${mitra.name || mitra.code}.`
       ),

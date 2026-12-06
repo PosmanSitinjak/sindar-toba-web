@@ -14,18 +14,21 @@ export default function HeroSection() {
     "Semua Area Kaldera Danau Toba",
     "Pulau Samosir & Tomok",
     "Parapat & Toba Caldera",
-    "Balige & Tarabunga",
+    "Balige & Toba",
     "Tongging & Air Terjun Sipiso-piso",
-    "Humbang Hasundutan (Bakkara)",
+    "Humbang Hasundutan (Bakkara & Lintong)",
+    "Silahisabungan (Dairi)",
+    "Siborong-Borong & Tarutung (Taput)",
   ];
 
   const categories = [
     "Semua Kategori Wisata",
     "Geosite & Wisata Alam",
     "Budaya & Warisan Batak",
-    "Kuliner Khas & Kopi Lintong",
-    "Homestay Tradisional & Villa",
-    "Tur Perahu & Solu Bolon",
+    "Homestay Desa Wisata & Villa",
+    "UMKM & Kriya Ulos",
+    "Kuliner Khas & Kopi Lokal",
+    "Aktivitas, Kapal, Rental & Guide",
   ];
 
   const handleSearch = (e: React.FormEvent) => {
@@ -37,12 +40,12 @@ export default function HeroSection() {
 
   return (
     <section className="relative w-full bg-[#1a3a34] overflow-hidden text-white pt-12 pb-20 sm:pt-20 sm:pb-28 md:pt-24 md:pb-36 flex flex-col items-center">
-      {/* Background Image with Caldera Scenery */}
+      {/* Background Image with Real Lake Toba Caldera Scenery */}
       <div className="absolute inset-0 z-0">
         <div
           className="w-full h-full bg-cover bg-center opacity-30 scale-105 transform transition-transform duration-1000"
           style={{
-            backgroundImage: `url('https://images.unsplash.com/photo-1596401057633-54a8fe8ef647?auto=format&fit=crop&w=2000&q=80')`,
+            backgroundImage: `url('/images/curated/danau-toba-kaldera.jpg')`,
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-[#1a3a34] via-[#1a3a34]/80 to-[#1a3a34]/60" />

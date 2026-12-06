@@ -5,44 +5,48 @@ import { ShoppingBag, ShieldCheck } from "lucide-react";
 export default function CulinarySection() {
   const products = [
     {
-      id: "kopi-lintong-specialty",
-      name: "Kopi Arabika Lintong Specialty (250g)",
-      category: "Kopi Kaldera",
-      producer: "Koperasi Tani Humbahas",
-      price: "95.000",
-      rating: 4.9,
-      image: "https://images.unsplash.com/photo-1559056199-641a0ac8b55e?auto=format&fit=crop&w=600&q=80",
-      notes: "Notes: Dark Chocolate, Herbal Spice, Earthy Sweetness",
+      id: "sitalbak-kopi-lintong",
+      name: "Si Talbak Coffee — Kopi Arabika Lintong (250g – 1kg)",
+      category: "UMKM & Kopi Lokal",
+      producer: "Koperasi Kopi Lintong Humbang Hasundutan",
+      price: "Rp 35.000 – Rp 400.000",
+      image: "/images/destinations/kopi-lintong.jpg",
+      photoVerified: true,
+      notes: "Kopi Arabika Lintong kemasan 250g–1kg & kedai cupping (±40 mnt dari Silangit)",
+      href: "/destinasi/sitalbak-kopi-lintong",
     },
     {
-      id: "ulos-harungguan",
-      name: "Kain Tenun Ulos Harungguan Asli Samosir",
-      category: "Kriya Tenun",
-      producer: "Sanggar Tenun Suhi-suhi",
-      price: "850.000",
-      rating: 5.0,
-      image: "https://images.unsplash.com/photo-1606760227091-3dd870d97f1d?auto=format&fit=crop&w=600&q=80",
-      notes: "Pewarnaan Alami Daun Tarum & Kulit Kayu, 100% Gedog",
+      id: "kampung-ulos-huta-raja",
+      name: "Kain Tenun Gedogan Kampung Ulos Huta Raja",
+      category: "Sentra Tenun Ulos",
+      producer: "Penenun Lokal Lumban Suhi-Suhi Toruan, Samosir",
+      price: "Rp 75.000 – jutaan",
+      image: "/images/destinations/tenun-ulos.jpg",
+      photoVerified: true,
+      notes: "Selendang & Ulos adat (Ragidup, Sibolang) ditenun langsung di pelataran Rumah Bolon",
+      href: "/destinasi/kampung-ulos-huta-raja",
     },
     {
-      id: "sambal-andaliman-organik",
-      name: "Pasta Sambal Andaliman Segar (180g)",
-      category: "Rempah Khas Toba",
-      producer: "Dapur Olahan Meat Balige",
-      price: "55.000",
-      rating: 4.8,
-      image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80",
-      notes: "Sensasi Getir Khas Jeruk Andaliman Asli Hutan Kaldera",
+      id: "batikta-balige",
+      name: "Busana Etnik Gorga & Ulos — Batikta Balige",
+      category: "Fashion Etnik Batak",
+      producer: "Batikta Balige (Jl. Lintas Sumatera KM 2, Toba)",
+      price: "Rp 150.000 – Rp 500.000+",
+      image: "/images/curated/batikta-balige.jpg",
+      photoVerified: true,
+      notes: "Batik motif Gorga, jaket, & kemeja etnik khas Toba satu kawasan dengan BOAN",
+      href: "/destinasi/batikta-balige",
     },
     {
-      id: "kriya-gorga-kayu",
-      name: "Plakat Ukir Kayu Gorga Simataniari",
-      category: "Kriya Ukir Kayu",
-      producer: "Perajin Seni Desa Tomok",
-      price: "340.000",
-      rating: 4.9,
-      image: "/images/destinations/sigale-gale.jpg",
-      notes: "Simbol Kemakmuran & Penolak Bala, Kayu Mahoni",
+      id: "pizza-andaliman-balige",
+      name: "Pizza Andaliman Khas Batak — Balige",
+      category: "Kuliner Ikonik (Halal)",
+      producer: "Pizza Andaliman (Jl. Tarutung KM 1, Balige)",
+      price: "Rp 35.000 – Rp 65.000",
+      image: "/images/placeholders/needs-verification.svg",
+      photoVerified: false,
+      notes: "Pizza tipis fusi rempah andaliman khas Batak · Foto asli menantikan unggahan mitra",
+      href: "/destinasi/pizza-andaliman-balige",
     },
   ];
 
@@ -53,19 +57,19 @@ export default function CulinarySection() {
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 sm:gap-6">
           <div className="max-w-2xl">
             <span className="font-cinzel text-[11px] font-semibold text-[#c29d59] tracking-[2px] sm:tracking-[2.75px] uppercase">
-              Produk Unggulan UMKM
+              UMKM & Kuliner Lokal Terkurasi
             </span>
             <h2 className="text-2xl sm:text-3xl md:text-4xl font-normal font-newsreader text-[#1a3a34] mt-1.5 tracking-tight">
-              Karya Luhur Para Pengrajin & Cita Rasa Kaldera
+              Karya Pengrajin & Cita Rasa Asli Danau Toba
             </h2>
             <p className="text-[13px] sm:text-[14px] text-[#575e5b] font-normal leading-relaxed mt-1">
-              Beli langsung dari tangan pertama petani dan penenun lokal untuk menggerakkan perekonomian masyarakat lingkar danau.
+              Terhubung langsung dengan koperasi petani, kelompok penenun ulos, dan pelaku UMKM pangan lokal di 8 kabupaten lingkar Danau Toba.
             </p>
           </div>
 
           <div className="flex items-center gap-2 text-[11.5px] sm:text-[12px] text-[#1a3a34] bg-white px-3.5 py-1.5 rounded-full border border-[#e8e2d9] shadow-sm self-start md:self-end">
             <ShieldCheck className="w-4 h-4 text-[#c29d59] shrink-0" />
-            <span className="font-medium">100% Produk Otentik Terkurasi SINDAR TOBA</span>
+            <span className="font-medium">Data Terkurasi Riset Lapangan SINDAR TOBA</span>
           </div>
         </div>
 
@@ -82,9 +86,16 @@ export default function CulinarySection() {
                   alt={item.name}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 />
-                <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
-                  {item.category}
-                </span>
+                <div className="absolute top-3 left-3 flex flex-wrap gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
+                    {item.category}
+                  </span>
+                  {!item.photoVerified && (
+                    <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold uppercase tracking-wider bg-amber-600 text-white shadow-sm">
+                      Perlu Verifikasi Foto
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="p-4 sm:p-5 flex flex-col flex-grow justify-between">
@@ -102,18 +113,18 @@ export default function CulinarySection() {
 
                 <div className="pt-3 border-t border-[#e8e2d9]/60 flex items-center justify-between gap-2">
                   <div>
-                    <span className="text-[10px] text-[#575e5b] block">Harga</span>
-                    <span className="text-[15px] sm:text-[16px] font-bold text-[#1a3a34]">
-                      Rp {item.price}
+                    <span className="text-[10px] text-[#575e5b] block">Kisaran Harga</span>
+                    <span className="text-[13.5px] sm:text-[14px] font-bold text-[#1a3a34]">
+                      {item.price}
                     </span>
                   </div>
 
                   <Link
-                    href={`/jelajahi?kategori=kuliner`}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#b8653a] text-white text-[11px] font-semibold tracking-wider uppercase transition-colors active:scale-95 shadow-sm"
+                    href={item.href}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#b8653a] text-white text-[11px] font-semibold tracking-wider uppercase transition-colors active:scale-95 shadow-sm shrink-0"
                   >
                     <ShoppingBag className="w-3.5 h-3.5" />
-                    <span>Lihat</span>
+                    <span>Detail</span>
                   </Link>
                 </div>
               </div>

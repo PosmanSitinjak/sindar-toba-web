@@ -5,48 +5,48 @@ import { Clock, Users, ArrowRight } from "lucide-react";
 export default function LocalExperiencesSection() {
   const experiences = [
     {
-      id: "menenun-ulos",
-      title: "Workshop Menenun Ulos bersama Maestro Desa Suhi-suhi",
-      location: "Lumban Suhi-suhi, Samosir",
-      duration: "3 Jam",
-      groupSize: "Maks. 6 org",
-      price: "175.000",
+      id: "edukasi-huta-tinggi-dali",
+      title: "Edukasi Susu Kerbau & Keju Dali ni Horbo Huta Tinggi",
+      location: "Desa Wisata Huta Tinggi, Samosir",
+      duration: "Setengah Hari / Menginap",
+      groupSize: "Grup & Keluarga",
+      price: "200.000",
+      image: "/images/curated/huta-tinggi.jpg",
+      category: "Desa Wisata ADWI",
+      desc: "Memerah susu kerbau, mengolah keju tradisional Dali ni Horbo, dan mengenal kehidupan Rumah Bolon di Huta Tinggi (WA: 0852-7059-9924).",
+    },
+    {
+      id: "guide-pusuk-buhit-lorista",
+      title: "Pendakian Gunung Pusuk Buhit bersama Guide Lorista Limbong",
+      location: "Sianjur Mula-Mula, Samosir",
+      duration: "1 Hari / Camping",
+      groupSize: "Pendaki & Grup",
+      price: "Cek Paket WA",
+      image: "/images/curated/pusuk-buhit-color.jpg",
+      category: "Tour Guide & Trekking",
+      desc: "Pemandu lokal resmi mendaki puncak suci Pusuk Buhit (1.972 mdpl) termasuk opsi sewa tenda, kompor, & motor lokal (WA: 0813-7501-6861).",
+    },
+    {
+      id: "kampung-ulos-huta-raja",
+      title: "Belajar Tenun Ulos Gedogan di Kampung Huta Raja",
+      location: "Lumban Suhi-Suhi Toruan, Samosir",
+      duration: "Kunjungan Fleksibel",
+      groupSize: "Semua Pengunjung",
+      price: "75.000",
       image: "/images/destinations/tenun-ulos.jpg",
       category: "Kriya & Tenun",
-      desc: "Pelajari filosofi ragi motif Harungguan, teknik pewarnaan alam dari daun tanaman lokal, dan praktik menenun langsung.",
+      desc: "Menyaksikan langsung proses menenun Ulos Ragidup dan Sibolang di depan Rumah Bolon bersama para penenun lokal (WA: 0822-7682-6104).",
     },
     {
-      id: "kopi-lintong",
-      title: "Jelajah Kebun & Cupping Kopi Arabika Lintong Specialty",
-      location: "Lintongnihuta, Humbahas",
-      duration: "4 Jam",
-      groupSize: "Maks. 8 org",
-      price: "220.000",
-      image: "/images/destinations/kopi-lintong.jpg",
-      category: "Agrowisata Kopi",
-      desc: "Menyusuri kebun kopi vulkanik di ketinggian 1.400 mdpl, memetik ceri kopi merah, serta teknik sangrai khas Batak.",
-    },
-    {
-      id: "perahu-solu",
-      title: "Pelayaran Damai Kaldera dengan Perahu Kayu Solu Bolon",
-      location: "Perairan Tuk-tuk, Samosir",
-      duration: "2 Jam",
-      groupSize: "Maks. 10 org",
-      price: "250.000",
-      image: "/images/destinations/lembah-bakkara.jpg",
-      category: "Wisata Danau",
-      desc: "Mengarungi danau vulkanik hening saat kabut pagi merekah dengan perahu kayu bertatahkan ornamen Gorga Batak.",
-    },
-    {
-      id: "kuliner-andaliman",
-      title: "Masterclass Kuliner Rempah Andaliman & Ikan Mas Arsik",
-      location: "Meat, Balige, Toba",
-      duration: "3.5 Jam",
-      groupSize: "Maks. 6 org",
-      price: "190.000",
-      image: "https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=800&q=80",
-      category: "Gastronomi",
-      desc: "Mengenal 'merica Batak' andaliman yang memberikan sensasi getir segar khas, dipadukan kecombrang dan asam gelugur.",
+      id: "pravda-boat-danau-toba",
+      title: "Charter Kapal Wisata Danau Toba — Pravda Holidays",
+      location: "Parapat – Batu Gantung – Samosir",
+      duration: "Half Day / Full Day",
+      groupSize: "20–50 penumpang",
+      price: "900.000",
+      image: "/images/curated/pravda-holidays.jpg",
+      category: "Kapal Wisata",
+      desc: "Sewa kapal kayu wisata rute Batu Gantung, Tomok/Ambarita, hingga keliling Samosir bersama operator resmi Pravda Holidays (WA: 0821-6155-3333).",
     },
   ];
 
@@ -120,19 +120,19 @@ export default function LocalExperiencesSection() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <span className="text-[10px] text-[#575e5b] block">Mulai dari</span>
-                    <span className="text-[15px] font-bold text-[#1a3a34]">
-                      Rp {exp.price}
+                    <span className="text-[14px] sm:text-[15px] font-bold text-[#1a3a34]">
+                      {exp.price.startsWith("Cek") ? exp.price : `Rp ${exp.price}`}
                     </span>
                   </div>
 
                   <Link
-                    href={`/pengalaman/${exp.id}`}
+                    href={`/destinasi/${exp.id}`}
                     className="px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold tracking-wider uppercase transition-colors active:scale-95 shadow-sm"
                   >
-                    Ikuti
+                    Detail
                   </Link>
                 </div>
               </div>

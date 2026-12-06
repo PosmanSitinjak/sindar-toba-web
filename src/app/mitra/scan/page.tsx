@@ -43,10 +43,10 @@ export default function MitraScanPage() {
   } | null>(null);
 
   const [currentMitra, setCurrentMitra] = useState({
-    name: "Homestay Rura Batak & Tour Samosir",
-    code: "MIT-ST-0482",
+    name: "Mitra Resmi SINDAR TOBA",
+    code: "-",
     category: "Homestay & Penginapan",
-    owner: "Mangatur Sitinjak",
+    owner: "Pengelola Usaha",
   });
 
   const [ownedListingIds, setOwnedListingIds] = useState<Set<string>>(new Set());

@@ -4,14 +4,26 @@ import React, { useState, useRef } from "react";
 import { Upload, Image as ImageIcon, Link2, RefreshCw, Check } from "lucide-react";
 
 export const PRESET_TOBA_PHOTOS = [
+  { label: "Perlu Verifikasi Foto", path: "/images/placeholders/needs-verification.svg" },
   { label: "Bukit Holbung", path: "/images/destinations/bukit-holbung.jpg" },
+  { label: "Bukit Sibea-bea", path: "/images/curated/bukit-sibea-bea.jpg" },
+  { label: "Huta Siallagan", path: "/images/curated/huta-siallagan.jpg" },
   { label: "Desa Tomok", path: "/images/destinations/desa-tomok.jpg" },
+  { label: "Taman Eden 100", path: "/images/curated/taman-eden-100.jpg" },
+  { label: "Air Terjun Efrata", path: "/images/curated/air-terjun-efrata.jpg" },
+  { label: "Air Terjun Situmurun", path: "/images/curated/air-terjun-situmurun.jpg" },
+  { label: "Geosite Sipinsur", path: "/images/curated/geosite-sipinsur.jpg" },
   { label: "Lembah Bakkara", path: "/images/destinations/lembah-bakkara.jpg" },
-  { label: "Kopi Lintong", path: "/images/destinations/kopi-lintong.jpg" },
-  { label: "Tenun Ulos", path: "/images/destinations/tenun-ulos.jpg" },
-  { label: "Bukit Tarabunga", path: "/images/destinations/bukit-tarabunga.jpg" },
   { label: "Sipiso-piso", path: "/images/destinations/sipiso-piso.jpg" },
-  { label: "Sigale-gale", path: "/images/destinations/sigale-gale.jpg" },
+  { label: "Kampung Ulos Huta Raja", path: "/images/destinations/tenun-ulos.jpg" },
+  { label: "Si Talbak Kopi Lintong", path: "/images/destinations/kopi-lintong.jpg" },
+  { label: "Desa Huta Tinggi", path: "/images/curated/huta-tinggi.jpg" },
+  { label: "Gunung Pusuk Buhit", path: "/images/curated/pusuk-buhit-color.jpg" },
+  { label: "Batikta Balige", path: "/images/curated/batikta-balige.jpg" },
+  { label: "Ecovillage Silimalombu", path: "/images/curated/ecovillage-silimalombu.jpg" },
+  { label: "Pravda Holidays Kapal", path: "/images/curated/pravda-holidays.jpg" },
+  { label: "Speedboat Lake Toba 999", path: "/images/curated/speedboat-999.jpg" },
+  { label: "Traveltoba Silangit", path: "/images/curated/traveltoba-real.jpg" },
 ];
 
 /**
@@ -107,7 +119,7 @@ export default function PhotoUploadField({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const activePreview = value || "/images/destinations/bukit-holbung.jpg";
+  const activePreview = value || "/images/placeholders/needs-verification.svg";
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -147,7 +159,7 @@ export default function PhotoUploadField({
           alt="Preview Foto Layanan"
           className="w-full h-full object-cover"
           onError={(e) => {
-            (e.currentTarget as HTMLImageElement).src = "/images/destinations/bukit-holbung.jpg";
+            (e.currentTarget as HTMLImageElement).src = "/images/placeholders/needs-verification.svg";
           }}
         />
         <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent flex items-end justify-between p-3">

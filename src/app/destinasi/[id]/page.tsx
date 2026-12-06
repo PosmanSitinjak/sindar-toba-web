@@ -7,7 +7,12 @@ import PaymentModal from "@/components/checkout/PaymentModal";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
-import { parseDestinationMeta, toWhatsappHref } from "@/lib/destinations";
+import {
+  CURATED_BY_ID,
+  CURATED_CATALOG,
+  CuratedCatalogEntry,
+} from "@/lib/curatedCatalog";
+import { curatedToDestination, parseDestinationMeta, toWhatsappHref } from "@/lib/destinations";
 import { fetchWishlistWithSync, saveWishlistWithSync } from "@/lib/userData";
 import {
   MapPin,
@@ -31,235 +36,69 @@ import {
   X,
   AlertCircle,
   Clock,
+  ExternalLink,
+  Phone,
 } from "lucide-react";
 
-// Data catalog destinasi
-const destinationsData: { [key: string]: any } = {
-  "bukit-holbung": {
-    id: "bukit-holbung",
-    title: "Bukit Holbung Samosir (Bukit Teletubbies Kaldera)",
-    badge: "Geosite UNESCO Resmi #04",
-    location: "Harian Boho, Pulau Samosir",
-    basePrice: 15000,
-    priceUnit: "/pengunjung",
-    rating: 4.9,
-    baseReviews: 1240,
-    photos: [
-      "/images/destinations/bukit-holbung.jpg",
-      "/images/destinations/bukit-tarabunga.jpg",
-    ],
-    aboutTitle: "Keajaiban Savana Kaldera di Jantung Samosir",
-    aboutP1:
-      "Bukit Holbung adalah salah satu situs bentang alam paling menakjubkan di kawasan Danau Toba. Berdiri di atas perbukitan hijau bergelombang yang telah berusia ratusan ribu tahun sejak letusan supervulkan Toba, bukit ini menyajikan sudut pandang 360 derajat ke perairan biru danau dan punggungan tebing caldera.",
-    aboutP2:
-      "Dikenal secara populer sebagai 'Bukit Teletubbies' karena lekukan rumput savananya yang lembut, tempat ini menjadi saksi sejarah migrasi suku Batak kuno yang menyeberang dari daratan utama Sumatera menuju pulau Samosir.",
-    highlights: [
-      "Trekking ramah keluarga (15-20 menit)",
-      "Panorama matahari terbit & kabut danau 360°",
-      "Spot foto berlatar Desa Meat & Pusuk Buhit",
-      "Dikelola langsung Pokdarwis Holbung Harian Boho",
-    ],
-    manager: "Dikelola oleh Pokdarwis Holbung Harian Boho",
-  },
-  "tenun-ulos-suhi-suhi": {
-    id: "tenun-ulos-suhi-suhi",
-    title: "Kampung Penenun Ulos Huta Raja Suhi-suhi",
-    badge: "Cagar Kriya Budaya UNESCO",
-    location: "Lumban Suhi-suhi Toruan, Pangururan, Samosir",
-    basePrice: 20000,
-    priceUnit: "/pengunjung",
-    rating: 4.9,
-    baseReviews: 620,
-    photos: [
-      "/images/destinations/tenun-ulos.jpg",
-      "/images/destinations/desa-tomok.jpg",
-    ],
-    aboutTitle: "Warisan Luhur Tenun Gedog Rumah Bolon Huta Raja",
-    aboutP1:
-      "Desa Huta Raja di Lumban Suhi-suhi Toruan adalah sentra pelestarian tenun kain Ulos Batak tertua yang masih mempertahankan teknik gedog tradisional tanpa mesin. Di pelataran deretan Rumah Bolon yang berjejer menghadap Danau Toba, para Inang penenun merajut benang dengan pewarna alami dari tanaman hutan kaldera.",
-    aboutP2:
-      "Wisatawan dapat belajar langsung filosofi ragam motif Ulos seperti Sadum, Ragi Hotang, dan Harungguan, serta membeli karya tenun otentik langsung dari tangan pengrajin tanpa perantara.",
-    highlights: [
-      "Workshop tenun gedog tradisional tanpa mesin",
-      "Deretan Rumah Bolon otentik menghadap danau",
-      "Koleksi motif Ulos langka dengan pewarna alami",
-      "Belanja langsung dari tangan para Inang pengrajin",
-    ],
-    manager: "Dikelola oleh Komunitas Penenun Inang Huta Raja",
-  },
-  "desa-tomok": {
-    id: "desa-tomok",
-    title: "Desa Wisata Tomok & Makam Batu Raja Sidabutar",
-    badge: "Situs Arkeologi Megalitikum",
-    location: "Tomok, Simanindo, Pulau Samosir",
-    basePrice: 25000,
-    priceUnit: "/pengunjung",
-    rating: 4.8,
-    baseReviews: 890,
-    photos: [
-      "/images/destinations/desa-tomok.jpg",
-      "/images/destinations/sigale-gale.jpg",
-    ],
-    aboutTitle: "Pusat Peradaban Megalitikum dan Sejarah Dinasti Batak",
-    aboutP1:
-      "Desa Tomok adalah gerbang utama mengenal sejarah awal peradaban masyarakat Batak Toba di Pulau Samosir. Di desa ini terdapat sarkofagus batu monolithic berusia lebih dari 450 tahun milik Raja Ompu Soribuntu Sidabutar beserta patung tari sakral Sigale-gale.",
-    aboutP2:
-      "Setiap sudut desa dipenuhi ukiran Gorga Batak bercorak merah, hitam, dan putih, menceritakan kosmologi penciptaan Benua Atas, Benua Tengah, dan Benua Bawah.",
-    highlights: [
-      "Sarkofagus batu megalitikum Raja Sidabutar (450+ thn)",
-      "Pertunjukan tari sakral boneka kayu Sigale-gale",
-      "Arsitektur ukiran Gorga Batak tiga warna kosmologi",
-      "Pusat cenderamata & museum kebudayaan Batak kuno",
-    ],
-    manager: "Dikelola oleh Lembaga Adat Kenegerian Tomok & Dinas Kebudayaan",
-  },
-  "lembah-bakkara": {
-    id: "lembah-bakkara",
-    title: "Lembah Bakkara & Mata Air Keramat Aek Sipangolu",
-    badge: "Geosite Geopark Kaldera",
-    location: "Bakti Raja, Humbang Hasundutan",
-    basePrice: 20000,
-    priceUnit: "/pengunjung",
-    rating: 4.9,
-    baseReviews: 520,
-    photos: [
-      "/images/destinations/lembah-bakkara.jpg",
-      "/images/destinations/bukit-holbung.jpg",
-    ],
-    aboutTitle: "Tanah Kelahiran Raja-Raja di Dasar Kaldera Toba",
-    aboutP1:
-      "Lembah Bakkara diapit tebing-tebing raksasa kaldera yang menjulang tinggi hingga 400 meter. Di lembah subur yang dialiri dua sungai purba ini lahir Pahlawan Nasional Raja Sisingamangaraja XII.",
-    aboutP2:
-      "Terdapat mata air jernih Aek Sipangolu yang keluar dari celah batu padas dan diyakini membawa khasiat kesegaran alami bagi siapa pun yang membasuh diri.",
-    highlights: [
-      "Lembah hijau diapit tebing megah kaldera 400m",
-      "Mata air sakral Aek Sipangolu berkhasiat alami",
-      "Jejak sejarah Istana Raja Sisingamangaraja XII",
-      "Pertemuan dua aliran sungai purba kaldera Toba",
-    ],
-    manager: "Dikelola oleh Pokdarwis Bakkara & Disparpora Humbahas",
-  },
-  "bukit-tarabunga": {
-    id: "bukit-tarabunga",
-    title: "Bukit Tarabunga Balige (Panorama Terasering Danau)",
-    badge: "Geosite UNESCO Resmi #13",
-    location: "Tampahan, Balige, Kabupaten Toba",
-    basePrice: 10000,
-    priceUnit: "/pengunjung",
-    rating: 4.8,
-    baseReviews: 410,
-    photos: [
-      "/images/destinations/bukit-tarabunga.jpg",
-      "/images/destinations/bukit-holbung.jpg",
-    ],
-    aboutTitle: "Sudut Pandang Sunset dan Terasering Sawah Kaldera Balige",
-    aboutP1:
-      "Bukit Tarabunga menyajikan panorama lengkung teluk Danau Toba bagian selatan yang berpadu dengan petak-petak persawahan terasering hijau. Dari ketinggian 1.150 mdpl, pengunjung dapat menyaksikan perahu nelayan tradisional dan pemandangan matahari terbenam yang memantul di permukaan danau.",
-    aboutP2:
-      "Terletak hanya 5 kilometer dari pusat kota Balige dan Museum Batak TB Silalahi Center, bukit ini menjadi spot favorit para fotografer lanskap dan penikmat ketenangan alam pedesaan Batak.",
-    highlights: [
-      "Panorama sunset tercantik di Teluk Balige",
-      "Lanskap terasering persawahan hijau berpadu danau",
-      "Hanya 5 km dari pusat kota & Museum TB Silalahi",
-      "Spot foto lanskap favorit para fotografer",
-    ],
-    manager: "Dikelola oleh Komunitas Sadar Wisata Tarabunga Tampahan",
-  },
-  "sipiso-piso": {
-    id: "sipiso-piso",
-    name: "Air Terjun Sipiso-piso & Tongging",
-    title: "Air Terjun Sipiso-piso & Teluk Tongging",
-    badge: "Geosite UNESCO Resmi #01",
-    location: "Merek, Kabupaten Karo",
-    basePrice: 10000,
-    priceUnit: "/pengunjung",
-    rating: 4.9,
-    baseReviews: 1850,
-    photos: [
-      "/images/destinations/sipiso-piso.jpg",
-      "/images/destinations/bukit-tarabunga.jpg",
-    ],
-    aboutTitle: "Kemegahan Air Terjun Vertikal di Bibir Kaldera Utara",
-    aboutP1:
-      "Sipiso-piso adalah air terjun vertikal tunggal setinggi 120 meter yang jatuh dari aliran sungai bawah tanah di tepi plato Karo menuju dasar kaldera Danau Toba. Aliran airnya membelah batuan piroklastik hasil letusan dahsyat gunung api purba ratusan ribu tahun lalu.",
-    aboutP2:
-      "Dari gardu pandang, pengunjung dapat menikmati panorama teluk Tongging yang memanjang hingga ke perbatasan Samosir dan Simalungun.",
-    highlights: [
-      "Air terjun vertikal tunggal 120m di bibir kaldera",
-      "Panorama gardu pandang teluk Tongging & perbukitan",
-      "Batuan piroklastik hasil letusan supervulkan purba",
-      "Jalur trekking berundak menuruni dasar air terjun",
-    ],
-    manager: "Dikelola oleh Dinas Kebudayaan & Pariwisata Kab. Karo",
-  },
-  "menara-tele": {
-    id: "menara-tele",
-    title: "Menara Pandang Tele (Punggungan Barat Kaldera)",
-    badge: "Geosite UNESCO Resmi #03",
-    location: "Harian Boho, Kabupaten Samosir",
-    basePrice: 15000,
-    priceUnit: "/pengunjung",
-    rating: 4.8,
-    baseReviews: 1420,
-    photos: [
-      "/images/destinations/bukit-holbung.jpg",
-      "/images/destinations/bukit-tarabunga.jpg",
-    ],
-    aboutTitle: "Gardu Pandang 360 Derajat di Punggung Kaldera Toba",
-    aboutP1:
-      "Menara Pandang Tele berdiri di ketinggian 1.450 mdpl pada lereng barat kaldera. Dari puncak menara 4 lantai ini terlihat seluruh tubuh Pulau Samosir yang dikepung perairan biru Danau Toba serta perbukitan pinus yang megah.",
-    aboutP2:
-      "Jalur darat Tele merupakan rute bersejarah satu-satunya yang menyambungkan daratan utama Pulau Sumatera ke Samosir melalui jembatan terusan Tano Ponggol.",
-    highlights: [
-      "Menara gardu pandang 4 lantai di punggung barat",
-      "Sudut pandang 360° seluruh perairan Danau Toba & Samosir",
-      "Jalur darat bersejarah via jembatan Tano Ponggol",
-      "Udara sejuk pegunungan pinus di 1.450 mdpl",
-    ],
-    manager: "Dikelola oleh Dinas Pariwisata Kab. Samosir",
-  },
-  "kopi-lintong-roastery": {
-    id: "kopi-lintong-roastery",
-    title: "Sentra Kopi Arabika Lintong & Cupping Room",
-    badge: "Indikasi Geografis Nasional",
-    location: "Lintongnihuta, Humbang Hasundutan",
-    basePrice: 45000,
-    priceUnit: "/porsi cupping",
-    rating: 4.9,
-    baseReviews: 310,
-    photos: [
-      "/images/destinations/kopi-lintong.jpg",
-      "/images/destinations/lembah-bakkara.jpg",
-    ],
-    aboutTitle: "Cita Rasa Kopi Arabika Specialty Dataran Tinggi Kaldera",
-    aboutP1:
-      "Kopi Lintong ditanam di dataran tinggi vulkanik berketinggian 1.400 - 1.600 mdpl di selatan Danau Toba. Diproses menggunakan metode khas 'Giling Basah' (Wet-Hulled) yang menghasilkan karakter kopi berat (full body), keasaman seimbang, dan aroma rempah-rempah tanah vulkanik yang mendunia.",
-    aboutP2:
-      "Pengunjung dapat mengikuti tur kebun kopi organik, belajar memilah biji merah matang, dan mencicipi cupping room profesional bersama roaster lokal.",
-    highlights: [
-      "Tur edukasi kebun kopi vulkanik organik 1.400 mdpl",
-      "Proses pengolahan giling basah khas Batak (wet-hulled)",
-      "Sesi cupping lab profesional bersama master roaster",
-      "Cicipi kopi specialty berindikasi geografis resmi",
-    ],
-    manager: "Dikelola oleh Koperasi Petani Kopi Organik Lintong",
-  },
-};
+function buildDetailFromCurated(item: CuratedCatalogEntry) {
+  const mapped = curatedToDestination(item);
+  return {
+    id: item.id,
+    title: item.title,
+    badge: item.badge,
+    location: item.subregion,
+    address: item.address,
+    basePrice: item.price,
+    priceDisplay: item.priceDisplay,
+    priceUnit: `/${item.priceUnit}`,
+    rating: item.rating,
+    baseReviews: item.reviews,
+    photos:
+      item.gallery && item.gallery.length > 0 ? item.gallery : [item.image],
+    aboutTitle: item.title,
+    aboutP1: item.description,
+    aboutP2: item.aboutP2 || "",
+    highlights: item.facilities,
+    manager: item.ownerOrManager,
+    hours: item.hours,
+    contact: item.contact,
+    whatsapp: item.whatsapp || "",
+    mapsUrl: item.mapsUrl,
+    photoStatus: item.photoStatus,
+    photoNote: item.photoNote,
+    dataNote: item.dataNote || "",
+    source: item.source,
+    tags: mapped.tags,
+    status: "Aktif" as const,
+  };
+}
+
+// Katalog lengkap 50 entri terkurasi PRD & riset Danau Toba
+const destinationsData: { [key: string]: any } = Object.fromEntries(
+  CURATED_CATALOG.map((item) => [item.id, buildDetailFromCurated(item)])
+);
 
 export default function DetailDestinasiPage({ params }: { params?: { id?: string } }) {
   const routeParams = useParams();
   const rawId = (routeParams?.id as string) || params?.id || "bukit-holbung";
   const destId = decodeURIComponent(rawId).toLowerCase();
 
+  const curatedAliasMap: Record<string, string> = {
+    "kopi-lintong-roastery": "sitalbak-kopi-lintong",
+    "tenun-ulos-suhi-suhi": "kampung-ulos-huta-raja",
+    "bukit-tarabunga": "bukit-holbung",
+  };
+  const resolvedDestId = curatedAliasMap[destId] || destId;
+
   const [currentDest, setCurrentDest] = useState(
-    destinationsData[destId] || destinationsData["bukit-holbung"]
+    destinationsData[resolvedDestId] || destinationsData["bukit-holbung"]
   );
 
   useEffect(() => {
-    if (destId && destinationsData[destId]) {
-      setCurrentDest(destinationsData[destId]);
+    if (resolvedDestId && destinationsData[resolvedDestId]) {
+      setCurrentDest(destinationsData[resolvedDestId]);
     }
-  }, [destId]);
+  }, [resolvedDestId]);
 
   const [activeTab, setActiveTab] = useState("tentang");
   const [ticketCount, setTicketCount] = useState(2);
@@ -275,15 +114,16 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   const [userName, setUserName] = useState<string>("Wisatawan");
 
   useEffect(() => {
-    // If available in Supabase, sync data
-    if (isSupabaseConfigured && supabase && destId) {
+    // If available in Supabase, sync dynamic overrides (status, updated photo, price)
+    if (isSupabaseConfigured && supabase && resolvedDestId) {
       supabase
         .from("destinations")
         .select("*")
-        .eq("id", destId)
+        .eq("id", resolvedDestId)
         .single()
         .then(({ data, error }) => {
           if (!error && data) {
+            const curated = CURATED_BY_ID[data.id];
             setCurrentDest((prev: any) => ({
               ...prev,
               id: data.id,
@@ -292,9 +132,20 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               priceUnit: data.price_unit ? `/${data.price_unit}` : prev.priceUnit,
               location: data.subregion || `${data.regency}, Danau Toba`,
               badge: data.category || prev.badge,
-              photos: data.image ? [data.image, ...(prev.photos || [])] : prev.photos,
+              photos: data.image
+                ? [data.image, ...(prev.photos || []).filter((p: string) => p !== data.image)]
+                : prev.photos,
               aboutP1: data.description || prev.aboutP1,
               tags: Array.isArray(data.tags) ? data.tags : prev.tags,
+              address: curated?.address || prev.address,
+              hours: curated?.hours || prev.hours,
+              contact: curated?.contact || prev.contact,
+              mapsUrl: curated?.mapsUrl || prev.mapsUrl,
+              highlights: curated?.facilities || prev.highlights,
+              manager: curated?.ownerOrManager || prev.manager,
+              photoNote: curated?.photoNote || prev.photoNote,
+              dataNote: curated?.dataNote || prev.dataNote,
+              source: curated?.source || prev.source,
               status: (data.status as "Aktif" | "Nonaktif") || prev.status || "Aktif",
             }));
           }
@@ -635,10 +486,10 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   if (addons.guide) selectedAddonsList.push("Pemandu Cerita Adat Lokal");
 
   const isNonaktif = currentDest.status === "Nonaktif";
-  const destMeta = parseDestinationMeta(currentDest.tags);
+  const destMeta = parseDestinationMeta(currentDest.tags, currentDest.photos?.[0]);
   const bookingMode = destMeta.bookingMode;
   const waHref = toWhatsappHref(
-    destMeta.whatsappNumber || (currentDest.phone ? String(currentDest.phone) : ""),
+    destMeta.whatsappNumber || (currentDest.whatsapp ? String(currentDest.whatsapp) : ""),
     `Halo pengelola ${currentDest.title}, saya melihat info di SINDAR TOBA dan ingin bertanya / memesan.`
   );
 
@@ -735,6 +586,16 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 UMKM · Order via WhatsApp
               </span>
             )}
+            {destMeta.photoStatus === "needs_verification" && (
+              <span className="px-3 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[10.5px] font-bold tracking-wider uppercase">
+                Perlu Verifikasi Foto Asli
+              </span>
+            )}
+            {destMeta.photoStatus === "location_only" && (
+              <span className="px-3 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-800 text-[10.5px] font-bold tracking-wider uppercase">
+                Foto Kawasan · Unit Dalam Verifikasi
+              </span>
+            )}
             {isNonaktif && (
               <span className="px-3 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-amber-900 text-[10.5px] font-bold tracking-wider uppercase flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5 text-amber-700" />
@@ -774,7 +635,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             <div className="md:col-span-2 h-full relative group overflow-hidden bg-slate-100">
               <img
                 src={photos[activePhotoIdx]}
-                alt="Bukit Holbung Utama"
+                alt={currentDest.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
               {/* Photo Counter Pill visible on all screens */}
@@ -902,61 +763,105 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                   </div>
                 </div>
 
-                {/* Host / Pokdarwis Profile */}
-                <div className="flex items-center gap-3.5 sm:gap-4 p-4 sm:p-5 rounded-2xl bg-[#f2ede5] border border-[#e8e2d9]">
-                  <div className="w-11 h-11 rounded-full bg-[#1a3a34] text-white flex items-center justify-center font-cinzel font-bold text-sm shrink-0">
-                    {currentDest.manager
-                      ? currentDest.manager
-                          .replace(/Dikelola oleh\s*/i, "")
-                          .split(" ")
-                          .slice(0, 2)
-                          .map((w: string) => w[0])
-                          .join("")
-                          .toUpperCase()
-                      : "ST"}
+                {/* Host / Pengelola & Info Riset Terverifikasi */}
+                <div className="p-4 sm:p-5 rounded-2xl bg-[#f2ede5] border border-[#e8e2d9] space-y-3">
+                  <div className="flex items-center gap-3.5 sm:gap-4">
+                    <div className="w-11 h-11 rounded-full bg-[#1a3a34] text-white flex items-center justify-center font-cinzel font-bold text-sm shrink-0">
+                      {currentDest.manager
+                        ? currentDest.manager
+                            .replace(/Dikelola oleh\s*/i, "")
+                            .split(" ")
+                            .slice(0, 2)
+                            .map((w: string) => w[0])
+                            .join("")
+                            .toUpperCase()
+                        : "ST"}
+                    </div>
+                    <div>
+                      <h4 className="font-semibold text-[#1a3a34] text-[13.5px] sm:text-[14px]">
+                        {currentDest.manager || "Pengelola Lokal Kawasan Danau Toba"}
+                      </h4>
+                      <p className="text-[11.5px] text-[#575e5b]">
+                        Sumber data: {currentDest.source || "Riset Lapangan & Direktori Resmi SINDAR TOBA"}
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h4 className="font-semibold text-[#1a3a34] text-[13.5px] sm:text-[14px]">
-                      {currentDest.manager || "Dikelola oleh Pokdarwis Resmi Kaldera Toba"}
-                    </h4>
-                    <p className="text-[11.5px] text-[#575e5b]">
-                      Mitra Resmi Terverifikasi SINDAR TOBA • Standar CHSE Pariwisata Bersih
-                    </p>
-                  </div>
+
+                  {(currentDest.photoNote || currentDest.dataNote || destMeta.photoStatus !== "verified") && (
+                    <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950 text-[12px] leading-relaxed flex items-start gap-2">
+                      <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+                      <div>
+                        <strong className="block font-semibold">Catatan Verifikasi Data & Foto</strong>
+                        {currentDest.photoNote && <p>{currentDest.photoNote}</p>}
+                        {currentDest.dataNote && <p className="mt-0.5">{currentDest.dataNote}</p>}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
 
-            {/* Tab: Fasilitas */}
+            {/* Tab: Fasilitas & Produk */}
             {activeTab === "fasilitas" && (
               <div className="bg-white border border-[#e8e2d9] rounded-2xl p-5 sm:p-6 space-y-4">
                 <h3 className="font-newsreader text-xl font-semibold text-[#1a3a34]">
-                  Fasilitas di Lokasi Geosite
+                  Fasilitas & Layanan yang Tersedia
                 </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3.5 text-[13px] text-[#575e5b]">
-                  <span className="flex items-center gap-2">✓ Area Parkir Mobil & Motor</span>
-                  <span className="flex items-center gap-2">✓ Toilet & Kamar Mandi Bersih</span>
-                  <span className="flex items-center gap-2">✓ Musholla & Tempat Wudhu</span>
-                  <span className="flex items-center gap-2">✓ Gazebo / Pondok Istirahat</span>
-                  <span className="flex items-center gap-2">✓ Warung Kopi & Kuliner Lokal</span>
-                  <span className="flex items-center gap-2">✓ Jalur Anak Tangga Permanen</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-[13px] text-[#575e5b]">
+                  {(currentDest.highlights && currentDest.highlights.length > 0
+                    ? currentDest.highlights
+                    : ["Informasi fasilitas detail dalam proses konfirmasi pengelola."]
+                  ).map((item: string, idx: number) => (
+                    <span key={idx} className="flex items-start gap-2">
+                      <CheckCircle2 className="w-4 h-4 text-[#c29d59] shrink-0 mt-0.5" />
+                      <span>{item}</span>
+                    </span>
+                  ))}
                 </div>
               </div>
             )}
 
             {/* Tab: Akses & Rute */}
             {activeTab === "rute" && (
-              <div className="bg-white border border-[#e8e2d9] rounded-2xl p-5 sm:p-6 space-y-3.5">
+              <div className="bg-white border border-[#e8e2d9] rounded-2xl p-5 sm:p-6 space-y-4">
                 <h3 className="font-newsreader text-xl font-semibold text-[#1a3a34]">
-                  Petunjuk Menuju Lokasi
+                  Alamat Lengkap, Jam Buka & Kontak Resmi
                 </h3>
                 <div className="space-y-3 text-[13px] text-[#575e5b] leading-relaxed">
-                  <p>
-                    <strong>Dari Bandara Internasional Silangit (DTB):</strong> Berkendara sekitar 2 jam (85 km) melalui jalur darat via Tele / Menara Pandang Tele menuju Simpang Harian Boho.
+                  <p className="flex items-start gap-2">
+                    <MapPin className="w-4 h-4 text-[#c29d59] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[#1a3a34]">Alamat:</strong>{" "}
+                      {currentDest.address || currentDest.location}
+                    </span>
                   </p>
-                  <p>
-                    <strong>Dari Pelabuhan Feri Tomok / Simanindo:</strong> Sekitar 1,5 jam perjalanan menyusuri jalan lingkar pesisir barat Pulau Samosir dengan jalan aspal mulus.
+                  <p className="flex items-start gap-2">
+                    <Clock className="w-4 h-4 text-[#c29d59] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[#1a3a34]">Jam Operasional:</strong>{" "}
+                      {currentDest.hours || "Sesuai jadwal pengelola"}
+                    </span>
                   </p>
+                  <p className="flex items-start gap-2">
+                    <Phone className="w-4 h-4 text-[#c29d59] shrink-0 mt-0.5" />
+                    <span>
+                      <strong className="text-[#1a3a34]">Kontak Pengelola:</strong>{" "}
+                      {currentDest.contact || "Belum tersedia (menantikan konfirmasi mitra)"}
+                    </span>
+                  </p>
+                  {currentDest.mapsUrl && (
+                    <div className="pt-2">
+                      <a
+                        href={currentDest.mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-xs font-semibold transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 text-[#c29d59]" />
+                        <span>Buka Lokasi di Google Maps</span>
+                      </a>
+                    </div>
+                  )}
                 </div>
               </div>
             )}
@@ -1278,10 +1183,11 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 <div className="flex items-baseline justify-between pb-4 border-b border-[#e8e2d9]">
                   <div>
                     <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">Info Tarif Masuk / Jasa</span>
-                    <span className="text-2xl sm:text-3xl font-bold font-cinzel text-[#1a3a34]">
-                      {basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Gratis / Lokasi"}
+                    <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
+                      {currentDest.priceDisplay ||
+                        (basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Gratis / Lokasi")}
                     </span>
-                    {basePrice > 0 && (
+                    {!currentDest.priceDisplay && basePrice > 0 && (
                       <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/pengunjung"}</span>
                     )}
                   </div>
@@ -1339,10 +1245,11 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 <div className="flex items-baseline justify-between pb-4 border-b border-[#e8e2d9]">
                   <div>
                     <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">Estimasi Menu / Produk</span>
-                    <span className="text-2xl sm:text-3xl font-bold font-cinzel text-[#1a3a34]">
-                      {basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Harga Variatif"}
+                    <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
+                      {currentDest.priceDisplay ||
+                        (basePrice > 0 ? `Rp ${basePrice.toLocaleString("id-ID")}` : "Harga Variatif")}
                     </span>
-                    {basePrice > 0 && (
+                    {!currentDest.priceDisplay && basePrice > 0 && (
                       <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/produk"}</span>
                     )}
                   </div>

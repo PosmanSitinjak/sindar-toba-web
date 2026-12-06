@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import { hashPassword, normalizePhone } from "@/lib/auth";
+import { CURATED_PARTNERS_SEED } from "@/lib/curatedCatalog";
 
 export interface MitraProfile {
   name: string;
@@ -54,7 +55,20 @@ export interface RegisteredMitraRecord {
 
 const PARTNERS_STORAGE_KEY = "sindar_registered_partners";
 
-export const DEFAULT_ADMIN_PARTNERS: RegisteredMitraRecord[] = [];
+export const DEFAULT_ADMIN_PARTNERS: RegisteredMitraRecord[] = CURATED_PARTNERS_SEED.map(
+  (p) => ({
+    id: p.id,
+    code: p.code,
+    businessName: p.businessName,
+    owner: p.owner,
+    regency: p.regency,
+    category: p.category,
+    dateApplied: p.dateApplied,
+    status: p.status,
+    nib: p.nib,
+    phone: p.phone,
+  })
+);
 
 export const PRESET_MITRA_LIST: MitraProfile[] = [];
 
@@ -571,18 +585,6 @@ export function isTicketOwnedByMitra(params: {
     return true;
   }
   if (org && cleanOwner.length >= 4 && org.includes(cleanOwner)) {
-    return true;
-  }
-  if (
-    mitraCode === "MIT-ST-0104" &&
-    ((destId || "").toLowerCase().includes("holbung") || org.includes("pokdarwis"))
-  ) {
-    return true;
-  }
-  if (
-    mitraCode === "MIT-ST-0482" &&
-    ((destName || "").toLowerCase().includes("rura") || org.includes("rura"))
-  ) {
     return true;
   }
   return false;

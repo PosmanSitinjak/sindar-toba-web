@@ -180,14 +180,14 @@ export default function SuperadminDashboardPage() {
   const [newSubregion, setNewSubregion] = useState("");
   const [newPrice, setNewPrice] = useState("");
   const [newPriceUnit, setNewPriceUnit] = useState("orang");
-  const [newImage, setNewImage] = useState("/images/destinations/bukit-holbung.jpg");
+  const [newImage, setNewImage] = useState("/images/placeholders/needs-verification.svg");
   const [newDescription, setNewDescription] = useState("");
   const [newBookingMode, setNewBookingMode] = useState<BookingMode>("mitra_qr");
   const [newHalalStatus, setNewHalalStatus] = useState<HalalStatus>("unspecified");
   const [newWhatsapp, setNewWhatsapp] = useState("");
   const [newMitraCode, setNewMitraCode] = useState("");
 
-  // Fetch Destinations from Supabase
+  // Fetch Destinations from Supabase (fallback to 50 curated entries if unmigrated)
   const fetchDestinationsData = async () => {
     if (!isSupabaseConfigured || !supabase) {
       setDestinations(fallbackDestinations);
@@ -199,11 +199,20 @@ export default function SuperadminDashboardPage() {
         .from("destinations")
         .select("*")
         .order("created_at", { ascending: false });
-      if (!error && Array.isArray(data)) {
-        setDestinations(data);
+      if (!error && Array.isArray(data) && data.length > 0) {
+        const hasCurated = data.some(
+          (d: any) =>
+            d.id === "homestay-amir-hakim-hariara" ||
+            d.id === "pizza-andaliman-balige" ||
+            d.id === "bukit-sibea-bea"
+        );
+        setDestinations(hasCurated ? data : fallbackDestinations);
+      } else {
+        setDestinations(fallbackDestinations);
       }
     } catch (err) {
       console.error("Error fetching destinations:", err);
+      setDestinations(fallbackDestinations);
     } finally {
       setIsLoadingDestinations(false);
     }
@@ -307,12 +316,16 @@ export default function SuperadminDashboardPage() {
       reviews: 1,
       price: rawNum,
       price_unit: newPriceUnit,
-      image: newImage || "/images/destinations/bukit-holbung.jpg",
+      image: newImage || "/images/placeholders/needs-verification.svg",
       description: newDescription.trim() || "Destinasi terkurasi SINDAR TOBA Danau Toba.",
       tags: buildDestinationTags({
         baseTags: [newCategory, newRegency],
         bookingMode: newBookingMode,
         halalStatus: newHalalStatus,
+        photoStatus:
+          !newImage || newImage.includes("needs-verification")
+            ? "needs_verification"
+            : "verified",
         whatsappNumber: newWhatsapp,
         mitraCode: newMitraCode,
       }),
@@ -324,6 +337,7 @@ export default function SuperadminDashboardPage() {
     setNewPrice("");
     setNewSubregion("");
     setNewDescription("");
+    setNewImage("/images/placeholders/needs-verification.svg");
     setNewBookingMode("mitra_qr");
     setNewHalalStatus("unspecified");
     setNewWhatsapp("");
@@ -1384,7 +1398,7 @@ export default function SuperadminDashboardPage() {
                             alt={dest.title}
                             className="w-full h-full object-cover"
                             onError={(e) => {
-                              (e.target as HTMLImageElement).src = "/images/destinations/bukit-holbung.jpg";
+                              (e.target as HTMLImageElement).src = "/images/placeholders/needs-verification.svg";
                             }}
                           />
                         </div>
@@ -2569,10 +2583,10 @@ export default function SuperadminDashboardPage() {
                     >
                       <option value="Geosite Alam">Geosite Alam</option>
                       <option value="Warisan Budaya">Warisan Budaya</option>
-                      <option value="Kriya & Tenun">Kriya & Tenun</option>
+                      <option value="Homestay & Villa">Homestay &amp; Villa</option>
+                      <option value="UMKM & Kriya">UMKM &amp; Kriya</option>
                       <option value="Kuliner Khas">Kuliner Khas</option>
-                      <option value="Homestay Tepi Danau">Homestay</option>
-                      <option value="Tur & Pemandu">Tur & Pemandu</option>
+                      <option value="Aktivitas & Transportasi">Aktivitas &amp; Transportasi</option>
                     </select>
                   </div>
 

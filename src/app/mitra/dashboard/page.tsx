@@ -62,22 +62,22 @@ export default function DashboardMitraPage() {
   const router = useRouter();
   const [isAuthChecked, setIsAuthChecked] = useState(false);
 
-  // Default business information
+  // Default neutral partner placeholder until session loads from localStorage / API
   const defaultBusiness = {
-    name: "Homestay Rura Batak & Tour Samosir",
-    owner: "Mangatur Sitinjak",
-    regency: "Kabupaten Samosir",
-    code: "MIT-ST-0482",
+    name: "Mitra Resmi SINDAR TOBA",
+    owner: "Pengelola Usaha",
+    regency: "Kawasan Danau Toba",
+    code: "-",
     category: "Homestay & Penginapan",
-    verifiedDate: "15 Januari 2024",
-    bank: "Bank Sumut",
-    accountNumber: "102.02.04.098124-1",
-    accountHolder: "Mangatur Sitinjak",
+    verifiedDate: "-",
+    bank: "-",
+    accountNumber: "-",
+    accountHolder: "-",
   };
 
   const [business, setBusiness] = useState(defaultBusiness);
 
-  // State: Balance & Listings (Reset to Rp 0 for fresh partner account)
+  // State: Balance & Listings (Populated dynamically per partner)
   const [grossReadyBalance, setGrossReadyBalance] = useState<number>(0);
   const [balance, setBalance] = useState<number>(0);
   const [withdrawHistory, setWithdrawHistory] = useState<MitraWithdrawalRecord[]>([]);
@@ -85,32 +85,10 @@ export default function DashboardMitraPage() {
   const [editOwner, setEditOwner] = useState("");
   const [editRegency, setEditRegency] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
-  const [listings, setListings] = useState<ListingItem[]>([
-    {
-      id: "LIST-01",
-      title: "Kamar Tradisional Arsitektur Rumah Bolon",
-      category: "Homestay Tepi Danau",
-      price: "Rp 350.000 / malam",
-      quota: "3 Kamar Tersedia",
-      status: "Aktif",
-      image: "/images/destinations/desa-tomok.jpg",
-    },
-    {
-      id: "LIST-02",
-      title: "Paket Tur Bersepeda Keliling Samosir & Belajar Ulos",
-      category: "Tur & Pemandu",
-      price: "Rp 150.000 / orang",
-      quota: "Maks. 8 orang / hari",
-      status: "Aktif",
-      image: "/images/destinations/tenun-ulos.jpg",
-    },
-  ]);
+  const [listings, setListings] = useState<ListingItem[]>([]);
 
   // State: Property Photo Gallery (Mitra Profile)
-  const [businessGallery, setBusinessGallery] = useState<string[]>([
-    "/images/destinations/bukit-holbung.jpg",
-    "/images/destinations/desa-tomok.jpg",
-  ]);
+  const [businessGallery, setBusinessGallery] = useState<string[]>([]);
   const [isGalleryUploading, setIsGalleryUploading] = useState(false);
 
   // State: Modals
@@ -148,9 +126,6 @@ export default function DashboardMitraPage() {
           setBusiness(parsed);
           if (typeof parsed.balance === "number") {
             setBalance(parsed.balance);
-          }
-          if (parsed.code !== "MIT-ST-0482") {
-            setListings([]);
           }
           localStorage.setItem("sindar_mitra_name", parsed.name);
           window.dispatchEvent(new Event("sindar_mitra_changed"));
