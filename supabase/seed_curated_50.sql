@@ -788,7 +788,7 @@ VALUES
     'Kabupaten Samosir',
     'Homestay & Penginapan',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Jadesta Kemenparekraf',
     '0822-4905-5138 / 0812-9148-8482'
   ),
@@ -800,7 +800,7 @@ VALUES
     'Kabupaten Samosir',
     'Homestay & Penginapan',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Jadesta Kemenparekraf',
     '0813-7562-9662'
   ),
@@ -812,7 +812,7 @@ VALUES
     'Kabupaten Samosir',
     'Homestay & Penginapan',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'ADWI Kemenparekraf',
     '0852-7059-9924'
   ),
@@ -824,7 +824,7 @@ VALUES
     'Kabupaten Toba',
     'Homestay & Penginapan',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     '300 Besar ADWI',
     '0821-6158-1172'
   ),
@@ -836,7 +836,7 @@ VALUES
     'Kabupaten Toba',
     'Destinasi Alam & Homestay',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Jadesta Kemenparekraf',
     '0852-7532-8345'
   ),
@@ -848,7 +848,7 @@ VALUES
     'Kabupaten Humbang Hasundutan',
     'Homestay & Penginapan',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Jadesta Kemenparekraf',
     '0821-6489-4791'
   ),
@@ -860,7 +860,7 @@ VALUES
     'Kabupaten Samosir',
     'UMKM & Pengrajin Asli',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Sentra UMKM Kab. Samosir',
     '0821-6881-8288'
   ),
@@ -872,7 +872,7 @@ VALUES
     'Kabupaten Samosir',
     'UMKM & Pengrajin Asli',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Sentra Tenun Samosir',
     '0822-7682-6104'
   ),
@@ -884,7 +884,7 @@ VALUES
     'Kabupaten Humbang Hasundutan',
     'UMKM & Kopi Lokal',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Koperasi Petani Lintong',
     '0852-9782-5525'
   ),
@@ -896,7 +896,7 @@ VALUES
     'Kabupaten Toba',
     'Kuliner Khas Batak',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Direktori Kemenpar',
     '0811-6260-675'
   ),
@@ -908,7 +908,7 @@ VALUES
     'Kabupaten Samosir',
     'Kuliner Khas Batak',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Direktori Kuliner Pangururan',
     '0813-8859-0638'
   ),
@@ -920,7 +920,7 @@ VALUES
     'Kabupaten Samosir',
     'Tour Guide & Aktivitas',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Pemandu Lokal Pusuk Buhit',
     '0813-7501-6861 / 0813-6110-5230'
   ),
@@ -932,7 +932,7 @@ VALUES
     'Kabupaten Samosir',
     'Sewa Kendaraan & Transportasi',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'Rental Lokal Tuktuk',
     '0823-6148-1152'
   ),
@@ -944,7 +944,7 @@ VALUES
     'Kabupaten Simalungun',
     'Kapal Wisata & Paket Tour',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'pravdaholidays.com',
     '0821-6155-3333 / 0819-3043-4446'
   ),
@@ -956,7 +956,7 @@ VALUES
     'Kabupaten Tapanuli Utara',
     'Transportasi Bandara & Mobil',
     'Data Riset Gelombang I',
-    'Kandidat Terverifikasi (Siap Onboarding)',
+    'Disetujui',
     'traveltoba.co.id',
     '0822-8776-3355'
   )

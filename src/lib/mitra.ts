@@ -425,7 +425,12 @@ export async function verifyMitraLogin(input: {
 
   const matchedRegistered = allPartners.find((p) => {
     const emailMatch = p.email && p.email.trim().toLowerCase() === cleanId;
-    const phoneMatch = normPhone.length >= 8 && p.phone && normalizePhone(p.phone) === normPhone;
+    const phoneMatch =
+      normPhone.length >= 8 &&
+      Boolean(p.phone) &&
+      String(p.phone)
+        .split(/[\/,]/)
+        .some((part) => normalizePhone(part) === normPhone);
     const codeById = p.code.toUpperCase() === cleanId.toUpperCase();
     const codeByField = cleanCode && p.code.toUpperCase() === cleanCode;
     return Boolean(emailMatch || phoneMatch || codeById || codeByField);
