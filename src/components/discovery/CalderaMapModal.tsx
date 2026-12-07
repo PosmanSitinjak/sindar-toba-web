@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import {
@@ -19,12 +19,9 @@ import {
   ShoppingBag,
   Coffee,
   Car,
-  ZoomIn,
-  ZoomOut,
-  RotateCcw,
-  Check,
   Info,
 } from "lucide-react";
+import { CURATED_BY_ID } from "@/lib/curatedCatalog";
 
 const RealCalderaMap = dynamic(() => import("./RealCalderaMap"), {
   ssr: false,
@@ -32,7 +29,7 @@ const RealCalderaMap = dynamic(() => import("./RealCalderaMap"), {
     <div className="w-full h-full flex flex-col items-center justify-center bg-[#0d1b18] text-white gap-3 select-none">
       <div className="w-10 h-10 rounded-full border-2 border-[#c29d59] border-t-transparent animate-spin" />
       <span className="text-xs text-white/80 font-medium tracking-wide">
-        Memuat Peta Satelit & Topografi Kaldera Danau Toba...
+        Memuat Peta Topografi &amp; Satelit Kaldera Danau Toba...
       </span>
     </div>
   ),
@@ -40,15 +37,15 @@ const RealCalderaMap = dynamic(() => import("./RealCalderaMap"), {
 
 export interface GeositeItem {
   id: string;
+  curatedId: string;
   name: string;
+  shortName: string;
   category: "Geosite Alam" | "Warisan Budaya" | "Kriya & Tenun" | "Kuliner & Kopi";
   regency: string;
   subregion: string;
   unescoNumber?: string;
   lat: number;
   lng: number;
-  svgX: number; // percentage in SVG (0 - 100)
-  svgY: number; // percentage in SVG (0 - 100)
   elevation: string;
   rating: number;
   reviews: number;
@@ -59,348 +56,300 @@ export interface GeositeItem {
   destinasiUrl: string;
 }
 
-export const GEOSITES_DATA: GeositeItem[] = [
+interface CalderaSiteSpec {
+  id: string;
+  curatedId: string;
+  shortName: string;
+  nameOverride?: string;
+  category: GeositeItem["category"];
+  regency: string;
+  unescoNumber?: string;
+  lat: number;
+  lng: number;
+  elevation: string;
+  highlight: string;
+}
+
+const CALDERA_SITE_SPECS: CalderaSiteSpec[] = [
   {
     id: "sipiso-piso",
-    name: "Air Terjun Sipiso-piso & Tongging",
+    curatedId: "sipiso-piso",
+    shortName: "Sipiso-piso",
     category: "Geosite Alam",
     regency: "Karo",
-    subregion: "Merek, Kabupaten Karo",
     unescoNumber: "01",
-    lat: 2.9194,
-    lng: 98.5312,
-    svgX: 28,
-    svgY: 12,
+    lat: 2.9163,
+    lng: 98.5194,
     elevation: "1.300 mdpl",
-    rating: 4.9,
-    reviews: 1850,
-    image: "/images/destinations/sipiso-piso.jpg",
-    description: "Air terjun vertikal setinggi 120m yang membelah tebing piroklastik kaldera utara menghadap teluk Tongging.",
-    highlight: "Tebing Ignimbrit Kaldera Utara Toba",
-    ticketPrice: "Rp 5.000–10.000",
-    destinasiUrl: "/destinasi/sipiso-piso",
+    highlight: "Air Terjun 120m Tebing Kaldera Utara Toba",
   },
   {
-    id: "haranggaol",
-    name: "Tao Silalahi & Pantai Silahisabungan",
+    id: "vhi-vhi-tongging",
+    curatedId: "vhi-vhi-resto-tongging",
+    shortName: "Vhi Vhi Tongging",
+    category: "Kuliner & Kopi",
+    regency: "Karo",
+    lat: 2.8935,
+    lng: 98.5262,
+    elevation: "910 mdpl",
+    highlight: "Restoran Terapung Teluk Tongging & Nila Arsik",
+  },
+  {
+    id: "tao-silalahi",
+    curatedId: "homestay-silalahi-iii-dairi",
+    shortName: "Tao Silalahi",
+    nameOverride: "Tao Silalahi & Homestay Desa Silalahi III",
     category: "Geosite Alam",
     regency: "Dairi",
-    subregion: "Silahisabungan, Kab. Dairi",
     unescoNumber: "02",
-    lat: 2.7965,
-    lng: 98.5231,
-    svgX: 38,
-    svgY: 22,
-    elevation: "920 mdpl",
-    rating: 4.8,
-    reviews: 240,
-    image: "/images/curated/tao-silalahi-dairi.jpg",
-    description: "Pesisir utara Danau Toba yang jernih dan tenang di Kabupaten Dairi, rumah bagi Desa Wisata Silalahi III & area camping tepi danau.",
-    highlight: "Tao Silalahi & Homestay Desa Silalahi III",
-    ticketPrice: "Mulai Rp 5.000",
-    destinasiUrl: "/destinasi/homestay-silalahi-iii-dairi",
+    lat: 2.8012,
+    lng: 98.5236,
+    elevation: "915 mdpl",
+    highlight: "Pesisir Utara Kaldera & Desa Wisata ADWI Dairi",
   },
   {
-    id: "menara-tele",
-    name: "Menara Pandang Tele & Punggungan Kaldera",
-    category: "Geosite Alam",
-    regency: "Samosir",
-    subregion: "Partungko Naginjang, Harian, Samosir",
-    unescoNumber: "03",
-    lat: 2.5647,
-    lng: 98.6253,
-    svgX: 22,
-    svgY: 42,
-    elevation: "1.450 mdpl",
-    rating: 4.8,
-    reviews: 1420,
-    image: "/images/curated/menara-tele.jpg",
-    description: "Titik pandang ikonik punggung barat Kaldera Danau Toba untuk melihat Pulau Samosir dan lembah Danau Toba secara menyeluruh.",
-    highlight: "Panorama Lengkap Dinding Kaldera Barat",
-    ticketPrice: "Rp 7.000–10.000",
-    destinasiUrl: "/destinasi/bukit-holbung",
+    id: "poda-coffee-dairi",
+    curatedId: "poda-coffee-dairi-chocolate",
+    shortName: "Poda Coffee",
+    category: "Kuliner & Kopi",
+    regency: "Dairi",
+    lat: 2.7503,
+    lng: 98.3114,
+    elevation: "1.060 mdpl",
+    highlight: "Roastery Kopi Sidikalang & Cokelat Artisan Dairi",
   },
   {
     id: "bukit-holbung",
-    name: "Bukit Holbung Samosir (Savana Kaldera)",
+    curatedId: "bukit-holbung",
+    shortName: "Bukit Holbung",
     category: "Geosite Alam",
     regency: "Samosir",
-    subregion: "Dolok Raja / Harian, Samosir",
-    unescoNumber: "04",
+    unescoNumber: "03",
     lat: 2.5483,
     lng: 98.6186,
-    svgX: 30,
-    svgY: 50,
     elevation: "1.200 mdpl",
-    rating: 4.9,
-    reviews: 1240,
-    image: "/images/destinations/bukit-holbung.jpg",
-    description: "Bentang savana 360° yang menghadap Danau Toba, ideal untuk trekking ringan, sunrise, sunset, dan berkemah.",
-    highlight: "Savana Kaldera & Area Camping",
-    ticketPrice: "Rp 5.000",
-    destinasiUrl: "/destinasi/bukit-holbung",
+    highlight: "Savana Kaldera 360° & Area Camping",
   },
   {
-    id: "sibea-bea",
-    name: "Bukit Sibea-bea",
+    id: "bukit-sibea-bea",
+    curatedId: "bukit-sibea-bea",
+    shortName: "Bukit Sibea-bea",
     category: "Geosite Alam",
     regency: "Samosir",
-    subregion: "Turpuk Sihotang, Harian, Samosir",
-    unescoNumber: "05",
+    unescoNumber: "04",
     lat: 2.5714,
     lng: 98.6321,
-    svgX: 28,
-    svgY: 46,
     elevation: "1.020 mdpl",
-    rating: 4.8,
-    reviews: 980,
-    image: "/images/curated/bukit-sibea-bea.jpg",
-    description: "Jalan berkelok ikonik dan destinasi wisata religi Patung Yesus Kristus menghadap bentang Danau Toba.",
-    highlight: "Jalan Kelok & Patung Yesus Sibea-bea",
-    ticketPrice: "Rp 5.000 (jalan kaki)",
-    destinasiUrl: "/destinasi/bukit-sibea-bea",
+    highlight: "Jalan Berkelok Ikonik & Wisata Religi Kaldera",
   },
   {
     id: "pusuk-buhit",
-    name: "Pusuk Buhit (Pendakian & Budaya Sianjur Mula-Mula)",
+    curatedId: "guide-pusuk-buhit-lorista",
+    shortName: "Pusuk Buhit",
+    nameOverride: "Pusuk Buhit & Jalur Budaya Sianjur Mula-Mula",
     category: "Warisan Budaya",
     regency: "Samosir",
-    subregion: "Sianjur Mula-Mula, Samosir",
-    unescoNumber: "06",
+    unescoNumber: "05",
     lat: 2.5975,
     lng: 98.6538,
-    svgX: 36,
-    svgY: 43,
     elevation: "1.972 mdpl",
-    rating: 4.9,
-    reviews: 860,
-    image: "/images/curated/pusuk-buhit-color.jpg",
-    description: "Gunung sakral dalam sejarah masyarakat Batak yang dapat didaki bersama pemandu lokal (Lorista Limbong & Manogu Sinaga).",
-    highlight: "Puncak Pusuk Buhit & Edukasi Huta Tinggi",
-    ticketPrice: "Pos Rp 2rb–5rb",
-    destinasiUrl: "/destinasi/guide-pusuk-buhit-lorista",
+    highlight: "Puncak Sakral Pusuk Buhit & Pendampingan Pemandu Lokal",
   },
   {
-    id: "aek-rangat",
-    name: "Pemandian Air Panas Aek Rangat & Air Terjun Efrata",
+    id: "air-terjun-efrata",
+    curatedId: "air-terjun-efrata",
+    shortName: "Air Terjun Efrata",
     category: "Geosite Alam",
     regency: "Samosir",
-    subregion: "Pangururan & Harian, Samosir",
-    unescoNumber: "07",
-    lat: 2.6087,
-    lng: 98.6754,
-    svgX: 40,
-    svgY: 44,
-    elevation: "950 mdpl",
-    rating: 4.8,
-    reviews: 940,
-    image: "/images/curated/aek-rangat.jpg",
-    description: "Sumber air panas belerang vulkanik di lereng Pusuk Buhit dan Air Terjun Efrata yang asri di Sosor Dolok.",
-    highlight: "Mata Air Belerang & Air Terjun Efrata",
-    ticketPrice: "Rp 7.000–10.000",
-    destinasiUrl: "/destinasi/air-terjun-efrata",
+    unescoNumber: "06",
+    lat: 2.5892,
+    lng: 98.6788,
+    elevation: "1.080 mdpl",
+    highlight: "Air Terjun Bertirai Lebar di Sosor Dolok Harian",
   },
   {
-    id: "tenun-ulos-suhi-suhi",
-    name: "Kampung Ulos Huta Raja (Lumban Suhi-Suhi)",
+    id: "tepi-coffee-pangururan",
+    curatedId: "tepi-coffee-pangururan",
+    shortName: "Tepi Coffee",
+    category: "Kuliner & Kopi",
+    regency: "Samosir",
+    lat: 2.6062,
+    lng: 98.6989,
+    elevation: "908 mdpl",
+    highlight: "Kafe Spesialti & Pastry Dekat Waterfront Pangururan",
+  },
+  {
+    id: "kampung-ulos-huta-raja",
+    curatedId: "kampung-ulos-huta-raja",
+    shortName: "Ulos Huta Raja",
     category: "Kriya & Tenun",
     regency: "Samosir",
-    subregion: "Lumban Suhi-Suhi Toruan, Pangururan",
-    unescoNumber: "08",
-    lat: 2.6289,
-    lng: 98.6942,
-    svgX: 43,
-    svgY: 38,
+    unescoNumber: "07",
+    lat: 2.6347,
+    lng: 98.6952,
     elevation: "910 mdpl",
-    rating: 4.9,
-    reviews: 620,
-    image: "/images/destinations/tenun-ulos.jpg",
-    description: "Desa adat berderet Rumah Bolon tempat pengrajin lokal menenun Ulos Ragidup, Sibolang, dan selendang dengan teknik gedogan.",
-    highlight: "Tenun Gedogan Tradisional & Rumah Bolon",
-    ticketPrice: "Suvenir mulai Rp 75rb",
-    destinasiUrl: "/destinasi/kampung-ulos-huta-raja",
+    highlight: "Sentra Tenun Gedogan Ulos & Deretan Rumah Bolon",
   },
   {
-    id: "parbaba",
-    name: "Pantai Pasir Putih Parbaba & Watersport BoatRia",
+    id: "pantai-parbaba",
+    curatedId: "boatria-kayak-sup",
+    shortName: "Pantai Parbaba",
+    nameOverride: "Pantai Pasir Putih Parbaba & Watersport BoatRia",
     category: "Geosite Alam",
     regency: "Samosir",
-    subregion: "Pangururan, Samosir",
-    unescoNumber: "09",
-    lat: 2.6341,
-    lng: 98.7189,
-    svgX: 48,
-    svgY: 36,
+    unescoNumber: "08",
+    lat: 2.6602,
+    lng: 98.7165,
     elevation: "905 mdpl",
-    rating: 4.8,
-    reviews: 780,
-    image: "/images/curated/pantai-parbaba.jpg",
-    description: "Pantai pasir putih tepi danau yang ramai aktivitas kayak, SUP, dan banana boat dari BoatRia.",
-    highlight: "Kayak, SUP & Banana Boat Danau",
-    ticketPrice: "Kayak Rp 100rb–150rb",
-    destinasiUrl: "/destinasi/boatria-kayak-sup",
+    highlight: "Pantai Pasir Putih & Aktivitas Kayak / SUP Danau Toba",
   },
   {
     id: "huta-siallagan",
-    name: "Huta Siallagan (Batu Persidangan Ambarita)",
+    curatedId: "huta-siallagan",
+    shortName: "Huta Siallagan",
     category: "Warisan Budaya",
     regency: "Samosir",
-    subregion: "Ambarita, Simanindo, Samosir",
-    unescoNumber: "10",
+    unescoNumber: "09",
     lat: 2.6792,
     lng: 98.8354,
-    svgX: 58,
-    svgY: 42,
     elevation: "910 mdpl",
-    rating: 4.9,
-    reviews: 1350,
-    image: "/images/curated/huta-siallagan.jpg",
-    description: "Kompleks perkampungan megalitikum dengan Rumah Bolon asli serta meja dan kursi batu persidangan purba.",
-    highlight: "Kursi Sidang Batu Megalitikum",
-    ticketPrice: "Rp 5.000–10.000",
-    destinasiUrl: "/destinasi/huta-siallagan",
+    highlight: "Situs Megalitikum Kursi Batu Persidangan Ambarita",
   },
   {
     id: "desa-tomok",
-    name: "Desa Wisata Tomok & Makam Raja Sidabutar",
+    curatedId: "desa-tomok",
+    shortName: "Desa Tomok",
     category: "Warisan Budaya",
     regency: "Samosir",
-    subregion: "Tomok, Simanindo, Samosir",
-    unescoNumber: "11",
+    unescoNumber: "10",
     lat: 2.6588,
     lng: 98.8654,
-    svgX: 62,
-    svgY: 48,
     elevation: "915 mdpl",
-    rating: 4.8,
-    reviews: 890,
-    image: "/images/destinations/desa-tomok.jpg",
-    description: "Makam batu sarkofagus Raja Sidabutar, pertunjukan budaya Patung Sigale-gale, dan rental motor Pelabuhan Tomok (Sidabutar Rental).",
-    highlight: "Sarkofagus Raja Sidabutar & Sigale-gale",
-    ticketPrice: "Gratis–Rp 20.000",
-    destinasiUrl: "/destinasi/desa-tomok",
+    highlight: "Makam Batu Raja Sidabutar & Tari Sigale-gale",
   },
   {
-    id: "parapat",
-    name: "Taman Eden 100 & Air Terjun Situmurun (Lumban Julu)",
+    id: "desa-sigapiton",
+    curatedId: "homestay-sigapiton-toba",
+    shortName: "Desa Sigapiton",
+    category: "Geosite Alam",
+    regency: "Simalungun",
+    unescoNumber: "11",
+    lat: 2.6164,
+    lng: 98.9188,
+    elevation: "912 mdpl",
+    highlight: "Lembah Hijau Kaldera Ajibata & Homestay Warga",
+  },
+  {
+    id: "taman-eden-100",
+    curatedId: "taman-eden-100",
+    shortName: "Taman Eden 100",
     category: "Geosite Alam",
     regency: "Toba",
-    subregion: "Lumban Julu, Kab. Toba",
     unescoNumber: "12",
-    lat: 2.5482,
-    lng: 99.0124,
-    svgX: 74,
-    svgY: 56,
-    elevation: "1.100 mdpl",
-    rating: 4.9,
-    reviews: 670,
-    image: "/images/curated/air-terjun-situmurun.jpg",
-    description: "Kawasan ekowisata hutan konservasi Taman Eden 100 dan Air Terjun 7 Tingkat Situmurun yang jatuh langsung ke Danau Toba.",
-    highlight: "Taman Eden 100 & Air Terjun Situmurun",
-    ticketPrice: "Rp 10.000–15.000",
-    destinasiUrl: "/destinasi/taman-eden-100",
+    lat: 2.5679,
+    lng: 99.0185,
+    elevation: "1.150 mdpl",
+    highlight: "Hutan Konservasi Flora Endemik & Air Terjun 7 Tingkat",
   },
   {
-    id: "bukit-tarabunga",
-    name: "Kawasan Balige: Batikta, BOAN, Pizza Andaliman & TB Silalahi",
+    id: "pizza-andaliman-balige",
+    curatedId: "pizza-andaliman-balige",
+    shortName: "Pizza Andaliman",
     category: "Kuliner & Kopi",
     regency: "Toba",
-    subregion: "Balige, Kabupaten Toba",
     unescoNumber: "13",
     lat: 2.3338,
     lng: 99.0645,
-    svgX: 72,
-    svgY: 72,
     elevation: "930 mdpl",
-    rating: 4.9,
-    reviews: 410,
-    image: "/images/curated/tb-silalahi-balige.jpg",
-    description: "Koridor UMKM & kuliner unggulan Balige: Pizza Andaliman, Hutanta Coffee, Batikta Gorga, BOAN Oleh-Oleh, dan RM Panca.",
-    highlight: "Pusat Kuliner & Oleh-Oleh Balige",
-    ticketPrice: "Rp 15.000–65.000",
-    destinasiUrl: "/destinasi/pizza-andaliman-balige",
+    highlight: "Pionir Kuliner Fusi Rempah Andaliman Khas Balige",
   },
   {
-    id: "desa-meat",
-    name: "Desa Wisata Meat & Desa Sigapiton",
+    id: "batikta-balige",
+    curatedId: "batikta-balige",
+    shortName: "Batikta Balige",
     category: "Kriya & Tenun",
     regency: "Toba",
-    subregion: "Tampahan & Ajibata, Toba",
-    unescoNumber: "14",
-    lat: 2.3418,
-    lng: 99.021,
-    svgX: 68,
-    svgY: 76,
-    elevation: "920 mdpl",
-    rating: 4.8,
-    reviews: 380,
-    image: "/images/curated/desa-sigapiton.jpg",
-    description: "Desa wisata ADWI pesisir Danau Toba dengan homestay warga terkurasi (Hasian Homestay Meat & Homestay Desa Sigapiton).",
-    highlight: "Homestay Desa Wisata ADWI",
-    ticketPrice: "Mulai Rp 150.000/mlm",
-    destinasiUrl: "/destinasi/homestay-sigapiton-toba",
+    lat: 2.3264,
+    lng: 99.0488,
+    elevation: "935 mdpl",
+    highlight: "Batik Motif Gorga Toba & Galeri Oleh-Oleh BOAN",
   },
   {
-    id: "sipinsur",
-    name: "Geosite Sipinsur (Hutan Pinus Kaldera)",
+    id: "geosite-sipinsur",
+    curatedId: "geosite-sipinsur",
+    shortName: "Geosite Sipinsur",
     category: "Geosite Alam",
     regency: "Humbang Hasundutan",
-    subregion: "Pearung, Paranginan, Humbahas",
-    unescoNumber: "15",
+    unescoNumber: "14",
     lat: 2.2536,
     lng: 98.9102,
-    svgX: 49,
-    svgY: 82,
     elevation: "1.213 mdpl",
-    rating: 4.9,
-    reviews: 1530,
-    image: "/images/curated/geosite-sipinsur.jpg",
-    description: "Taman hutan pinus UNESCO Global Geopark di Paranginan yang menghadap langsung ke Pulau Sibandang dan kaldera selatan.",
-    highlight: "Sudut Pandang Pulau Sibandang",
-    ticketPrice: "Rp 1.000–5.000",
-    destinasiUrl: "/destinasi/geosite-sipinsur",
+    highlight: "Taman Hutan Pinus Menghadap Pulau Sibandang",
   },
   {
-    id: "kopi-lintong-roastery",
-    name: "Si Talbak Coffee — Koperasi Kopi Lintong Humbahas",
+    id: "sitalbak-kopi-lintong",
+    curatedId: "sitalbak-kopi-lintong",
+    shortName: "Si Talbak Kopi",
     category: "Kuliner & Kopi",
     regency: "Humbang Hasundutan",
-    subregion: "Humbang Hasundutan (±40 mnt Silangit)",
-    unescoNumber: "16",
+    unescoNumber: "15",
     lat: 2.2472,
     lng: 98.8789,
-    svgX: 44,
-    svgY: 90,
     elevation: "1.400 mdpl",
-    rating: 4.9,
-    reviews: 310,
-    image: "/images/destinations/kopi-lintong.jpg",
-    description: "Kedai seduh dan unit pengolahan kopi Arabika Lintong kemasan 250g–1kg milik Koperasi Kopi Lintong Humbahas.",
-    highlight: "Kopi Arabika Lintong Asli Koperasi",
-    ticketPrice: "Rp 35.000–75.000+",
-    destinasiUrl: "/destinasi/sitalbak-kopi-lintong",
+    highlight: "Koperasi Kopi Arabika Lintong Humbang Hasundutan",
   },
   {
     id: "lembah-bakkara",
-    name: "Lembah Bakkara & Aek Sipangolu",
+    curatedId: "lembah-bakkara",
+    shortName: "Lembah Bakkara",
     category: "Warisan Budaya",
     regency: "Humbang Hasundutan",
-    subregion: "Simangulampe, Baktiraja, Humbahas",
-    unescoNumber: "17",
+    unescoNumber: "16",
     lat: 2.2798,
     lng: 98.7981,
-    svgX: 35,
-    svgY: 82,
     elevation: "930 mdpl",
-    rating: 4.9,
-    reviews: 520,
-    image: "/images/destinations/lembah-bakkara.jpg",
-    description: "Lembah sejarah kelahiran Raja Sisingamangaraja XII dan sumber mata air alami jernih Aek Sipangolu.",
-    highlight: "Mata Air Aek Sipangolu & Sejarah Baktiraja",
-    ticketPrice: "Gratis (parkir)",
-    destinasiUrl: "/destinasi/lembah-bakkara",
+    highlight: "Lembah Sejarah Baktiraja & Mata Air Aek Sipangolu",
+  },
+  {
+    id: "dame-ulos-tarutung",
+    curatedId: "dame-ulos-tarutung",
+    shortName: "Dame Ulos",
+    category: "Kriya & Tenun",
+    regency: "Tapanuli Utara",
+    lat: 2.0221,
+    lng: 98.9694,
+    elevation: "990 mdpl",
+    highlight: "Galeri Tenun Tangan Ulos Silindung Binaan KKI BI",
   },
 ];
+
+function buildGeositesFromCatalog(): GeositeItem[] {
+  return CALDERA_SITE_SPECS.map((spec) => {
+    const entry = CURATED_BY_ID[spec.curatedId];
+    return {
+      id: spec.id,
+      curatedId: spec.curatedId,
+      shortName: spec.shortName,
+      name: spec.nameOverride || entry?.title || spec.shortName,
+      category: spec.category,
+      regency: spec.regency,
+      subregion: entry?.subregion || spec.regency,
+      unescoNumber: spec.unescoNumber,
+      lat: spec.lat,
+      lng: spec.lng,
+      elevation: spec.elevation,
+      rating: entry?.rating ?? 4.8,
+      reviews: entry?.reviews ?? 25,
+      image: entry?.image || "/images/curated/danau-toba-kaldera.jpg",
+      description: entry?.description || spec.highlight,
+      highlight: spec.highlight,
+      ticketPrice: entry?.priceDisplay || "Lihat detail di web",
+      destinasiUrl: `/destinasi/${spec.curatedId}`,
+    };
+  });
+}
+
+export const GEOSITES_DATA: GeositeItem[] = buildGeositesFromCatalog();
 
 export const CALDERA_ROUTES = [
   {
@@ -414,8 +363,7 @@ export const CALDERA_ROUTES = [
       { name: "Desa Tomok & Sidabutar Rental", type: "Sejarah & Sewa Motor" },
       { name: "Huta Siallagan (Ambarita)", type: "Situs Batu Persidangan" },
       { name: "Kampung Ulos Huta Raja", type: "Tenun Gedogan Tradisional" },
-      { name: "Desa Wisata Huta Tinggi & Aek Rangat", type: "Edukasi Dali ni Horbo" },
-      { name: "Bukit Sibea-bea, Efrata & Bukit Holbung", type: "Panorama & Sunset Savana" },
+      { name: "Bukit Sibea-bea, Efrata & Holbung", type: "Panorama & Sunset Savana" },
     ],
     tips: "Dapat ditempuh dengan motor harian dari Sidabutar Rental (Tomok) atau Annas Rental (Tuktuk), lalu menginap di Hariara Pohan.",
   },
@@ -428,15 +376,15 @@ export const CALDERA_ROUTES = [
     theme: "Air Terjun Kaldera, Tao Silalahi & Pendakian",
     stops: [
       { name: "Air Terjun Sipiso-piso & Vhi Vhi Resto", type: "Kaldera Utara Tongging" },
-      { name: "Desa Wisata Silalahi III (Tao Silalahi)", type: "Homestay & Camping Tepi Danau" },
-      { name: "Menara Pandang Tele & Pusuk Buhit", type: "Trekking bersama Guide Lokal" },
-      { name: "Lembah Bakkara & Aek Sipangolu", type: "Mata Air & Sejarah Batak" },
+      { name: "Desa Wisata Silalahi III (Tao Silalahi)", type: "Homestay Tepi Danau" },
+      { name: "Pusuk Buhit (Guide Lokal Terkurasi)", type: "Trekking & Sejarah Batak" },
+      { name: "Lembah Bakkara & Aek Sipangolu", type: "Mata Air & Sejarah Baktiraja" },
     ],
-    tips: "Siapkan kondisi kendaraan prima untuk jalur berkelok Tongging–Tele dan pesan pemandu pendakian Pusuk Buhit langsung lewat SINDAR TOBA.",
+    tips: "Siapkan kendaraan prima untuk jalur berkelok Tongging–Tele dan reservasi pemandu Pusuk Buhit langsung di web SINDAR TOBA.",
   },
   {
     id: "rute-selatan",
-    title: "Jalur Selatan: Silangit, Kopi Lintong & Balige UMKM",
+    title: "Jalur Selatan: Sipinsur, Kopi Lintong & Balige UMKM",
     duration: "1 Hari (6 Jam)",
     badge: "Kopi, Tenun & Kuliner",
     distance: "95 km",
@@ -447,7 +395,7 @@ export const CALDERA_ROUTES = [
       { name: "Desa Wisata Meat (Hasian Homestay)", type: "Pesisir Tenun Ulos" },
       { name: "Pizza Andaliman, Batikta & BOAN Balige", type: "Kuliner & Oleh-Oleh Terkurasi" },
     ],
-    tips: "Rute ideal di hari kepulangan sebelum menuju Bandara Silangit bersama layanan antar-jemput Traveltoba.",
+    tips: "Rute ideal di hari kepulangan menuju Bandara Silangit bersama layanan antar-jemput Traveltoba yang bisa dipesan lewat web.",
   },
 ];
 
@@ -468,9 +416,13 @@ export default function CalderaMapModal({
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedGeosite, setSelectedGeosite] = useState<GeositeItem | null>(() => {
     if (initialGeositeId) {
-      return GEOSITES_DATA.find((g) => g.id === initialGeositeId) || GEOSITES_DATA[3]; // default Holbung
+      return (
+        GEOSITES_DATA.find(
+          (g) => g.id === initialGeositeId || g.curatedId === initialGeositeId
+        ) || GEOSITES_DATA[4]
+      );
     }
-    return GEOSITES_DATA[3]; // Bukit Holbung
+    return GEOSITES_DATA[4]; // Bukit Holbung default
   });
 
   const categories = [
@@ -488,10 +440,12 @@ export default function CalderaMapModal({
     "Humbang Hasundutan",
     "Simalungun",
     "Karo",
+    "Dairi",
+    "Tapanuli Utara",
   ];
 
-  // Filtered Geosites
   const filteredGeosites = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return GEOSITES_DATA.filter((item) => {
       const matchCategory =
         selectedCategory === "Semua" || item.category === selectedCategory;
@@ -499,12 +453,25 @@ export default function CalderaMapModal({
         selectedRegency === "Semua Kabupaten" ||
         item.regency.toLowerCase().includes(selectedRegency.toLowerCase());
       const matchSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.subregion.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.highlight.toLowerCase().includes(searchQuery.toLowerCase());
+        !q ||
+        item.name.toLowerCase().includes(q) ||
+        item.subregion.toLowerCase().includes(q) ||
+        item.regency.toLowerCase().includes(q) ||
+        item.highlight.toLowerCase().includes(q);
       return matchCategory && matchRegency && matchSearch;
     });
   }, [selectedCategory, selectedRegency, searchQuery]);
+
+  // Keep selectedGeosite synced with active filters
+  useEffect(() => {
+    if (filteredGeosites.length === 0) {
+      setSelectedGeosite(null);
+      return;
+    }
+    if (!selectedGeosite || !filteredGeosites.some((g) => g.id === selectedGeosite.id)) {
+      setSelectedGeosite(filteredGeosites[0]);
+    }
+  }, [filteredGeosites, selectedGeosite]);
 
   if (!isOpen) return null;
 
@@ -523,87 +490,92 @@ export default function CalderaMapModal({
     }
   };
 
-  const getPinColor = (category: string, isSelected: boolean) => {
-    if (isSelected) return "bg-[#c29d59] text-[#1a3a34] ring-4 ring-[#c29d59]/50 scale-125 z-30 shadow-lg";
-    switch (category) {
-      case "Geosite Alam":
-        return "bg-emerald-600 text-white hover:bg-emerald-500 hover:scale-110";
-      case "Warisan Budaya":
-        return "bg-amber-600 text-white hover:bg-amber-500 hover:scale-110";
-      case "Kriya & Tenun":
-        return "bg-rose-600 text-white hover:bg-rose-500 hover:scale-110";
-      case "Kuliner & Kopi":
-        return "bg-orange-600 text-white hover:bg-orange-500 hover:scale-110";
-      default:
-        return "bg-[#1a3a34] text-white hover:bg-[#254e46]";
-    }
+  const resetFilters = () => {
+    setSelectedCategory("Semua");
+    setSelectedRegency("Semua Kabupaten");
+    setSearchQuery("");
   };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 md:p-6 bg-black/80 backdrop-blur-md animate-fadeIn">
       <div className="bg-[#122421] border border-[#c29d59]/30 text-white w-full max-w-6xl h-[92vh] max-h-[880px] rounded-2xl sm:rounded-3xl shadow-2xl flex flex-col overflow-hidden relative">
         {/* Top Header Bar */}
-        <div className="bg-[#1a3a34] border-b border-[#c29d59]/20 px-4 sm:px-6 py-3.5 sm:py-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#c29d59]/15 border border-[#c29d59]/40 flex items-center justify-center text-[#c29d59]">
-              <Compass className="w-5 h-5 animate-spin-slow" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="font-newsreader text-lg sm:text-xl font-medium text-white tracking-wide">
-                  Peta Digital Kaldera Danau Toba
-                </h2>
-                <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold bg-[#c29d59]/20 border border-[#c29d59]/40 text-[#c29d59] uppercase tracking-wider">
-                  UNESCO Global Geopark
-                </span>
+        <div className="bg-[#1a3a34] border-b border-[#c29d59]/20 px-4 sm:px-6 py-3 sm:py-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 rounded-xl bg-[#c29d59]/15 border border-[#c29d59]/40 flex items-center justify-center text-[#c29d59] shrink-0">
+                <Compass className="w-5 h-5 animate-spin-slow" />
               </div>
-              <p className="text-[11.5px] sm:text-[12px] text-white/70">
-                16 Geosite Resmi Kaldera & Sentra UMKM 8 Kabupaten Sekeliling Danau
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="font-newsreader text-base sm:text-xl font-medium text-white tracking-wide whitespace-nowrap">
+                    Peta Digital Kaldera Danau Toba
+                  </h2>
+                  <span className="hidden sm:inline-block px-2 py-0.5 rounded-full text-[9.5px] font-semibold bg-[#c29d59]/20 border border-[#c29d59]/40 text-[#c29d59] uppercase tracking-wider whitespace-nowrap">
+                    UNESCO Global Geopark
+                  </span>
+                </div>
+                <p className="text-[11px] sm:text-[12px] text-white/70 truncate">
+                  {GEOSITES_DATA.length} Titik Kaldera &amp; Sentra UMKM Terkurasi · 7 Kabupaten Sekeliling Danau
+                </p>
+              </div>
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              className="lg:hidden w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
+              title="Tutup Peta"
+            >
+              <X className="w-5 h-5" />
+            </button>
           </div>
 
-          {/* Mode Switch Tabs & Close Button */}
-          <div className="flex items-center gap-2 self-end sm:self-auto w-full sm:w-auto justify-between sm:justify-end">
-            <div className="flex items-center bg-black/40 p-1 rounded-xl border border-white/10 text-[11px] sm:text-[12px]">
+          {/* Mode Switch Tabs & Desktop Close */}
+          <div className="flex items-center justify-between lg:justify-end gap-2">
+            <div className="flex items-center bg-black/40 p-1 rounded-xl border border-white/10 text-[11px] sm:text-[12px] overflow-x-auto no-scrollbar">
               <button
+                type="button"
                 onClick={() => setActiveTab("map")}
-                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "map"
                     ? "bg-[#c29d59] text-[#1a3a34] shadow-sm font-semibold"
-                    : "text-white/70 hover:text-white"
+                    : "text-white/75 hover:text-white"
                 }`}
               >
-                <Compass className="w-3.5 h-3.5" />
+                <Compass className="w-3.5 h-3.5 shrink-0" />
                 <span>Peta Interaktif</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab("list")}
-                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "list"
                     ? "bg-[#c29d59] text-[#1a3a34] shadow-sm font-semibold"
-                    : "text-white/70 hover:text-white"
+                    : "text-white/75 hover:text-white"
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-3.5 h-3.5 shrink-0" />
                 <span>Katalog ({filteredGeosites.length})</span>
               </button>
               <button
+                type="button"
                 onClick={() => setActiveTab("routes")}
-                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 ${
+                className={`px-3 py-1.5 rounded-lg transition-all font-medium flex items-center gap-1.5 whitespace-nowrap ${
                   activeTab === "routes"
                     ? "bg-[#c29d59] text-[#1a3a34] shadow-sm font-semibold"
-                    : "text-white/70 hover:text-white"
+                    : "text-white/75 hover:text-white"
                 }`}
               >
-                <Car className="w-3.5 h-3.5" />
+                <Car className="w-3.5 h-3.5 shrink-0" />
                 <span>Rute Rekomendasi</span>
               </button>
             </div>
 
             <button
+              type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 flex items-center justify-center text-white/80 hover:text-white transition-colors"
+              className="hidden lg:flex w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 items-center justify-center text-white/80 hover:text-white transition-colors shrink-0"
               title="Tutup Peta"
             >
               <X className="w-5 h-5" />
@@ -613,13 +585,14 @@ export default function CalderaMapModal({
 
         {/* Filter & Search Ribbon */}
         <div className="bg-[#152e2a] border-b border-white/10 px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[12px] shrink-0">
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
-            <span className="text-white/50 text-[11px] uppercase tracking-wider font-semibold mr-1 flex items-center gap-1">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-0.5">
+            <span className="text-white/50 text-[11px] uppercase tracking-wider font-semibold mr-1 flex items-center gap-1 shrink-0">
               <Filter className="w-3 h-3 text-[#c29d59]" /> Filter:
             </span>
             {categories.map((cat) => (
               <button
                 key={cat}
+                type="button"
                 onClick={() => setSelectedCategory(cat)}
                 className={`px-3 py-1 rounded-full text-[11px] font-medium whitespace-nowrap transition-all ${
                   selectedCategory === cat
@@ -633,7 +606,7 @@ export default function CalderaMapModal({
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            <div className="relative flex-grow sm:w-48">
+            <div className="relative flex-grow sm:w-52">
               <Search className="w-3.5 h-3.5 text-white/50 absolute left-2.5 top-1/2 -translate-y-1/2" />
               <input
                 type="text"
@@ -662,8 +635,8 @@ export default function CalderaMapModal({
         <div className="flex-1 relative overflow-hidden bg-[#0d1b18]">
           {activeTab === "map" && (
             <div className="w-full h-full relative flex flex-col md:flex-row overflow-hidden">
-              {/* Real GIS Interactive Map Canvas (Leaflet OpenStreetMap / Esri Satellite) */}
-              <div className="flex-1 h-full relative overflow-hidden">
+              {/* Real GIS Interactive Map Canvas */}
+              <div className="flex-1 min-h-[260px] h-full relative overflow-hidden">
                 <RealCalderaMap
                   geosites={filteredGeosites}
                   selectedGeosite={selectedGeosite}
@@ -671,11 +644,10 @@ export default function CalderaMapModal({
                 />
               </div>
 
-              {/* Selected Geosite Interactive Detail Panel (Side/Bottom) */}
-              {selectedGeosite && (
-                <div className="w-full md:w-80 lg:w-96 bg-[#152e2a] border-t md:border-t-0 md:border-l border-[#c29d59]/30 p-4 sm:p-5 flex flex-col justify-between overflow-y-auto shrink-0 z-20 shadow-2xl">
+              {/* Selected Geosite Interactive Detail Panel */}
+              {selectedGeosite ? (
+                <div className="w-full md:w-80 lg:w-96 bg-[#152e2a] border-t md:border-t-0 md:border-l border-[#c29d59]/30 p-4 sm:p-5 flex flex-col justify-between overflow-y-auto shrink-0 z-20 shadow-2xl max-h-[46vh] md:max-h-full">
                   <div>
-                    {/* Header Badges */}
                     <div className="flex items-center justify-between gap-2 mb-2.5">
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-[#c29d59]/20 border border-[#c29d59]/50 text-[#c29d59] uppercase tracking-wider flex items-center gap-1">
                         {getCategoryIcon(selectedGeosite.category)}
@@ -688,26 +660,26 @@ export default function CalderaMapModal({
                       )}
                     </div>
 
-                    {/* Image Thumbnail */}
-                    <div className="relative h-36 sm:h-40 w-full rounded-xl overflow-hidden mb-3 border border-white/10">
+                    <div className="relative h-32 sm:h-36 w-full rounded-xl overflow-hidden mb-3 border border-white/10 bg-black/30">
                       <img
                         src={selectedGeosite.image}
                         alt={selectedGeosite.name}
                         className="w-full h-full object-cover"
                       />
                       <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent" />
-                      <div className="absolute bottom-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/60 backdrop-blur-sm text-white text-[11px]">
+                      <div className="absolute bottom-2 left-2 flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/65 backdrop-blur-sm text-white text-[11px]">
                         <Star className="w-3 h-3 fill-[#c29d59] text-[#c29d59]" />
                         <span className="font-semibold">{selectedGeosite.rating}</span>
-                        <span className="text-white/60 text-[10px]">({selectedGeosite.reviews} ulasan)</span>
+                        <span className="text-white/65 text-[10px]">
+                          ({selectedGeosite.reviews} ulasan)
+                        </span>
                       </div>
-                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#1a3a34]/80 backdrop-blur-sm text-[#c29d59] text-[10.5px] font-medium border border-[#c29d59]/30">
+                      <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#1a3a34]/85 backdrop-blur-sm text-[#c29d59] text-[10.5px] font-medium border border-[#c29d59]/30">
                         {selectedGeosite.elevation}
                       </div>
                     </div>
 
-                    {/* Title & Location */}
-                    <h3 className="font-newsreader text-lg sm:text-xl font-medium text-white mb-1 leading-snug">
+                    <h3 className="font-newsreader text-lg font-medium text-white mb-1 leading-snug">
                       {selectedGeosite.name}
                     </h3>
                     <div className="flex items-center gap-1 text-[11.5px] text-[#c29d59] mb-2.5">
@@ -715,44 +687,44 @@ export default function CalderaMapModal({
                       <span>{selectedGeosite.subregion}</span>
                     </div>
 
-                    {/* Highlight Box */}
-                    <div className="bg-black/30 border border-white/10 rounded-xl p-2.5 mb-3 text-[11.5px]">
+                    <div className="bg-black/30 border border-white/10 rounded-xl p-2.5 mb-2.5 text-[11.5px]">
                       <span className="text-[#c29d59] font-semibold block text-[10px] uppercase tracking-wider mb-0.5">
-                        Keunikan Geologis & Budaya:
+                        Keunikan Geologis &amp; Budaya:
                       </span>
                       <p className="text-white/90 leading-relaxed font-medium">
                         {selectedGeosite.highlight}
                       </p>
                     </div>
 
-                    {/* Description */}
-                    <p className="text-[12px] text-white/75 leading-relaxed mb-4">
+                    <p className="text-[12px] text-white/75 leading-relaxed mb-3 line-clamp-3">
                       {selectedGeosite.description}
                     </p>
 
-                    {/* Coordinates & Price row */}
-                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] mb-4">
+                    <div className="grid grid-cols-2 gap-2 p-2.5 rounded-xl bg-white/5 border border-white/10 text-[11px] mb-3">
                       <div>
-                        <span className="text-white/50 block text-[9.5px] uppercase">Koordinat GPS</span>
+                        <span className="text-white/50 block text-[9.5px] uppercase">
+                          Koordinat GPS
+                        </span>
                         <span className="font-mono text-white/90">
                           {selectedGeosite.lat.toFixed(4)}°, {selectedGeosite.lng.toFixed(4)}°
                         </span>
                       </div>
                       <div>
-                        <span className="text-white/50 block text-[9.5px] uppercase">Retribusi / Tiket</span>
-                        <span className="font-semibold text-[#c29d59]">
+                        <span className="text-white/50 block text-[9.5px] uppercase">
+                          Retribusi / Tarif
+                        </span>
+                        <span className="font-semibold text-[#c29d59] line-clamp-1">
                           {selectedGeosite.ticketPrice}
                         </span>
                       </div>
                     </div>
                   </div>
 
-                  {/* Actions */}
                   <div className="flex flex-col gap-2 pt-2 border-t border-white/10">
                     <Link
                       href={selectedGeosite.destinasiUrl}
                       onClick={onClose}
-                      className="w-full py-2.5 px-4 rounded-xl bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-semibold text-[12px] uppercase tracking-wider transition-all flex items-center justify-center gap-2 shadow-md active:scale-95 text-center"
+                      className="w-full py-2.5 px-4 rounded-xl bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-semibold text-[12px] uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-md active:scale-95 text-center"
                     >
                       <span>Lihat Halaman Destinasi</span>
                       <ChevronRight className="w-4 h-4" />
@@ -770,6 +742,19 @@ export default function CalderaMapModal({
                     </a>
                   </div>
                 </div>
+              ) : (
+                <div className="w-full md:w-80 lg:w-96 bg-[#152e2a] border-t md:border-t-0 md:border-l border-[#c29d59]/30 p-6 flex flex-col items-center justify-center text-center gap-3">
+                  <p className="text-sm text-white/80">
+                    Tidak ada titik kaldera yang cocok dengan filter pencarian Anda.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={resetFilters}
+                    className="px-4 py-2 rounded-xl bg-[#c29d59] text-[#1a3a34] text-xs font-bold uppercase tracking-wider"
+                  >
+                    Reset Filter
+                  </button>
+                </div>
               )}
             </div>
           )}
@@ -777,77 +762,103 @@ export default function CalderaMapModal({
           {activeTab === "list" && (
             <div className="h-full overflow-y-auto p-4 sm:p-6 lg:p-8">
               <div className="max-w-5xl mx-auto">
-                <div className="flex items-center justify-between mb-5">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
                   <h3 className="font-newsreader text-xl font-normal text-white">
-                    Daftar Lengkap Geosite UNESCO & Sentra UMKM ({filteredGeosites.length})
+                    Daftar Geosite &amp; Sentra UMKM Terkurasi ({filteredGeosites.length})
                   </h3>
                   <span className="text-[12px] text-white/60">
-                    Urutan berdasarkan sebaran kawasan kaldera
+                    Data tersinkron langsung dengan katalog resmi SINDAR TOBA
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {filteredGeosites.map((site) => (
-                    <div
-                      key={site.id}
-                      className="bg-[#152e2a] border border-white/10 hover:border-[#c29d59] rounded-2xl p-4 flex flex-col justify-between transition-all group"
+                {filteredGeosites.length === 0 ? (
+                  <div className="bg-[#152e2a] border border-white/10 rounded-2xl p-8 text-center">
+                    <p className="text-sm text-white/80 mb-3">
+                      Tidak ditemukan titik lokasi untuk filter yang dipilih.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetFilters}
+                      className="px-4 py-2 rounded-xl bg-[#c29d59] text-[#1a3a34] text-xs font-bold uppercase tracking-wider"
                     >
-                      <div>
-                        <div className="relative h-32 w-full rounded-xl overflow-hidden mb-3 bg-black/40">
-                          <img
-                            src={site.image}
-                            alt={site.name}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#1a3a34]/90 text-[#c29d59] border border-[#c29d59]/40 uppercase">
-                            {site.category}
+                      Tampilkan Semua ({GEOSITES_DATA.length})
+                    </button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {filteredGeosites.map((site) => (
+                      <div
+                        key={site.id}
+                        className="bg-[#152e2a] border border-white/10 hover:border-[#c29d59] rounded-2xl p-4 flex flex-col justify-between transition-all group"
+                      >
+                        <div>
+                          <div className="relative h-32 w-full rounded-xl overflow-hidden mb-3 bg-black/40">
+                            <img
+                              src={site.image}
+                              alt={site.name}
+                              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                            />
+                            <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-[#1a3a34]/90 text-[#c29d59] border border-[#c29d59]/40 uppercase">
+                              {site.category}
+                            </span>
+                            <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-mono">
+                              {site.elevation}
+                            </span>
+                          </div>
+
+                          <h4 className="font-newsreader text-base font-semibold text-white mb-1 group-hover:text-[#c29d59] transition-colors">
+                            {site.name}
+                          </h4>
+                          <div className="flex items-center gap-1 text-[11px] text-[#c29d59] mb-2">
+                            <MapPin className="w-3 h-3 shrink-0" />
+                            <span>{site.subregion}</span>
+                          </div>
+
+                          <p className="text-[11.5px] text-white/70 line-clamp-2 leading-relaxed mb-3">
+                            {site.description}
+                          </p>
+                        </div>
+
+                        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[#c29d59] truncate">
+                            {site.ticketPrice}
                           </span>
-                          <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-mono">
-                            {site.elevation}
-                          </span>
-                        </div>
 
-                        <h4 className="font-newsreader text-base font-semibold text-white mb-1 group-hover:text-[#c29d59] transition-colors">
-                          {site.name}
-                        </h4>
-                        <div className="flex items-center gap-1 text-[11px] text-[#c29d59] mb-2">
-                          <MapPin className="w-3 h-3 shrink-0" />
-                          <span>{site.subregion}</span>
-                        </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedGeosite(site);
+                                setActiveTab("map");
+                              }}
+                              className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[10.5px] font-medium transition-colors"
+                              title="Lihat di Peta"
+                            >
+                              Peta
+                            </button>
+                            <a
+                              href={`https://www.google.com/maps/dir/?api=1&destination=${site.lat},${site.lng}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
+                              title="Navigasi Google Maps"
+                            >
+                              <Navigation className="w-3.5 h-3.5 text-emerald-400" />
+                            </a>
 
-                        <p className="text-[11.5px] text-white/70 line-clamp-2 leading-relaxed mb-3">
-                          {site.description}
-                        </p>
-                      </div>
-
-                      <div className="pt-3 border-t border-white/10 flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-[#c29d59]">
-                          {site.ticketPrice}
-                        </span>
-
-                        <div className="flex items-center gap-1.5">
-                          <a
-                            href={`https://www.google.com/maps/dir/?api=1&destination=${site.lat},${site.lng}`}
-                            target="_blank"
-                            rel="noreferrer"
-                            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors"
-                            title="Navigasi Google Maps"
-                          >
-                            <Navigation className="w-3.5 h-3.5 text-emerald-400" />
-                          </a>
-
-                          <Link
-                            href={site.destinasiUrl}
-                            onClick={onClose}
-                            className="px-3 py-1.5 rounded-lg bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-semibold text-[11px] uppercase tracking-wider transition-colors"
-                          >
-                            Detail
-                          </Link>
+                            <Link
+                              href={site.destinasiUrl}
+                              onClick={onClose}
+                              className="px-3 py-1.5 rounded-lg bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-semibold text-[11px] uppercase tracking-wider transition-colors"
+                            >
+                              Detail
+                            </Link>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -863,7 +874,7 @@ export default function CalderaMapModal({
                     3 Rute Perjalanan Tematik Mengelilingi Danau Toba
                   </h3>
                   <p className="text-[12.5px] text-white/70 mt-1">
-                    Rute kurasi tim SINDAR TOBA dan pemandu lokal untuk eksplorasi darat dan pelayaran kaldera.
+                    Rute kurasi tim SINDAR TOBA dan pemandu lokal untuk eksplorasi darat dan kawasan Danau Toba.
                   </p>
                 </div>
 
@@ -899,7 +910,6 @@ export default function CalderaMapModal({
                         </div>
                       </div>
 
-                      {/* Stops Timeline */}
                       <div className="bg-black/30 rounded-xl p-4 border border-white/10 mb-4">
                         <span className="text-[11px] font-semibold text-white/80 uppercase tracking-wider block mb-3">
                           Titik Singgah Utama:
@@ -926,7 +936,6 @@ export default function CalderaMapModal({
                         </div>
                       </div>
 
-                      {/* Tips & CTA */}
                       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pt-3 border-t border-white/10 text-[11.5px]">
                         <div className="flex items-center gap-2 text-white/70">
                           <Info className="w-4 h-4 text-[#c29d59] shrink-0" />
@@ -935,15 +944,14 @@ export default function CalderaMapModal({
                           </span>
                         </div>
 
-                        <a
-                          href="https://wa.me/6281373517459?text=Halo%20Sindar%20Toba,%20saya%20tertarik%20dengan%20rute%20wisata%20"
-                          target="_blank"
-                          rel="noreferrer"
-                          className="px-4 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] uppercase tracking-wider transition-colors shrink-0 flex items-center gap-1.5"
+                        <Link
+                          href="/rencana-perjalanan"
+                          onClick={onClose}
+                          className="px-4 py-2 rounded-xl bg-[#c29d59] hover:bg-[#b08b47] text-[#1a3a34] font-semibold text-[11px] uppercase tracking-wider transition-colors shrink-0 flex items-center gap-1.5"
                         >
-                          <span>Konsultasi Rute</span>
+                          <span>Susun di Rencana Perjalanan</span>
                           <ChevronRight className="w-3.5 h-3.5" />
-                        </a>
+                        </Link>
                       </div>
                     </div>
                   ))}
