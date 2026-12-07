@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
@@ -113,17 +113,32 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
   const todayIso = getLocalTodayIso();
   const [activeTab, setActiveTab] = useState("tentang");
-  const [ticketCount, setTicketCount] = useState(2);
+  const [ticketCount, setTicketCount] = useState(1);
   const [selectedDate, setSelectedDate] = useState(todayIso);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
   const [addons, setAddons] = useState<{ [key: string]: boolean }>({
     ulos: false,
     guide: false,
   });
+  const bookingCtaRef = useRef<HTMLDivElement | null>(null);
+  const [isPrimaryCtaVisible, setIsPrimaryCtaVisible] = useState(false);
 
   useEffect(() => {
     setAddons({ ulos: false, guide: false });
     setActivePhotoIdx(0);
+  }, [resolvedDestId]);
+
+  useEffect(() => {
+    const target = bookingCtaRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsPrimaryCtaVisible(entry.isIntersecting);
+      },
+      { threshold: 0.15 }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
   }, [resolvedDestId]);
 
   // User Authentication State
@@ -485,6 +500,15 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
   const supportsTourismAddons =
     currentDest.prdGroup !== "umkm" && currentDest.prdGroup !== "kuliner";
+
+  const orderUnitLabel = (() => {
+    const unitRaw = String(currentDest.priceUnit || "").toLowerCase();
+    if (currentDest.prdGroup === "homestay" || unitRaw.includes("malam")) return "Malam";
+    if (currentDest.prdGroup === "kuliner" || unitRaw.includes("porsi") || unitRaw.includes("cup") || unitRaw.includes("loyang")) return "Porsi";
+    if (currentDest.prdGroup === "umkm" || unitRaw.includes("kemasan")) return "Item";
+    if (unitRaw.includes("orang") || currentDest.prdGroup === "destinasi") return "Tiket";
+    return "Unit";
+  })();
 
   const basePrice = currentDest.basePrice;
   const ulosPrice = 25000;
@@ -1262,17 +1286,24 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                     ? "Jumlah Tamu / Malam"
                     : "Jumlah Pesanan / Pengunjung"}
                 </label>
-                <div className="flex items-center justify-between p-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
+                <div className="flex items-center justify-between p-1.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
                   <button
+                    type="button"
+                    disabled={ticketCount <= 1}
                     onClick={() => setTicketCount(Math.max(1, ticketCount - 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-slate-100 active:scale-95"
+                    aria-label="Kurangi jumlah"
+                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-stone-100 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
                     -
                   </button>
-                  <span className="font-semibold text-sm">{ticketCount} Unit / Tiket</span>
+                  <span className="font-semibold text-[14px] text-[#1a3a34] tabular-nums">
+                    {ticketCount} {orderUnitLabel}
+                  </span>
                   <button
+                    type="button"
                     onClick={() => setTicketCount(ticketCount + 1)}
-                    className="w-8 h-8 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-slate-100 active:scale-95"
+                    aria-label="Tambah jumlah"
+                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-stone-100 active:scale-95 transition-colors"
                   >
                     +
                   </button>
@@ -1345,39 +1376,40 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             </div>
 
             {/* CTA Button */}
-            {isNonaktif ? (
-              <button
-                type="button"
-                disabled
-                className="w-full py-3.5 mt-5 rounded-full bg-slate-200 border border-slate-300 text-slate-500 font-semibold text-[12px] uppercase tracking-wider cursor-not-allowed flex items-center justify-center gap-2"
-              >
-                <AlertCircle className="w-4 h-4 text-slate-400" />
-                <span>Layanan Ditutup Sementara oleh Mitra</span>
-              </button>
-            ) : authRole === "guest" ? (
-              <button
-                type="button"
-                onClick={handleBooking}
-                className="w-full py-3.5 mt-5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
-              >
-                <LogIn className="w-4 h-4 text-[#c29d59]" />
-                <span>Masuk Akun untuk Pesan &amp; Bayar</span>
-                <ArrowRight className="w-4 h-4 text-[#c29d59]" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleBooking}
-                className="w-full py-3.5 mt-5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12.5px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
-              >
-                <span>
-                  {totalPrice > 0
-                    ? "Pesan & Bayar Resmi di Web"
-                    : "Konfirmasi Reservasi Web (Gratis)"}
-                </span>
-                <ArrowRight className="w-4 h-4 text-[#c29d59]" />
-              </button>
-            )}
+            <div ref={bookingCtaRef} className="mt-5">
+              {isNonaktif ? (
+                <button
+                  type="button"
+                  disabled
+                  className="w-full py-3.5 px-5 rounded-2xl bg-slate-200 border border-slate-300 text-slate-500 font-semibold text-[12.5px] tracking-wide cursor-not-allowed flex items-center justify-center gap-2"
+                >
+                  <AlertCircle className="w-4 h-4 text-slate-400 shrink-0" />
+                  <span>Layanan Ditutup Sementara oleh Mitra</span>
+                </button>
+              ) : authRole === "guest" ? (
+                <button
+                  type="button"
+                  onClick={handleBooking}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
+                >
+                  <span>Masuk Akun untuk Pesan &amp; Bayar</span>
+                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBooking}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
+                >
+                  <span>
+                    {totalPrice > 0
+                      ? "Pesan & Bayar Resmi di Web"
+                      : "Konfirmasi Reservasi Web (Gratis)"}
+                  </span>
+                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
+                </button>
+              )}
+            </div>
 
             {authRole === "guest" && !isNonaktif && (
               <p className="text-[11px] text-[#575e5b] text-center mt-2.5">
@@ -1392,10 +1424,18 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
           </div>
         </div>
 
-        {/* Floating Mobile Bottom Booking Bar */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3.5 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-lg">
+        {/* Floating Mobile Bottom Booking Bar (sembunyi otomatis saat tombol utama kartu terlihat) */}
+        <div
+          className={`fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-[0_-8px_24px_rgba(26,58,52,0.08)] transition-all duration-200 ${
+            isPrimaryCtaVisible
+              ? "translate-y-full opacity-0 pointer-events-none"
+              : "translate-y-0 opacity-100"
+          }`}
+        >
           <div>
-            <span className="text-[10px] text-[#575e5b] block">Total ({ticketCount} Unit)</span>
+            <span className="text-[10.5px] text-[#575e5b] block">
+              Total ({ticketCount} {orderUnitLabel})
+            </span>
             <span className="font-cinzel text-lg font-bold text-[#1a3a34]">
               Rp {totalPrice.toLocaleString("id-ID")}
             </span>
@@ -1404,7 +1444,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             <button
               type="button"
               disabled
-              className="px-5 py-2.5 rounded-full bg-slate-200 border border-slate-300 text-slate-500 text-[11.5px] font-semibold uppercase tracking-wider cursor-not-allowed"
+              className="px-5 py-2.5 rounded-xl bg-slate-200 border border-slate-300 text-slate-500 text-[12px] font-semibold tracking-wide cursor-not-allowed"
             >
               Ditutup Sementara
             </button>
@@ -1412,16 +1452,16 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             <button
               type="button"
               onClick={handleBooking}
-              className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
+              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#c29d59]" />
               <span>Masuk &amp; Pesan</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleBooking}
-              className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
+              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
             >
               <span>Pesan &amp; Bayar</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />

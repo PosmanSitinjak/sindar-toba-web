@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
@@ -27,8 +27,21 @@ function getLocalTodayIso(): string {
 
 export default function DetailPengalamanPage({ params }: { params: { id: string } }) {
   const todayIso = getLocalTodayIso();
-  const [participants, setParticipants] = useState(2);
+  const [participants, setParticipants] = useState(1);
   const [selectedDate, setSelectedDate] = useState(todayIso);
+  const bookingCtaRef = useRef<HTMLDivElement | null>(null);
+  const [isPrimaryCtaVisible, setIsPrimaryCtaVisible] = useState(false);
+
+  useEffect(() => {
+    const target = bookingCtaRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setIsPrimaryCtaVisible(entry.isIntersecting),
+      { threshold: 0.15 }
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [params?.id]);
 
   const experiencesData: { [key: string]: any } = {
     "edukasi-huta-tinggi-dali": {
@@ -377,8 +390,11 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
                 </label>
                 <div className="flex items-center justify-between p-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
                   <button
+                    type="button"
+                    disabled={participants <= 1}
                     onClick={() => setParticipants(Math.max(1, participants - 1))}
-                    className="w-8 h-8 rounded-lg bg-white border border-[#e8e2d9] font-bold text-base hover:bg-slate-100 flex items-center justify-center active:scale-95"
+                    aria-label="Kurangi jumlah peserta"
+                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] font-bold text-base hover:bg-stone-100 flex items-center justify-center active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
                   >
                     -
                   </button>
@@ -400,26 +416,27 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
               </div>
             </div>
 
-            {authRole === "guest" ? (
-              <button
-                type="button"
-                onClick={handleBooking}
-                className="w-full py-3.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
-              >
-                <LogIn className="w-4 h-4 text-[#c29d59]" />
-                <span>Masuk Akun untuk Daftar Sesi</span>
-                <ArrowRight className="w-4 h-4 text-[#c29d59]" />
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleBooking}
-                className="w-full py-3.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[12.5px] uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 active:scale-95"
-              >
-                <span>Daftar Sesi Sekarang</span>
-                <ArrowRight className="w-4 h-4 text-[#c29d59]" />
-              </button>
-            )}
+            <div ref={bookingCtaRef}>
+              {authRole === "guest" ? (
+                <button
+                  type="button"
+                  onClick={handleBooking}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
+                >
+                  <span>Masuk Akun untuk Daftar Sesi</span>
+                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleBooking}
+                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
+                >
+                  <span>Daftar Sesi Sekarang</span>
+                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
+                </button>
+              )}
+            </div>
 
             {authRole === "guest" && (
               <p className="text-[11px] text-[#575e5b] text-center mt-2.5">
@@ -435,9 +452,15 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
         </div>
 
         {/* Mobile Floating Bottom Booking Action Bar */}
-        <div className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3.5 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-lg">
+        <div
+          className={`fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-[0_-8px_24px_rgba(26,58,52,0.08)] transition-all duration-200 ${
+            isPrimaryCtaVisible
+              ? "translate-y-full opacity-0 pointer-events-none"
+              : "translate-y-0 opacity-100"
+          }`}
+        >
           <div>
-            <span className="text-[10px] text-[#575e5b] block">Total ({participants} Peserta)</span>
+            <span className="text-[10.5px] text-[#575e5b] block">Total ({participants} Peserta)</span>
             <span className="font-cinzel text-lg font-bold text-[#1a3a34]">
               Rp {totalCost.toLocaleString("id-ID")}
             </span>
@@ -446,16 +469,16 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
             <button
               type="button"
               onClick={handleBooking}
-              className="px-5 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11.5px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
+              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#c29d59]" />
-              <span>Masuk & Pesan</span>
+              <span>Masuk &amp; Pesan</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
             </button>
           ) : (
             <button
               type="button"
               onClick={handleBooking}
-              className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider shadow-sm flex items-center gap-1.5 active:scale-95"
+              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
             >
               <span>Pesan Sekarang</span>
               <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
