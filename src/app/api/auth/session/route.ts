@@ -44,7 +44,17 @@ export async function POST(req: NextRequest) {
       const password = String(body.password || "");
       const requestedStaff = String(body.staffName || "").trim();
 
-      let matchedStaffName = requestedStaff || "Pengelola SINDAR TOBA";
+      if (requestedStaff.length < 2) {
+        return NextResponse.json(
+          {
+            ok: false,
+            error: "Nama staf / petugas bertugas wajib diisi (minimal 2 karakter) untuk log audit.",
+          },
+          { status: 400 }
+        );
+      }
+
+      let matchedStaffName = requestedStaff;
       let isValidAdmin =
         (cleanId === adminEmail || cleanId === "admin-sindartoba") &&
         password === adminPassword;
