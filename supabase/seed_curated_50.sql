@@ -1,5 +1,5 @@
 -- ===============================================================
--- SEED MIGRASI 50 DATA TERKURASI & 15 KANDIDAT MITRA WAVE 1
+-- SEED MIGRASI 50 DATA TERKURASI & 39 AKUN MITRA AKTIF SINDAR TOBA
 -- Menggantikan seluruh data dummy lama dengan hasil riset PRD SINDAR TOBA
 -- ===============================================================
 
@@ -68,7 +68,7 @@ VALUES
     'malam',
     '/images/curated/tuktuk-siadong.jpg',
     'Penginapan beratap tradisional Batak di Semenanjung Tuktuk Siadong dengan akses pantai danau privat serta fasilitas pinjam kano gratis.',
-    ARRAY['Tepi Danau', 'Kano Gratis', 'Tuktuk Siadong', 'mode:mitra_qr', 'photo:location_only', 'wa:628116547735'],
+    ARRAY['Tepi Danau', 'Kano Gratis', 'Tuktuk Siadong', 'mode:mitra_qr', 'photo:location_only', 'wa:628116547735', 'Mitra Resmi', 'mitra:MIT-HSM-07'],
     'Aktif'
   ),
   (
@@ -83,7 +83,7 @@ VALUES
     'malam',
     '/images/curated/ecovillage-silimalombu.jpg',
     'Farmstay organik tepi Danau Toba berkonsep zero-waste di Desa Silimalombu lengkap dengan kebun botani, yoga, dan sajian hasil bumi komunitas.',
-    ARRAY['Ecovillage', 'Farmstay Organik', 'Onan Runggu', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Ecovillage', 'Farmstay Organik', 'Onan Runggu', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-HSM-08'],
     'Aktif'
   ),
   (
@@ -113,7 +113,7 @@ VALUES
     'malam',
     '/images/curated/taman-eden-100.jpg',
     'Penginapan bernuansa hutan pinus dan konservasi flora di kawasan Taman Eden 100, dekat akses Air Terjun 7 Tingkat dan camping ground.',
-    ARRAY['Hutan Pinus', 'Ekowisata', 'Lumban Julu', 'mode:mitra_qr', 'photo:location_only', 'wa:6285275328345', 'Mitra Resmi', 'mitra:MIT-HSM-05'],
+    ARRAY['Hutan Pinus', 'Ekowisata', 'Lumban Julu', 'mode:mitra_qr', 'photo:location_only', 'wa:6285275328345', 'Mitra Resmi', 'mitra:MIT-DST-01'],
     'Aktif'
   ),
   (
@@ -128,7 +128,7 @@ VALUES
     'malam',
     '/images/curated/desa-sigapiton.jpg',
     'Homestay warga di lembah hijau tepi Danau Toba yang diapit perbukitan Ajibata dengan suasana pedesaan tenang dan akses tur desa.',
-    ARRAY['Lembah Sigapiton', 'Ajibata', 'Homestay Warga', 'mode:mitra_qr', 'photo:location_only', 'wa:6285923256365'],
+    ARRAY['Lembah Sigapiton', 'Ajibata', 'Homestay Warga', 'mode:mitra_qr', 'photo:location_only', 'wa:6285923256365', 'Mitra Resmi', 'mitra:MIT-HSM-09'],
     'Aktif'
   ),
   (
@@ -158,7 +158,7 @@ VALUES
     'malam',
     '/images/curated/tao-silalahi-dairi.jpg',
     'Akomodasi desa wisata di pesisir utara Danau Toba (Tao Silalahi) yang jernih dan tenang, tersedia area berkemah, Wi-Fi, dan mushola.',
-    ARRAY['Tao Silalahi', 'Camping', 'Ada Mushola', 'mode:mitra_qr', 'halal:halal', 'photo:location_only', 'wa:6281269624516'],
+    ARRAY['Tao Silalahi', 'Camping', 'Ada Mushola', 'mode:mitra_qr', 'halal:halal', 'photo:location_only', 'wa:6281269624516', 'Mitra Resmi', 'mitra:MIT-HSM-10'],
     'Aktif'
   ),
   (
@@ -203,7 +203,7 @@ VALUES
     'produk',
     '/images/curated/dame-ulos-galeri.jpg',
     'UMKM kriya tenun ulos asal Tarutung binaan Karya Kreatif Indonesia dengan ragam aksesori hingga set ulos tenun tangan penuh.',
-    ARRAY['Ulos Tarutung', 'Binaan KKI', 'Tenun Tangan', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Ulos Tarutung', 'Binaan KKI', 'Tenun Tangan', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-UMK-04'],
     'Aktif'
   ),
   (
@@ -233,7 +233,7 @@ VALUES
     'cup/kemasan',
     '/images/curated/poda-coffee-dairi.jpg',
     'UMKM unggulan Kabupaten Dairi yang memproduksi kopi Sidikalang serta cokelat artisan lokal Dairi Chocolate.',
-    ARRAY['Kopi Sidikalang', 'Cokelat Dairi', 'UMKM Dairi', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'wa:6281223474842'],
+    ARRAY['Kopi Sidikalang', 'Cokelat Dairi', 'UMKM Dairi', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'wa:6281223474842', 'Mitra Resmi', 'mitra:MIT-UMK-05'],
     'Aktif'
   ),
   (
@@ -248,7 +248,7 @@ VALUES
     'kemasan 200-250g',
     '/images/placeholders/needs-verification.svg',
     'Produsen kopi lokal Samosir (Kopi Hutapaung) dalam kemasan bubuk dan biji sangrai 200g–250g binaan Karya Kreatif Indonesia.',
-    ARRAY['Kopi Samosir', 'Binaan KKI', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Kopi Samosir', 'Binaan KKI', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'Mitra Resmi', 'mitra:MIT-UMK-06'],
     'Aktif'
   ),
   (
@@ -263,7 +263,7 @@ VALUES
     'produk',
     '/images/curated/batikta-balige.jpg',
     'Sentra busana etnik modern khas Toba yang mengolah motif Gorga Batak dan kain ulos menjadi jaket, kemeja, dan pakaian kontemporer.',
-    ARRAY['Batik Gorga', 'Balige', 'Fashion Ulos', 'mode:mitra_qr', 'photo:verified', 'wa:62811949680'],
+    ARRAY['Batik Gorga', 'Balige', 'Fashion Ulos', 'mode:mitra_qr', 'photo:verified', 'wa:62811949680', 'Mitra Resmi', 'mitra:MIT-UMK-07'],
     'Aktif'
   ),
   (
@@ -278,7 +278,7 @@ VALUES
     'kemasan',
     '/images/curated/boan-oleh-oleh-toba.jpg',
     'Pusat kurasi oleh-oleh pangan produksi UMKM Toba di Balige: Bolu Gulung Hutanta, Sasagun, Tipa-tipa, Kacang Pesta, dan Kopi Toba.',
-    ARRAY['Oleh-oleh Toba', 'Balige', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'wa:62811949680'],
+    ARRAY['Oleh-oleh Toba', 'Balige', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'wa:62811949680', 'Mitra Resmi', 'mitra:MIT-UMK-08'],
     'Aktif'
   ),
   (
@@ -293,7 +293,7 @@ VALUES
     'bungkus',
     '/images/curated/kacang-rondam-lambok.png',
     'UMKM keluarga di Pangururan yang memproduksi camilan legendaris Pulau Samosir, Kacang Rondam, yang disangrai dengan teknik pasir tradisional.',
-    ARRAY['Kacang Rondam', 'UMKM Kecil', 'Pangururan', 'mode:mitra_qr', 'halal:halal', 'photo:location_only', 'wa:6285261112404'],
+    ARRAY['Kacang Rondam', 'UMKM Kecil', 'Pangururan', 'mode:mitra_qr', 'halal:halal', 'photo:location_only', 'wa:6285261112404', 'Mitra Resmi', 'mitra:MIT-UMK-09'],
     'Aktif'
   ),
   (
@@ -308,7 +308,7 @@ VALUES
     'kemasan',
     '/images/placeholders/needs-verification.svg',
     'UMKM pangan asal Porsea yang mengolah rempah andaliman menjadi sambal botolan, teri andaliman, dan kacang garing kemasan tahan perjalanan.',
-    ARRAY['Sambal Andaliman', 'Porsea', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification'],
+    ARRAY['Sambal Andaliman', 'Porsea', 'Oleh-oleh', 'mode:mitra_qr', 'halal:halal', 'photo:needs_verification', 'Mitra Resmi', 'mitra:MIT-UMK-10'],
     'Aktif'
   ),
   (
@@ -338,7 +338,7 @@ VALUES
     'porsi/cup',
     '/images/curated/hutanta-coffee-balige-2.webp',
     'Kafe roastery lokal berkonsep estetik Toba di Balige yang menyajikan Steak Andaliman, kopi Toba panggang lokal, serta jamu tradisional bangun-bangun.',
-    ARRAY['Kopi Toba', 'Roastery', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified'],
+    ARRAY['Kopi Toba', 'Roastery', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-03'],
     'Aktif'
   ),
   (
@@ -368,7 +368,7 @@ VALUES
     'porsi',
     '/images/curated/rm-panca-balige.webp',
     'Rumah makan khas Batak legendaris di pusat Balige dengan sajian Ikan Mas Arsik, Dali ni Horbo, Saksang, dan BPK (menu Non-Halal).',
-    ARRAY['Kuliner Batak', 'Balige', 'Ikan Arsik', 'mode:mitra_qr', 'halal:non_halal', 'photo:verified', 'wa:6285280372677'],
+    ARRAY['Kuliner Batak', 'Balige', 'Ikan Arsik', 'mode:mitra_qr', 'halal:non_halal', 'photo:verified', 'wa:6285280372677', 'Mitra Resmi', 'mitra:MIT-KUL-04'],
     'Aktif'
   ),
   (
@@ -383,7 +383,7 @@ VALUES
     'porsi',
     '/images/placeholders/needs-verification.svg',
     'Rumah makan khas Batak di kawasan Tuktuk Siadong dengan menu andalan BaGor sambal andaliman (Non-Halal) yang buka dari pagi hingga malam.',
-    ARRAY['Tuktuk Siadong', 'Sambal Andaliman', 'Maps Terverifikasi', 'mode:mitra_qr', 'halal:non_halal', 'photo:needs_verification', 'wa:6282167381178'],
+    ARRAY['Tuktuk Siadong', 'Sambal Andaliman', 'Maps Terverifikasi', 'mode:mitra_qr', 'halal:non_halal', 'photo:needs_verification', 'wa:6282167381178', 'Mitra Resmi', 'mitra:MIT-KUL-05'],
     'Aktif'
   ),
   (
@@ -398,7 +398,7 @@ VALUES
     'porsi utama',
     '/images/curated/vhi-vhi-4.png',
     'Restoran terapung di pesisir Teluk Tongging dekat Sipiso-piso dengan hidangan unggulan nila bakar, ikan arsik, dan olahan hasil danau.',
-    ARRAY['Resto Terapung', 'Teluk Tongging', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified'],
+    ARRAY['Resto Terapung', 'Teluk Tongging', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-06'],
     'Aktif'
   ),
   (
@@ -413,7 +413,7 @@ VALUES
     'item/malam',
     '/images/curated/piltik-coffee-siborongborong.jpg',
     'Konsep coffee farmstay dan kedai kopi spesialti dataran tinggi Tapanuli Utara di Siborong-Borong dekat akses Bandara Internasional Silangit.',
-    ARRAY['Coffee Farmstay', 'Siborong-Borong', 'Dekat Silangit', 'mode:mitra_qr', 'halal:halal', 'photo:verified'],
+    ARRAY['Coffee Farmstay', 'Siborong-Borong', 'Dekat Silangit', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-07'],
     'Aktif'
   ),
   (
@@ -428,7 +428,7 @@ VALUES
     'cup/kemasan',
     '/images/curated/batak-kopi-doloksanggul.jpg',
     'Kedai kopi lokal di Dolok Sanggul yang merayakan cita rasa dan filosofi kopi arabika dataran tinggi Humbang Hasundutan.',
-    ARRAY['Kopi Humbahas', 'Dolok Sanggul', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified'],
+    ARRAY['Kopi Humbahas', 'Dolok Sanggul', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-08'],
     'Aktif'
   ),
   (
@@ -443,7 +443,7 @@ VALUES
     'porsi/cup',
     '/images/curated/tepi-coffee-pangururan.jpg',
     'Kedai kopi spesialti di pusat Pangururan dekat kawasan Waterfront dengan pilihan pastry homemade serta hidangan hangat hingga malam.',
-    ARRAY['Kafe Pangururan', 'Pastry Homemade', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified'],
+    ARRAY['Kafe Pangururan', 'Pastry Homemade', 'Halal', 'mode:mitra_qr', 'halal:halal', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-09'],
     'Aktif'
   ),
   (
@@ -458,7 +458,7 @@ VALUES
     'orang',
     '/images/curated/palito-coffee-pangururan-2.jpg',
     'Kedai kopi lokal sekaligus restoran masakan tradisional Batak di Pasar Pangururan yang menjadi titik kumpul wisatawan dan warga lokal.',
-    ARRAY['Pangururan', 'Kopi & Resto', 'Kuliner Lokal', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Pangururan', 'Kopi & Resto', 'Kuliner Lokal', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-KUL-10'],
     'Aktif'
   ),
   (
@@ -638,7 +638,7 @@ VALUES
     'paket',
     '/images/curated/pusuk-buhit-color.jpg',
     'Layanan pemandu trekking Gunung Pusuk Buhit dan penyewaan perlengkapan berkemah lengkap dengan reservasi jalur langsung di web Sindar Toba.',
-    ARRAY['Guide Pendakian', 'Camping Gear', 'Pusuk Buhit', 'mode:mitra_qr', 'photo:location_only', 'wa:6281264845434'],
+    ARRAY['Guide Pendakian', 'Camping Gear', 'Pusuk Buhit', 'mode:mitra_qr', 'photo:location_only', 'wa:6281264845434', 'Mitra Resmi', 'mitra:MIT-AKT-06'],
     'Aktif'
   ),
   (
@@ -698,7 +698,7 @@ VALUES
     'hari',
     '/images/placeholders/needs-verification.svg',
     'Layanan penyewaan sepeda motor di sisi selatan Pulau Samosir (Jl. Pasar Nainggolan) untuk akses wisata yang lebih merata.',
-    ARRAY['Sewa Motor', 'Nainggolan', 'Samosir Selatan', 'mode:mitra_qr', 'photo:needs_verification', 'wa:6281361493712'],
+    ARRAY['Sewa Motor', 'Nainggolan', 'Samosir Selatan', 'mode:mitra_qr', 'photo:needs_verification', 'wa:6281361493712', 'Mitra Resmi', 'mitra:MIT-AKT-07'],
     'Aktif'
   ),
   (
@@ -728,7 +728,7 @@ VALUES
     'charter rute',
     '/images/curated/speedboat-999.jpg',
     'Layanan charter speedboat privat di Parapat (kapasitas 4–15 orang) untuk mengunjungi Batu Gantung, Air Terjun Situmurun, dan Pulau Samosir.',
-    ARRAY['Speedboat Privat', 'Rute Situmurun', 'Parapat', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Speedboat Privat', 'Rute Situmurun', 'Parapat', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-AKT-08'],
     'Aktif'
   ),
   (
@@ -743,7 +743,7 @@ VALUES
     'jam/sesi',
     '/images/curated/pantai-parbaba.jpg',
     'Layanan wisata air Danau Toba untuk sewa Kayak, Stand Up Paddleboard (SUP), Banana Boat, hingga pelayaran Phinisi di Parapat, Tuktuk, dan Parbaba.',
-    ARRAY['Kayak & SUP', 'Banana Boat', 'Pantai Parbaba', 'mode:mitra_qr', 'photo:location_only'],
+    ARRAY['Kayak & SUP', 'Banana Boat', 'Pantai Parbaba', 'mode:mitra_qr', 'photo:location_only', 'Mitra Resmi', 'mitra:MIT-AKT-09'],
     'Aktif'
   ),
   (
@@ -959,6 +959,294 @@ VALUES
     'Disetujui',
     'traveltoba.co.id',
     '0822-8776-3355'
+  ),
+  (
+    'MTR-W2-01',
+    'MIT-HSM-07',
+    'Romlan Guesthouse Tuktuk',
+    'Pengelola Lokal Romlan Guesthouse',
+    'Kabupaten Samosir',
+    'Homestay & Penginapan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Usaha Penginapan Tuktuk',
+    '+62 811-6547-735'
+  ),
+  (
+    'MTR-W2-02',
+    'MIT-HSM-08',
+    'Ecovillage Silimalombu',
+    'Komunitas Ekowisata Silimalombu (laketoba.net)',
+    'Kabupaten Samosir',
+    'Homestay & Penginapan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Komunitas Ekowisata Silimalombu',
+    '-'
+  ),
+  (
+    'MTR-W2-03',
+    'MIT-HSM-09',
+    'Homestay Desa Wisata Sigapiton',
+    'Fitri Tampubolon / Pengelola Desa Sigapiton',
+    'Kabupaten Simalungun',
+    'Homestay & Penginapan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Jadesta Kemenparekraf',
+    '0859-2325-6365 / 0852-6033-4040'
+  ),
+  (
+    'MTR-W2-04',
+    'MIT-HSM-10',
+    'Homestay Desa Wisata Silalahi III',
+    'Pengelola Desa Wisata Silalahi III',
+    'Kabupaten Dairi',
+    'Homestay & Penginapan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Jadesta Kemenparekraf',
+    '0812-6962-4516'
+  ),
+  (
+    'MTR-W2-05',
+    'MIT-UMK-04',
+    'Dame Ulos (Pengrajin Binaan KKI Tarutung)',
+    'Pengrajin Dame Ulos',
+    'Kabupaten Tapanuli Utara',
+    'UMKM & Pengrajin Asli',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Binaan KKI Bank Indonesia',
+    '-'
+  ),
+  (
+    'MTR-W2-06',
+    'MIT-UMK-05',
+    'CV Sidikalang Poda Agro (Poda Coffee & Dairi Chocolate)',
+    'Elka Tampubolon / Samuel Sihombing',
+    'Kabupaten Dairi',
+    'UMKM & Kopi Lokal',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'UMKM Unggulan Dairi',
+    '0812-2347-4842'
+  ),
+  (
+    'MTR-W2-07',
+    'MIT-UMK-06',
+    'UD. Indokopi Halomoan Jaya (Kopi Hutapaung)',
+    'UD. Indokopi Halomoan Jaya',
+    'Kabupaten Samosir',
+    'UMKM & Kopi Lokal',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Binaan KKI Bank Indonesia',
+    '-'
+  ),
+  (
+    'MTR-W2-08',
+    'MIT-UMK-07',
+    'Batikta Balige (Sentra Fashion Etnik Gorga & Ulos)',
+    'Pengelola Batikta Balige',
+    'Kabupaten Toba',
+    'UMKM & Pengrajin Asli',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'batikta.com',
+    '0811-9496-80'
+  ),
+  (
+    'MTR-W2-09',
+    'MIT-UMK-08',
+    'BOAN Pusat Oleh-Oleh Makanan Khas Toba',
+    'Kurator UMKM Pangan Toba (BOAN)',
+    'Kabupaten Toba',
+    'UMKM & Kuliner Kemasan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Kurator UMKM Pangan Toba',
+    '-'
+  ),
+  (
+    'MTR-W2-10',
+    'MIT-UMK-09',
+    'UD. Lambok (Kacang Rondam Khas Pangururan)',
+    'Pengrajin UD. Lambok Pangururan',
+    'Kabupaten Samosir',
+    'UMKM & Kuliner Kemasan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Sentra UMKM Kab. Samosir',
+    '0852-6111-2404'
+  ),
+  (
+    'MTR-W2-11',
+    'MIT-UMK-10',
+    'Food Mora Toba (Sambal & Teri Andaliman)',
+    'Pelaku UMKM Food Mora Toba',
+    'Kabupaten Toba',
+    'UMKM & Kuliner Kemasan',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'UMKM Porsea Toba',
+    '-'
+  ),
+  (
+    'MTR-W2-12',
+    'MIT-KUL-03',
+    'Hutanta Coffee & Resto Balige',
+    'Tim Hutanta Coffee',
+    'Kabupaten Toba',
+    'Kuliner Khas Batak',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'hutanta.com',
+    '-'
+  ),
+  (
+    'MTR-W2-13',
+    'MIT-KUL-04',
+    'RM Panca Balige',
+    'Pengelola RM Panca Balige',
+    'Kabupaten Toba',
+    'Kuliner Khas Batak',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Direktori Kemenpar',
+    '+62 852-8037-2677'
+  ),
+  (
+    'MTR-W2-14',
+    'MIT-KUL-05',
+    'RM Lomak (Tuktuk Siadong)',
+    'Pengelola RM Lomak Tuktuk',
+    'Kabupaten Samosir',
+    'Kuliner Khas Batak',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Direktori Kemenpar',
+    '+62 821-6738-1178'
+  ),
+  (
+    'MTR-W2-15',
+    'MIT-KUL-06',
+    'Vhi Vhi Resto Tongging',
+    'Pengelola Vhi Vhi Resto Tongging',
+    'Kabupaten Karo',
+    'Kuliner Khas Batak',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Kuliner Teluk Tongging',
+    '-'
+  ),
+  (
+    'MTR-W2-16',
+    'MIT-KUL-07',
+    'Piltik Coffee & Homestay Siborong-Borong',
+    'Pengelola Piltik Coffee',
+    'Kabupaten Tapanuli Utara',
+    'Kuliner & Homestay',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Kedai & Farmstay Taput',
+    '-'
+  ),
+  (
+    'MTR-W2-17',
+    'MIT-KUL-08',
+    'Batak Kopi Doloksanggul',
+    'Pengelola Batak Kopi',
+    'Kabupaten Humbang Hasundutan',
+    'UMKM & Kopi Lokal',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Sisparnas Kemenparekraf',
+    '-'
+  ),
+  (
+    'MTR-W2-18',
+    'MIT-KUL-09',
+    'Tepi Coffee Pangururan',
+    'Pengelola Tepi Coffee Pangururan',
+    'Kabupaten Samosir',
+    'Kuliner & Kopi Lokal',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Kedai Waterfront Pangururan',
+    '-'
+  ),
+  (
+    'MTR-W2-19',
+    'MIT-KUL-10',
+    'Palito Coffee & Resto Pangururan',
+    'Pengelola Palito Coffee & Resto',
+    'Kabupaten Samosir',
+    'Kuliner & Kopi Lokal',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Sisparnas Kemenparekraf',
+    '(0626) 2232178'
+  ),
+  (
+    'MTR-W2-20',
+    'MIT-AKT-03',
+    'Sidabutar Rental Motor (Pelabuhan Tomok)',
+    'Pengelola Sidabutar Rental',
+    'Kabupaten Samosir',
+    'Sewa Kendaraan & Transportasi',
+    'Data Riset Gelombang I',
+    'Disetujui',
+    'Rental Motor Tomok',
+    '0821-1353-3060 / 0821-6503-9555'
+  ),
+  (
+    'MTR-W2-21',
+    'MIT-AKT-06',
+    'Manogu Sinaga — Guide Trekking & Peralatan Pusuk Buhit',
+    'Manogu Sinaga',
+    'Kabupaten Samosir',
+    'Tour Guide & Aktivitas',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Pemandu Lokal Pusuk Buhit',
+    '0812-6484-5434'
+  ),
+  (
+    'MTR-W2-22',
+    'MIT-AKT-07',
+    'Sabas Rental Motor (Nainggolan Samosir)',
+    'Pengelola Sabas Rental Motor',
+    'Kabupaten Samosir',
+    'Sewa Kendaraan & Transportasi',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'Rental Motor Nainggolan',
+    '0813-6149-3712 / 0831-5574-0742'
+  ),
+  (
+    'MTR-W2-23',
+    'MIT-AKT-08',
+    'Speedboat Lake Toba 999',
+    'Tim Speedboat Lake Toba 999',
+    'Kabupaten Simalungun',
+    'Kapal Wisata & Paket Tour',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'speedboatlaketoba999.id',
+    '-'
+  ),
+  (
+    'MTR-W2-24',
+    'MIT-AKT-09',
+    'BoatRia Watersport Lake Toba',
+    'Platform BoatRia (boatria.com)',
+    'Kabupaten Samosir',
+    'Tour Guide & Aktivitas',
+    'Data Riset Gelombang II',
+    'Disetujui',
+    'boatria.com',
+    '-'
   )
 ON CONFLICT (id) DO UPDATE SET
   code = EXCLUDED.code,
