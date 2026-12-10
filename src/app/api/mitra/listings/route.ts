@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { CURATED_CATALOG } from "@/lib/curatedCatalog";
 import {
   getRequestSession,
   getSupabaseServerClient,
@@ -38,7 +39,30 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
     }
 
-    return NextResponse.json({ ok: true, listings: data || [] });
+    const dbListings = Array.isArray(data) ? data : [];
+    if (dbListings.length > 0) {
+      return NextResponse.json({ ok: true, listings: dbListings });
+    }
+
+    const fallbackCurated = CURATED_CATALOG.filter(
+      (item) => item.mitraCode === mitra.code
+    ).map((item) => ({
+      id: item.id,
+      title: item.title,
+      category: item.category,
+      regency: item.regency,
+      subregion: item.subregion,
+      rating: item.rating,
+      reviews: item.reviews,
+      price: item.price,
+      price_unit: item.priceUnit,
+      image: item.image,
+      description: item.description,
+      tags: [...(item.displayTags || []), "Mitra Resmi", mitraTag],
+      status: "Aktif",
+    }));
+
+    return NextResponse.json({ ok: true, listings: fallbackCurated });
   } catch (err) {
     console.error("Mitra GET listings error:", err);
     return NextResponse.json(

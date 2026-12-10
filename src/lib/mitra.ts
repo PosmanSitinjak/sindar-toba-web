@@ -228,32 +228,49 @@ export async function fetchAllPartnersWithSync(): Promise<RegisteredMitraRecord[
       if (partnersData.length === 0) {
         return effectiveFallback;
       }
-      const mapped: RegisteredMitraRecord[] = partnersData.map((r: any) => ({
-        id: String(r.id),
-        code: String(r.code),
-        businessName: r.business_name || "-",
-        owner: r.owner || "-",
-        regency: r.regency || "Samosir",
-        category: r.category || "Wisata",
-        dateApplied: r.date_applied || "-",
-        status: r.status || "Menunggu Verifikasi",
-        nib: r.nib || "",
-        email: r.email || undefined,
-        phone: r.phone || undefined,
-        bank: r.bank || undefined,
-        accountNumber: r.account_number || undefined,
-        accountHolder: r.account_holder || undefined,
-        passwordDigest: r.password_digest || undefined,
-      }));
+      const curatedByCode = new Map(
+        DEFAULT_ADMIN_PARTNERS.map((p) => [p.code.toUpperCase(), p])
+      );
+      const mapped: RegisteredMitraRecord[] = partnersData.map((r: any) => {
+        const codeUpper = String(r.code || "").toUpperCase();
+        const curated = curatedByCode.get(codeUpper);
+        return {
+          id: String(r.id),
+          code: String(r.code),
+          businessName: r.business_name || curated?.businessName || "-",
+          owner: r.owner || curated?.owner || "-",
+          regency: r.regency || curated?.regency || "Samosir",
+          category: r.category || curated?.category || "Wisata",
+          dateApplied: r.date_applied || curated?.dateApplied || "-",
+          status: r.status || curated?.status || "Menunggu Verifikasi",
+          nib: r.nib || curated?.nib || "",
+          email: r.email || curated?.email || undefined,
+          phone: r.phone || curated?.phone || undefined,
+          bank: r.bank || undefined,
+          accountNumber: r.account_number || undefined,
+          accountHolder: r.account_holder || undefined,
+          passwordDigest: r.password_digest || undefined,
+        };
+      });
+
+      const seenCodes = new Set(mapped.map((m) => m.code.toUpperCase()));
+      const merged = clearedByAdmin
+        ? mapped
+        : [
+            ...mapped,
+            ...DEFAULT_ADMIN_PARTNERS.filter(
+              (p) => !seenCodes.has(p.code.toUpperCase())
+            ),
+          ];
 
       if (typeof window !== "undefined") {
         try {
-          localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(mapped));
+          localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(merged));
         } catch {
           // Ignore storage error
         }
       }
-      return mapped;
+      return merged;
     }
 
     // 2. Fallback transisi membaca reviews JSON sebelum SQL migration dijalankan
