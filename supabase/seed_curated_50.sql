@@ -778,7 +778,7 @@ ON CONFLICT (id) DO UPDATE SET
 -- Bersihkan kandidat mitra dummy lama jika ada dan muat 15 mitra prioritas hasil riset
 DELETE FROM public.partners WHERE code IN ('MIT-ST-0482', 'MIT-ST-0104');
 
-INSERT INTO public.partners (id, code, business_name, owner, regency, category, date_applied, status, nib, phone)
+INSERT INTO public.partners (id, code, business_name, owner, regency, category, date_applied, status, nib, email, phone)
 VALUES
   (
     'MTR-W1-01',
@@ -790,6 +790,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'amirhakim.sindartoba@gmail.com',
     '0822-4905-5138 / 0812-9148-8482'
   ),
   (
@@ -802,6 +803,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'soposimarmata.sindartoba@gmail.com',
     '0813-7562-9662'
   ),
   (
@@ -814,6 +816,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'ADWI Kemenparekraf',
+    'hutatinggi.sindartoba@gmail.com',
     '0852-7059-9924'
   ),
   (
@@ -826,6 +829,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     '300 Besar ADWI',
+    'hasianmeat.sindartoba@gmail.com',
     '0821-6158-1172'
   ),
   (
@@ -838,6 +842,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'tamaneden100.sindartoba@gmail.com',
     '0852-7532-8345'
   ),
   (
@@ -850,6 +855,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'dolokpottas.sindartoba@gmail.com',
     '0821-6489-4791'
   ),
   (
@@ -862,6 +868,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Sentra UMKM Kab. Samosir',
+    'ulosharungguan.sindartoba@gmail.com',
     '0821-6881-8288'
   ),
   (
@@ -874,6 +881,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Sentra Tenun Samosir',
+    'kampungulos.sindartoba@gmail.com',
     '0822-7682-6104'
   ),
   (
@@ -886,6 +894,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Koperasi Petani Lintong',
+    'sitalbak.sindartoba@gmail.com',
     '0852-9782-5525'
   ),
   (
@@ -898,6 +907,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Direktori Kemenpar',
+    'pizzaandaliman.sindartoba@gmail.com',
     '0811-6260-675'
   ),
   (
@@ -910,6 +920,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Direktori Kuliner Pangururan',
+    'wisatabagot.sindartoba@gmail.com',
     '0813-8859-0638'
   ),
   (
@@ -922,6 +933,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Pemandu Lokal Pusuk Buhit',
+    'loristalimbong.sindartoba@gmail.com',
     '0813-7501-6861 / 0813-6110-5230'
   ),
   (
@@ -934,6 +946,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Rental Lokal Tuktuk',
+    'annasrental.sindartoba@gmail.com',
     '0823-6148-1152'
   ),
   (
@@ -946,6 +959,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'pravdaholidays.com',
+    'pravdaholidays.sindartoba@gmail.com',
     '0821-6155-3333 / 0819-3043-4446'
   ),
   (
@@ -958,6 +972,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'traveltoba.co.id',
+    'traveltoba.sindartoba@gmail.com',
     '0822-8776-3355'
   ),
   (
@@ -970,6 +985,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Usaha Penginapan Tuktuk',
+    'romlanguesthouse.sindartoba@gmail.com',
     '+62 811-6547-735'
   ),
   (
@@ -982,6 +998,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Komunitas Ekowisata Silimalombu',
+    'silimalombu.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -994,6 +1011,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'sigapiton.sindartoba@gmail.com',
     '0859-2325-6365 / 0852-6033-4040'
   ),
   (
@@ -1006,6 +1024,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Jadesta Kemenparekraf',
+    'silalahi3.sindartoba@gmail.com',
     '0812-6962-4516'
   ),
   (
@@ -1018,6 +1037,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Binaan KKI Bank Indonesia',
+    'dameulos.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1030,6 +1050,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'UMKM Unggulan Dairi',
+    'podacoffee.sindartoba@gmail.com',
     '0812-2347-4842'
   ),
   (
@@ -1042,6 +1063,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Binaan KKI Bank Indonesia',
+    'kopihutapaung.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1054,6 +1076,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'batikta.com',
+    'batiktabalige.sindartoba@gmail.com',
     '0811-9496-80'
   ),
   (
@@ -1066,6 +1089,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Kurator UMKM Pangan Toba',
+    'boanoleholeh.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1078,6 +1102,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Sentra UMKM Kab. Samosir',
+    'kacangrondam.sindartoba@gmail.com',
     '0852-6111-2404'
   ),
   (
@@ -1090,6 +1115,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'UMKM Porsea Toba',
+    'foodmoratoba.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1102,6 +1128,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'hutanta.com',
+    'hutantacoffee.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1114,6 +1141,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Direktori Kemenpar',
+    'rmpanca.sindartoba@gmail.com',
     '+62 852-8037-2677'
   ),
   (
@@ -1126,6 +1154,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Direktori Kemenpar',
+    'rmlomak.sindartoba@gmail.com',
     '+62 821-6738-1178'
   ),
   (
@@ -1138,6 +1167,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Kuliner Teluk Tongging',
+    'vhivhiresto.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1150,6 +1180,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Kedai & Farmstay Taput',
+    'piltikcoffee.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1162,6 +1193,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Sisparnas Kemenparekraf',
+    'batakkopi.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1174,6 +1206,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Kedai Waterfront Pangururan',
+    'tepicoffee.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1186,6 +1219,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Sisparnas Kemenparekraf',
+    'palitocoffee.sindartoba@gmail.com',
     '(0626) 2232178'
   ),
   (
@@ -1198,6 +1232,7 @@ VALUES
     'Data Riset Gelombang I',
     'Disetujui',
     'Rental Motor Tomok',
+    'sidabutarrental.sindartoba@gmail.com',
     '0821-1353-3060 / 0821-6503-9555'
   ),
   (
@@ -1210,6 +1245,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Pemandu Lokal Pusuk Buhit',
+    'manogusinaga.sindartoba@gmail.com',
     '0812-6484-5434'
   ),
   (
@@ -1222,6 +1258,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'Rental Motor Nainggolan',
+    'sabasrental.sindartoba@gmail.com',
     '0813-6149-3712 / 0831-5574-0742'
   ),
   (
@@ -1234,6 +1271,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'speedboatlaketoba999.id',
+    'speedboat999.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1246,6 +1284,7 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'boatria.com',
+    'boatria.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1258,6 +1297,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pokdarwis Dolok Raja',
+    'bukitholbung.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1270,6 +1310,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pengelola Bukit Sibea-bea',
+    'bukitsibeabea.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1282,6 +1323,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Cagar Budaya Ambarita',
+    'hutasiallagan.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1294,6 +1336,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pokdarwis Desa Tomok',
+    'desatomok.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1306,6 +1349,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pengelola Desa Sosor Dolok',
+    'airterjunefrata.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1318,6 +1362,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pengelola Kawasan Situmurun',
+    'airterjunsitumurun.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1330,6 +1375,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pengelola Geosite Sipinsur',
+    'geositesipinsur.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1342,6 +1388,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pokdarwis Bakkara Baktiraja',
+    'lembahbakkara.sindartoba@gmail.com',
     '-'
   ),
   (
@@ -1354,6 +1401,7 @@ VALUES
     'Data Riset Gelombang III',
     'Disetujui',
     'Pengelola Sipiso-piso Karo',
+    'airterjunsipisopiso.sindartoba@gmail.com',
     '-'
   )
 ON CONFLICT (id) DO UPDATE SET
@@ -1365,4 +1413,5 @@ ON CONFLICT (id) DO UPDATE SET
   date_applied = EXCLUDED.date_applied,
   status = EXCLUDED.status,
   nib = EXCLUDED.nib,
+  email = EXCLUDED.email,
   phone = EXCLUDED.phone;

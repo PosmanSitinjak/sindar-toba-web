@@ -66,6 +66,7 @@ export const DEFAULT_ADMIN_PARTNERS: RegisteredMitraRecord[] = CURATED_PARTNERS_
     dateApplied: p.dateApplied,
     status: p.status,
     nib: p.nib,
+    email: p.email,
     phone: p.phone,
   })
 );
