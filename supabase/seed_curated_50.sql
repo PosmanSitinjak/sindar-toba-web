@@ -1,5 +1,5 @@
 -- ===============================================================
--- SEED MIGRASI 50 DATA TERKURASI & 39 AKUN MITRA AKTIF SINDAR TOBA
+-- SEED MIGRASI 50 DATA TERKURASI & 48 AKUN MITRA AKTIF SINDAR TOBA
 -- Menggantikan seluruh data dummy lama dengan hasil riset PRD SINDAR TOBA
 -- ===============================================================
 
@@ -473,7 +473,7 @@ VALUES
     'orang',
     '/images/destinations/bukit-holbung.jpg',
     'Savana hijau bergelombang 360° yang menghadap bentang Kaldera Danau Toba dan Gunung Pusuk Buhit, populer untuk menikmati sunrise, sunset, dan berkemah.',
-    ARRAY['Savana Kaldera', 'Sunrise & Camping', 'Harian Samosir', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Savana Kaldera', 'Sunrise & Camping', 'Harian Samosir', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-02'],
     'Aktif'
   ),
   (
@@ -488,7 +488,7 @@ VALUES
     'tiket masuk',
     '/images/curated/bukit-sibea-bea.jpg',
     'Kawasan wisata religi dan lanskap bukit dengan jalan berkelok ikonik menuju puncak berlatar Danau Toba di Kecamatan Harian, Samosir.',
-    ARRAY['Bukit Sibea-bea', 'Panorama Danau', 'Wisata Religi', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Bukit Sibea-bea', 'Panorama Danau', 'Wisata Religi', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-03'],
     'Aktif'
   ),
   (
@@ -503,7 +503,7 @@ VALUES
     'orang',
     '/images/curated/huta-siallagan.jpg',
     'Kampung adat Batak kuno di Desa Ambarita yang menyimpan deretan Rumah Bolon asli serta situs batu persidangan peninggalan Dinasti Siallagan.',
-    ARRAY['Batu Persidangan', 'Rumah Bolon', 'Ambarita', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Batu Persidangan', 'Rumah Bolon', 'Ambarita', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-04'],
     'Aktif'
   ),
   (
@@ -518,7 +518,7 @@ VALUES
     'spot',
     '/images/destinations/desa-tomok.jpg',
     'Pusat sejarah Batak kuno di sisi timur Pulau Samosir, rumah bagi makam sarkofagus batu Raja Sidabutar dan pertunjukan budaya Patung Sigale-gale.',
-    ARRAY['Sigale-gale', 'Makam Sidabutar', 'Warisan Budaya', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Sigale-gale', 'Makam Sidabutar', 'Warisan Budaya', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-05'],
     'Aktif'
   ),
   (
@@ -548,7 +548,7 @@ VALUES
     'orang',
     '/images/curated/air-terjun-efrata.jpg',
     'Air terjun alam asri dengan debit air deras di antara perbukitan hijau Desa Sosor Dolok, mudah dijangkau dengan ±150 m jalan kaki dari parkir.',
-    ARRAY['Air Terjun', 'Harian Samosir', 'Akses Mudah', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Air Terjun', 'Harian Samosir', 'Akses Mudah', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-06'],
     'Aktif'
   ),
   (
@@ -563,7 +563,7 @@ VALUES
     'kunjungan',
     '/images/curated/air-terjun-situmurun.jpg',
     'Air terjun ikonik tujuh tingkat yang airnya langsung jatuh ke perairan Danau Toba dan hanya dapat diakses dari perairan menggunakan kapal wisata.',
-    ARRAY['Akses Kapal', 'Air Terjun', 'Lumban Julu', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Akses Kapal', 'Air Terjun', 'Lumban Julu', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-07'],
     'Aktif'
   ),
   (
@@ -578,7 +578,7 @@ VALUES
     'orang',
     '/images/curated/geosite-sipinsur.jpg',
     'Taman hutan pinus UNESCO Global Geopark di dataran tinggi Paranginan yang menghadap langsung ke bentang luas Danau Toba dan Pulau Sibandang.',
-    ARRAY['Geosite UNESCO', 'Hutan Pinus', 'Humbahas', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Geosite UNESCO', 'Hutan Pinus', 'Humbahas', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-08'],
     'Aktif'
   ),
   (
@@ -593,7 +593,7 @@ VALUES
     'kunjungan',
     '/images/destinations/lembah-bakkara.jpg',
     'Lembah bersejarah tanah kelahiran Raja Sisingamangaraja XII yang dikelilingi tebing kaldera menjulang serta sumber mata air jernih Aek Sipangolu.',
-    ARRAY['Sejarah Batak', 'Mata Air Alami', 'Baktiraja', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Sejarah Batak', 'Mata Air Alami', 'Baktiraja', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-09'],
     'Aktif'
   ),
   (
@@ -608,7 +608,7 @@ VALUES
     'orang',
     '/images/destinations/sipiso-piso.jpg',
     'Air terjun megah setinggi ±120 meter di bibir utara Kaldera Danau Toba yang memancarkan aliran sungai bawah tanah menuju lembah Teluk Tongging.',
-    ARRAY['Air Terjun 120m', 'Teluk Tongging', 'Kab. Karo', 'mode:mitra_qr', 'photo:verified'],
+    ARRAY['Air Terjun 120m', 'Teluk Tongging', 'Kab. Karo', 'mode:mitra_qr', 'photo:verified', 'Mitra Resmi', 'mitra:MIT-DST-10'],
     'Aktif'
   ),
   (
@@ -1246,6 +1246,114 @@ VALUES
     'Data Riset Gelombang II',
     'Disetujui',
     'boatria.com',
+    '-'
+  ),
+  (
+    'MTR-W2-25',
+    'MIT-DST-02',
+    'Bukit Holbung Samosir (Pengelola Dolok Raja)',
+    'Pengelola Wisata Desa Dolok Raja',
+    'Kabupaten Samosir',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pokdarwis Dolok Raja',
+    '-'
+  ),
+  (
+    'MTR-W2-26',
+    'MIT-DST-03',
+    'Bukit Sibea-bea (Pengelola Kawasan)',
+    'Pengelola Kawasan Wisata Bukit Sibea-bea',
+    'Kabupaten Samosir',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pengelola Bukit Sibea-bea',
+    '-'
+  ),
+  (
+    'MTR-W2-27',
+    'MIT-DST-04',
+    'Huta Siallagan (Cagar Budaya Ambarita)',
+    'Pengelola Cagar Budaya Huta Siallagan',
+    'Kabupaten Samosir',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Cagar Budaya Ambarita',
+    '-'
+  ),
+  (
+    'MTR-W2-28',
+    'MIT-DST-05',
+    'Desa Wisata Tomok (Sidabutar & Sigale-gale)',
+    'Pengelola Spot Budaya & Warga Desa Tomok',
+    'Kabupaten Samosir',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pokdarwis Desa Tomok',
+    '-'
+  ),
+  (
+    'MTR-W2-29',
+    'MIT-DST-06',
+    'Air Terjun Efrata (Pengelola Sosor Dolok)',
+    'Pengelola Wisata Sosor Dolok',
+    'Kabupaten Samosir',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pengelola Desa Sosor Dolok',
+    '-'
+  ),
+  (
+    'MTR-W2-30',
+    'MIT-DST-07',
+    'Air Terjun Situmurun (Operator Binangalom)',
+    'Kawasan Alam (Akses via Operator Kapal)',
+    'Kabupaten Toba',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pengelola Kawasan Situmurun',
+    '-'
+  ),
+  (
+    'MTR-W2-31',
+    'MIT-DST-08',
+    'Geosite Sipinsur (Pemkab Humbahas & Pearung)',
+    'Pemkab Humbahas & Desa Pearung',
+    'Kabupaten Humbang Hasundutan',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pengelola Geosite Sipinsur',
+    '-'
+  ),
+  (
+    'MTR-W2-32',
+    'MIT-DST-09',
+    'Lembah Bakkara & Aek Sipangolu (Pokdarwis)',
+    'Pokdarwis Bakkara & Pengelola Lokal',
+    'Kabupaten Humbang Hasundutan',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pokdarwis Bakkara Baktiraja',
+    '-'
+  ),
+  (
+    'MTR-W2-33',
+    'MIT-DST-10',
+    'Air Terjun Sipiso-piso (Pengelola Tongging Karo)',
+    'Pengelola Wisata Alam Tongging Kab. Karo',
+    'Kabupaten Karo',
+    'Destinasi Alam & Budaya',
+    'Data Riset Gelombang III',
+    'Disetujui',
+    'Pengelola Sipiso-piso Karo',
     '-'
   )
 ON CONFLICT (id) DO UPDATE SET
