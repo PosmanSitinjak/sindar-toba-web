@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
+import PartnerCatalogSection from "@/components/booking/PartnerCatalogSection";
+import PartnerBookingCard, {
+  MobileBookingBar,
+} from "@/components/booking/PartnerBookingCard";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
@@ -13,40 +17,31 @@ import {
   CuratedCatalogEntry,
 } from "@/lib/curatedCatalog";
 import { curatedToDestination, parseDestinationMeta } from "@/lib/destinations";
+import { getPartnerCatalog } from "@/lib/partnerCatalog";
+import {
+  PartnerBookingState,
+  computePartnerBooking,
+  createInitialBookingState,
+} from "@/lib/partnerBooking";
 import { fetchWishlistWithSync, saveWishlistWithSync } from "@/lib/userData";
 import {
   MapPin,
   Star,
   Share2,
   Heart,
-  Calendar,
-  Users,
   CheckCircle2,
   ShieldCheck,
   ArrowRight,
   ArrowLeft,
-  Sparkles,
   ThumbsUp,
-  MessageSquare,
-  MessageCircle,
-  Compass,
   Plus,
   LogIn,
-  Check,
   X,
   AlertCircle,
   Clock,
   ExternalLink,
   Phone,
 } from "lucide-react";
-
-function getLocalTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
 
 function buildDetailFromCurated(item: CuratedCatalogEntry) {
   const mapped = curatedToDestination(item);
@@ -111,21 +106,49 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     }
   }, [resolvedDestId]);
 
-  const todayIso = getLocalTodayIso();
   const [activeTab, setActiveTab] = useState("tentang");
-  const [ticketCount, setTicketCount] = useState(1);
-  const [selectedDate, setSelectedDate] = useState(todayIso);
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
-  const [addons, setAddons] = useState<{ [key: string]: boolean }>({
-    ulos: false,
-    guide: false,
-  });
   const bookingCtaRef = useRef<HTMLDivElement | null>(null);
   const [isPrimaryCtaVisible, setIsPrimaryCtaVisible] = useState(false);
 
+  const destMeta = parseDestinationMeta(currentDest.tags, currentDest.photos?.[0]);
+
+  const partnerCatalog = useMemo(
+    () =>
+      getPartnerCatalog({
+        id: currentDest.id || resolvedDestId,
+        title: currentDest.title,
+        prdGroup: currentDest.prdGroup,
+        category: currentDest.category || currentDest.badge,
+        basePrice: currentDest.basePrice,
+        priceUnit: currentDest.priceUnit,
+        highlights: currentDest.highlights,
+        description: currentDest.aboutP1,
+        halalStatus: destMeta.halalStatus,
+      }),
+    [
+      currentDest.id,
+      resolvedDestId,
+      currentDest.title,
+      currentDest.prdGroup,
+      currentDest.category,
+      currentDest.badge,
+      currentDest.basePrice,
+      currentDest.priceUnit,
+      currentDest.highlights,
+      currentDest.aboutP1,
+      destMeta.halalStatus,
+    ]
+  );
+
+  const [bookingState, setBookingState] = useState<PartnerBookingState>(() =>
+    createInitialBookingState(partnerCatalog)
+  );
+
   useEffect(() => {
-    setAddons({ ulos: false, guide: false });
+    setBookingState(createInitialBookingState(partnerCatalog));
     setActivePhotoIdx(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedDestId]);
 
   useEffect(() => {
@@ -159,6 +182,8 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
             setCurrentDest((prev: any) => ({
               ...prev,
               id: data.id,
+              prdGroup: curated?.prdGroup || "",
+              category: data.category || curated?.category || prev.category,
               title: data.title || prev.title,
               basePrice: data.price !== null ? Number(data.price) : prev.basePrice,
               priceUnit: data.price_unit ? `/${data.price_unit}` : prev.priceUnit,
@@ -498,46 +523,77 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     );
   };
 
-  const supportsTourismAddons =
-    currentDest.prdGroup !== "umkm" && currentDest.prdGroup !== "kuliner";
-
-  const orderUnitLabel = (() => {
-    const unitRaw = String(currentDest.priceUnit || "").toLowerCase();
-    if (currentDest.prdGroup === "homestay" || unitRaw.includes("malam")) return "Malam";
-    if (currentDest.prdGroup === "kuliner" || unitRaw.includes("porsi") || unitRaw.includes("cup") || unitRaw.includes("loyang")) return "Porsi";
-    if (currentDest.prdGroup === "umkm" || unitRaw.includes("kemasan")) return "Item";
-    if (unitRaw.includes("orang") || currentDest.prdGroup === "destinasi") return "Tiket";
-    return "Unit";
-  })();
-
-  const basePrice = currentDest.basePrice;
-  const ulosPrice = 25000;
-  const guidePrice = 75000;
-
-  const effectiveUlos = supportsTourismAddons && addons.ulos;
-  const effectiveGuide = supportsTourismAddons && addons.guide;
-
-  const totalPrice =
-    basePrice * ticketCount +
-    (effectiveUlos ? ulosPrice * ticketCount : 0) +
-    (effectiveGuide ? guidePrice : 0);
-
   const photos: string[] = currentDest.photos || [];
+  const isNonaktif = currentDest.status === "Nonaktif";
+
+  const resolvedPhone =
+    currentDest.whatsapp ||
+    (currentDest.contact && /\d{8,}/.test(currentDest.contact)
+      ? currentDest.contact
+      : "6281373517459");
+
+  const computedBooking = useMemo(
+    () =>
+      computePartnerBooking({
+        catalog: partnerCatalog,
+        state: bookingState,
+        partnerId: currentDest.id || destId,
+        partnerTitle: currentDest.title,
+        badge: currentDest.badge || "Mitra SINDAR TOBA",
+        location: currentDest.location,
+        manager: currentDest.manager || "Mitra Lokal Danau Toba",
+        phone: resolvedPhone,
+        defaultHours: currentDest.hours,
+      }),
+    [
+      partnerCatalog,
+      bookingState,
+      currentDest.id,
+      destId,
+      currentDest.title,
+      currentDest.badge,
+      currentDest.location,
+      currentDest.manager,
+      resolvedPhone,
+      currentDest.hours,
+    ]
+  );
 
   // Payment Gateway Modal State
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [isAuthRequiredModalOpen, setIsAuthRequiredModalOpen] = useState(false);
 
-  const selectedAddonsList: string[] = [];
-  if (effectiveUlos) selectedAddonsList.push("Sewa Kain Ulos Tradisional");
-  if (effectiveGuide) selectedAddonsList.push("Pemandu Cerita Adat Lokal");
+  const handleChangeQuantity = (itemId: string, nextQty: number) => {
+    setBookingState((prev) => ({
+      ...prev,
+      quantities: {
+        ...prev.quantities,
+        [itemId]: Math.max(0, nextQty),
+      },
+    }));
+  };
 
-  const isNonaktif = currentDest.status === "Nonaktif";
-  const destMeta = parseDestinationMeta(currentDest.tags, currentDest.photos?.[0]);
+  const handleSelectSingleItem = (itemId: string) => {
+    setBookingState((prev) => ({
+      ...prev,
+      selectedItemId: itemId,
+    }));
+  };
+
+  const handleScrollToBooking = () => {
+    document
+      .getElementById("booking-section")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
 
   const handleBooking = () => {
     if (isNonaktif) {
       showToast("Pemberitahuan: Layanan destinasi ini sedang dinonaktifkan sementara oleh pengelola mitra.");
+      return;
+    }
+
+    if (!computedBooking.hasSelection) {
+      showToast("Silakan pilih minimal satu produk atau layanan pada katalog mitra terlebih dahulu.");
       return;
     }
 
@@ -738,8 +794,20 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
         {/* Two-Column Main Content & Sticky Booking Card */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 sm:gap-10 items-start">
-          {/* Left Column (Content & Tabs) */}
+          {/* Left Column (Katalog Mitra + Content Tabs) */}
           <div className="lg:col-span-2 flex flex-col gap-6 sm:gap-8">
+            <div id="katalog-mitra">
+              <PartnerCatalogSection
+                catalog={partnerCatalog}
+                state={bookingState}
+                computed={computedBooking}
+                disabled={isNonaktif}
+                onChangeQuantity={handleChangeQuantity}
+                onSelectSingleItem={handleSelectSingleItem}
+                onScrollToBooking={handleScrollToBooking}
+              />
+            </div>
+
             {/* Segmented Navigation Tabs */}
             <div className="flex items-center gap-2 border-b border-[#e8e2d9] pb-px overflow-x-auto no-scrollbar">
               {[
@@ -1213,261 +1281,48 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
           </div>
 
           {/* Right Column (Sticky Reservation / Payment Card - Desktop) */}
-          <div id="booking-section" className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-6 shadow-xl text-[#1a3a34] lg:sticky lg:top-28">
-            <div className="flex items-baseline justify-between gap-2 pb-4 border-b border-[#e8e2d9]">
-              <div>
-                <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">
-                  {basePrice > 0 ? "Harga / Tarif Resmi" : "Info Tarif Layanan"}
-                </span>
-                <span className="text-xl sm:text-2xl font-bold font-cinzel text-[#1a3a34]">
-                  {basePrice > 0
-                    ? `Rp ${basePrice.toLocaleString("id-ID")}`
-                    : currentDest.priceDisplay || "Gratis / Konfirmasi"}
-                </span>
-                {basePrice > 0 && (
-                  <span className="text-[12px] text-[#575e5b] font-normal"> {currentDest.priceUnit || "/orang"}</span>
-                )}
-              </div>
-              {isNonaktif ? (
-                <span className="px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-300 text-[10px] font-bold uppercase tracking-wide flex items-center gap-1 shrink-0">
-                  <AlertCircle className="w-3 h-3 text-amber-700" />
-                  Ditutup Sementara
-                </span>
-              ) : (
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-bold uppercase tracking-wide shrink-0">
-                  Tersedia di Web
-                </span>
-              )}
-            </div>
-
-            {basePrice === 0 && !isNonaktif && (
-              <div className="mt-4 p-3 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-[11.5px] text-[#575e5b] leading-relaxed">
-                <strong className="text-[#1a3a34] block font-semibold">
-                  {currentDest.priceDisplay || "Tarif sedang diverifikasi"}
-                </strong>
-                Anda tetap dapat melakukan reservasi E-Tiket langsung melalui web SINDAR TOBA atau menambahkan layanan tambahan di bawah ini.
-              </div>
-            )}
-
-            {isNonaktif && (
-              <div className="my-4 p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-relaxed flex items-start gap-2.5">
-                <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
-                <div>
-                  <strong className="block font-semibold">Layanan Sedang Ditutup Sementara</strong>
-                  Pengelola mitra telah menonaktifkan pemesanan tiket untuk layanan ini sementara waktu.
-                </div>
-              </div>
-            )}
-
-            {/* Booking Form Fields */}
-            <div className="space-y-4 my-5">
-              {/* Date Selector */}
-              <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-1.5 flex items-center gap-1.5">
-                  <Calendar className="w-3.5 h-3.5 text-[#c29d59]" />
-                  Pilih Tanggal Kunjungan / Pesanan
-                </label>
-                <input
-                  type="date"
-                  min={todayIso}
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-semibold text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
-                />
-              </div>
-
-              {/* Guest Counter */}
-              <div>
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-1.5 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-[#c29d59]" />
-                  {currentDest.prdGroup === "umkm" || currentDest.prdGroup === "kuliner"
-                    ? "Jumlah Produk / Porsi"
-                    : currentDest.prdGroup === "homestay"
-                    ? "Jumlah Tamu / Malam"
-                    : "Jumlah Pesanan / Pengunjung"}
-                </label>
-                <div className="flex items-center justify-between p-1.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
-                  <button
-                    type="button"
-                    disabled={ticketCount <= 1}
-                    onClick={() => setTicketCount(Math.max(1, ticketCount - 1))}
-                    aria-label="Kurangi jumlah"
-                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-stone-100 active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    -
-                  </button>
-                  <span className="font-semibold text-[14px] text-[#1a3a34] tabular-nums">
-                    {ticketCount} {orderUnitLabel}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setTicketCount(ticketCount + 1)}
-                    aria-label="Tambah jumlah"
-                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] flex items-center justify-center font-bold text-base hover:bg-stone-100 active:scale-95 transition-colors"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              {/* Add-ons (Kontekstual hanya untuk destinasi/homestay/aktivitas wisata) */}
-              {supportsTourismAddons && (
-                <div className="pt-2">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#575e5b] block mb-2">
-                    Layanan Tambahan (Opsional):
-                  </span>
-                  <div className="space-y-2">
-                    <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={addons.ulos}
-                          onChange={(e) => setAddons({ ...addons, ulos: e.target.checked })}
-                          className="rounded text-[#1a3a34]"
-                        />
-                        <span>Sewa Kain Ulos Tradisional</span>
-                      </div>
-                      <span className="font-semibold">+Rp 25.000</span>
-                    </label>
-
-                    <label className="flex items-center justify-between p-2.5 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] cursor-pointer text-[12px]">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={addons.guide}
-                          onChange={(e) => setAddons({ ...addons, guide: e.target.checked })}
-                          className="rounded text-[#1a3a34]"
-                        />
-                        <span>Pemandu Cerita Adat Lokal</span>
-                      </div>
-                      <span className="font-semibold">+Rp 75.000</span>
-                    </label>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Price Breakdown */}
-            <div className="py-3 border-t border-b border-[#e8e2d9] space-y-1.5 text-[12px] text-[#575e5b]">
-              <div className="flex justify-between">
-                <span>Tarif Dasar ({ticketCount}x)</span>
-                <span>
-                  {basePrice > 0
-                    ? `Rp ${(basePrice * ticketCount).toLocaleString("id-ID")}`
-                    : "Rp 0 (Akses / Konfirmasi)"}
-                </span>
-              </div>
-              {effectiveUlos && (
-                <div className="flex justify-between">
-                  <span>Sewa Ulos ({ticketCount}x)</span>
-                  <span>Rp {(ulosPrice * ticketCount).toLocaleString("id-ID")}</span>
-                </div>
-              )}
-              {effectiveGuide && (
-                <div className="flex justify-between">
-                  <span>Pemandu Cerita Adat</span>
-                  <span>Rp {guidePrice.toLocaleString("id-ID")}</span>
-                </div>
-              )}
-              <div className="flex justify-between pt-2 text-[14px] font-bold text-[#1a3a34] border-t border-[#e8e2d9]/60">
-                <span>Total Pembayaran</span>
-                <span className="font-cinzel text-lg">Rp {totalPrice.toLocaleString("id-ID")}</span>
-              </div>
-            </div>
-
-            {/* CTA Button */}
-            <div ref={bookingCtaRef} className="mt-5">
-              {isNonaktif ? (
-                <button
-                  type="button"
-                  disabled
-                  className="w-full py-3.5 px-5 rounded-2xl bg-slate-200 border border-slate-300 text-slate-500 font-semibold text-[12.5px] tracking-wide cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  <AlertCircle className="w-4 h-4 text-slate-400 shrink-0" />
-                  <span>Layanan Ditutup Sementara oleh Mitra</span>
-                </button>
-              ) : authRole === "guest" ? (
-                <button
-                  type="button"
-                  onClick={handleBooking}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
-                >
-                  <span>Masuk Akun untuk Pesan &amp; Bayar</span>
-                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleBooking}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
-                >
-                  <span>
-                    {totalPrice > 0
-                      ? "Pesan & Bayar Resmi di Web"
-                      : "Konfirmasi Reservasi Web (Gratis)"}
-                  </span>
-                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
-                </button>
-              )}
-            </div>
-
-            {authRole === "guest" && !isNonaktif && (
-              <p className="text-[11px] text-[#575e5b] text-center mt-2.5">
-                Masuk ke akun wisatawan agar E-Tiket &amp; bukti bayar QRIS otomatis tersimpan di dashboard Anda.
-              </p>
-            )}
-
-            <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-emerald-800 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>Pembayaran resmi QRIS SINDAR TOBA · E-Tiket QR langsung terbit</span>
-            </div>
-          </div>
+          <PartnerBookingCard
+            catalog={partnerCatalog}
+            state={bookingState}
+            computed={computedBooking}
+            priceDisplayFallback={currentDest.priceDisplay}
+            isNonaktif={isNonaktif}
+            authRole={authRole}
+            ctaRef={bookingCtaRef}
+            onChangeDate={(date) =>
+              setBookingState((prev) => ({ ...prev, selectedDate: date }))
+            }
+            onSelectSingleItem={handleSelectSingleItem}
+            onChangeUnitCount={(nextCount) =>
+              setBookingState((prev) => ({ ...prev, unitCount: nextCount }))
+            }
+            onChangeDurationCount={(nextDuration) =>
+              setBookingState((prev) => ({ ...prev, durationCount: nextDuration }))
+            }
+            onChangeQuantity={handleChangeQuantity}
+            onChangeServiceOption={(option) =>
+              setBookingState((prev) => ({ ...prev, serviceOption: option }))
+            }
+            onToggleAddon={(key, checked) =>
+              setBookingState((prev) => ({
+                ...prev,
+                addons: { ...prev.addons, [key]: checked },
+              }))
+            }
+            onSubmitBooking={handleBooking}
+          />
         </div>
 
         {/* Floating Mobile Bottom Booking Bar (sembunyi otomatis saat tombol utama kartu terlihat) */}
-        <div
-          className={`fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-[0_-8px_24px_rgba(26,58,52,0.08)] transition-all duration-200 ${
-            isPrimaryCtaVisible
-              ? "translate-y-full opacity-0 pointer-events-none"
-              : "translate-y-0 opacity-100"
-          }`}
-        >
-          <div>
-            <span className="text-[10.5px] text-[#575e5b] block">
-              Total ({ticketCount} {orderUnitLabel})
-            </span>
-            <span className="font-cinzel text-lg font-bold text-[#1a3a34]">
-              Rp {totalPrice.toLocaleString("id-ID")}
-            </span>
-          </div>
-          {isNonaktif ? (
-            <button
-              type="button"
-              disabled
-              className="px-5 py-2.5 rounded-xl bg-slate-200 border border-slate-300 text-slate-500 text-[12px] font-semibold tracking-wide cursor-not-allowed"
-            >
-              Ditutup Sementara
-            </button>
-          ) : authRole === "guest" ? (
-            <button
-              type="button"
-              onClick={handleBooking}
-              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
-            >
-              <span>Masuk &amp; Pesan</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleBooking}
-              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
-            >
-              <span>Pesan &amp; Bayar</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
-            </button>
-          )}
-        </div>
+        <MobileBookingBar
+          visible={!isPrimaryCtaVisible}
+          isNonaktif={isNonaktif}
+          hasSelection={computedBooking.hasSelection}
+          summaryShortLabel={computedBooking.summaryShortLabel}
+          totalPrice={computedBooking.totalPrice}
+          authRole={authRole}
+          onSubmitBooking={handleBooking}
+        />
 
         {/* Modal Diperlukan Login (Auth Required Modal) */}
         {isAuthRequiredModalOpen && (
@@ -1497,12 +1352,14 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
               {/* Order Summary Snapshot */}
               <div className="p-3.5 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-left text-xs mb-5 space-y-1">
-                <div className="flex justify-between font-semibold text-[#1a3a34]">
-                  <span>{currentDest.title}</span>
-                  <span>Rp {totalPrice.toLocaleString("id-ID")}</span>
+                <div className="flex justify-between font-semibold text-[#1a3a34] gap-2">
+                  <span>{computedBooking.checkoutItem.title}</span>
+                  <span className="shrink-0">
+                    Rp {computedBooking.totalPrice.toLocaleString("id-ID")}
+                  </span>
                 </div>
                 <div className="text-[11px] text-[#575e5b]">
-                  {selectedDate} • {ticketCount} Tiket
+                  {bookingState.selectedDate} • {computedBooking.visitorsLabel}
                 </div>
               </div>
 
@@ -1538,24 +1395,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         <PaymentModal
           isOpen={isPaymentModalOpen}
           onClose={() => setIsPaymentModalOpen(false)}
-          item={{
-            id: currentDest.id || destId,
-            title: currentDest.title,
-            geositeLabel: currentDest.badge || "Geosite Kaldera Toba",
-            visitDate: selectedDate,
-            visitTime: "08:00 - 17:00 WIB",
-            visitorsCount: ticketCount,
-            visitorsLabel: `${ticketCount} Orang`,
-            addons: selectedAddonsList,
-            totalAmount: totalPrice,
-            location: currentDest.location,
-            organizerName: currentDest.manager || "Mitra Lokal Danau Toba",
-            organizerPhone:
-              currentDest.whatsapp ||
-              (currentDest.contact && /\d{8,}/.test(currentDest.contact)
-                ? currentDest.contact
-                : "6281373517459"),
-          }}
+          item={computedBooking.checkoutItem}
         />
       </main>
 

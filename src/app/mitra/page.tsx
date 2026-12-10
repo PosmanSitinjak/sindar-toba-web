@@ -1,12 +1,70 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { ArrowRight, MapPin, ShieldCheck, ShoppingBag } from "lucide-react";
+import { CURATED_CATALOG } from "@/lib/curatedCatalog";
+import { getPartnerCatalog } from "@/lib/partnerCatalog";
+
+type DirectoryFilter =
+  | "Semua"
+  | "UMKM"
+  | "Restoran & Kuliner"
+  | "Rental & Transportasi"
+  | "Tempat Wisata"
+  | "Homestay";
 
 export default function MitraPage() {
+  const [selectedFilter, setSelectedFilter] = useState<DirectoryFilter>("Semua");
+
+  const filterTabs: DirectoryFilter[] = [
+    "Semua",
+    "UMKM",
+    "Restoran & Kuliner",
+    "Rental & Transportasi",
+    "Tempat Wisata",
+    "Homestay",
+  ];
+
+  const enrichedPartners = useMemo(
+    () =>
+      CURATED_CATALOG.map((entry) => {
+        const catalog = getPartnerCatalog({
+          id: entry.id,
+          title: entry.title,
+          prdGroup: entry.prdGroup,
+          category: entry.category,
+          basePrice: entry.price,
+          priceUnit: entry.priceUnit,
+          highlights: entry.facilities,
+          description: entry.description,
+          halalStatus: entry.halalStatus,
+        });
+        return { entry, catalog };
+      }),
+    []
+  );
+
+  const filteredPartners = useMemo(() => {
+    if (selectedFilter === "Semua") return enrichedPartners;
+    return enrichedPartners.filter(({ entry, catalog }) => {
+      if (selectedFilter === "UMKM") return entry.prdGroup === "umkm";
+      if (selectedFilter === "Restoran & Kuliner") return entry.prdGroup === "kuliner";
+      if (selectedFilter === "Rental & Transportasi") {
+        return (
+          catalog.meta.kind === "rental_mobil" ||
+          catalog.meta.kind === "rental_motor" ||
+          entry.prdGroup === "aktivitas"
+        );
+      }
+      if (selectedFilter === "Tempat Wisata") return entry.prdGroup === "destinasi";
+      if (selectedFilter === "Homestay") return entry.prdGroup === "homestay";
+      return true;
+    });
+  }, [enrichedPartners, selectedFilter]);
+
   const steps = [
     {
       step: "01",
@@ -120,6 +178,112 @@ export default function MitraPage() {
             >
               Mulai Pendaftaran Gratis
             </Link>
+          </div>
+        </section>
+
+        {/* Direktori & Katalog Usaha Mitra Terkurasi */}
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+              <span className="font-cinzel text-[10.5px] sm:text-[11px] font-semibold text-[#b8653a] tracking-widest uppercase block mb-1">
+                Katalog Langsung Tiap Mitra
+              </span>
+              <h2 className="font-newsreader text-2xl sm:text-3xl font-semibold text-[#1a3a34]">
+                Jelajahi Katalog &amp; Pesan Sesuai Jenis Usaha
+              </h2>
+              <p className="text-[13px] text-[#575e5b] mt-1">
+                Pilih mitra untuk melihat daftar produk UMKM, menu restoran, armada rental mobil/motor, hingga tiket wisata resmi.
+              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5 bg-[#f2ede5] border border-[#e8e2d9] p-1.5 rounded-full overflow-x-auto no-scrollbar max-w-full">
+              {filterTabs.map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setSelectedFilter(tab)}
+                  className={`px-3.5 py-1.5 rounded-full text-[11.5px] font-semibold whitespace-nowrap transition-all ${
+                    selectedFilter === tab
+                      ? "bg-[#1a3a34] text-white shadow-sm"
+                      : "text-[#575e5b] hover:text-[#1a3a34]"
+                  }`}
+                >
+                  {tab}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
+            {filteredPartners.map(({ entry, catalog }) => (
+              <div
+                key={entry.id}
+                className="bg-white border border-[#e8e2d9] hover:border-[#c29d59] rounded-2xl overflow-hidden shadow-sm hover:shadow-lg transition-all flex flex-col justify-between"
+              >
+                <div>
+                  <div className="relative h-44 bg-stone-100 overflow-hidden">
+                    <img
+                      src={entry.image}
+                      alt={entry.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute top-3 left-3 px-2.5 py-0.5 rounded-full bg-white/95 text-[#1a3a34] text-[10px] font-bold uppercase tracking-wider shadow-sm">
+                      {entry.category}
+                    </span>
+                    <span className="absolute bottom-2.5 right-2.5 px-2.5 py-0.5 rounded-full bg-[#1a3a34]/90 text-[#c29d59] text-[10px] font-bold uppercase tracking-wider">
+                      {catalog.items.length} Pilihan
+                    </span>
+                  </div>
+
+                  <div className="p-4 sm:p-5 space-y-2.5">
+                    <div className="flex items-center gap-1.5 text-[11px] text-[#575e5b]">
+                      <MapPin className="w-3.5 h-3.5 text-[#c29d59] shrink-0" />
+                      <span className="truncate">{entry.subregion}</span>
+                    </div>
+                    <h3 className="font-newsreader text-lg font-semibold text-[#1a3a34] leading-snug line-clamp-2">
+                      {entry.title}
+                    </h3>
+                    <div className="bg-[#faf8f5] border border-[#e8e2d9]/70 rounded-xl p-2.5 space-y-1 text-[11.5px] text-[#575e5b]">
+                      {catalog.items.slice(0, 2).map((it) => (
+                        <div
+                          key={it.id}
+                          className="flex items-center justify-between gap-2"
+                        >
+                          <span className="truncate text-[#2c3531]">{it.name}</span>
+                          <span className="font-semibold text-[#1a3a34] shrink-0">
+                            {it.price > 0
+                              ? `Rp ${it.price.toLocaleString("id-ID")}`
+                              : "Gratis"}
+                          </span>
+                        </div>
+                      ))}
+                      {catalog.items.length > 2 && (
+                        <span className="text-[10.5px] text-[#b8653a] font-semibold block pt-0.5">
+                          +{catalog.items.length - 2} pilihan lainnya di halaman detail
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="px-4 sm:px-5 pb-4 sm:pb-5 pt-2 border-t border-[#e8e2d9]/60 flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] text-[#575e5b] block">Tarif</span>
+                    <span className="text-[12.5px] font-bold text-[#1a3a34]">
+                      {entry.priceDisplay}
+                    </span>
+                  </div>
+
+                  <Link
+                    href={`/destinasi/${entry.id}`}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors shrink-0"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5 text-[#c29d59]" />
+                    <span>Katalog &amp; Pesan</span>
+                  </Link>
+                </div>
+              </div>
+            ))}
           </div>
         </section>
       </main>

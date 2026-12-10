@@ -1,9 +1,19 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
+import PartnerCatalogSection from "@/components/booking/PartnerCatalogSection";
+import PartnerBookingCard, {
+  MobileBookingBar,
+} from "@/components/booking/PartnerBookingCard";
+import { getPartnerCatalog } from "@/lib/partnerCatalog";
+import {
+  PartnerBookingState,
+  computePartnerBooking,
+  createInitialBookingState,
+} from "@/lib/partnerBooking";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -11,24 +21,12 @@ import {
   Users,
   Star,
   CheckCircle2,
-  ShieldCheck,
   ArrowRight,
   LogIn,
   X,
 } from "lucide-react";
 
-function getLocalTodayIso(): string {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, "0");
-  const d = String(now.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
 export default function DetailPengalamanPage({ params }: { params: { id: string } }) {
-  const todayIso = getLocalTodayIso();
-  const [participants, setParticipants] = useState(1);
-  const [selectedDate, setSelectedDate] = useState(todayIso);
   const bookingCtaRef = useRef<HTMLDivElement | null>(null);
   const [isPrimaryCtaVisible, setIsPrimaryCtaVisible] = useState(false);
 
@@ -218,7 +216,44 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
   const rawExpId = (routeParams?.id as string) || params?.id || "edukasi-huta-tinggi-dali";
   const expId = expAlias[rawExpId] || rawExpId;
   const exp = experiencesData[expId] || experiencesData["edukasi-huta-tinggi-dali"];
-  const totalCost = exp.price * participants;
+
+  const partnerCatalog = useMemo(
+    () =>
+      getPartnerCatalog({
+        id: expId,
+        title: exp.title,
+        category: exp.category,
+        basePrice: exp.price,
+        highlights: exp.includes,
+        description: exp.desc,
+      }),
+    [expId, exp.title, exp.category, exp.price, exp.includes, exp.desc]
+  );
+
+  const [bookingState, setBookingState] = useState<PartnerBookingState>(() =>
+    createInitialBookingState(partnerCatalog)
+  );
+
+  useEffect(() => {
+    setBookingState(createInitialBookingState(partnerCatalog));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expId]);
+
+  const computedBooking = useMemo(
+    () =>
+      computePartnerBooking({
+        catalog: partnerCatalog,
+        state: bookingState,
+        partnerId: expId,
+        partnerTitle: exp.title,
+        badge: exp.category || "Pengalaman Budaya",
+        location: exp.location,
+        manager: exp.host || "Mitra Pengalaman Toba",
+        phone: exp.phone || "6281373517459",
+        defaultHours: exp.duration || "09:00 WIB",
+      }),
+    [partnerCatalog, bookingState, expId, exp]
+  );
 
   // Payment Gateway & Auth State
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
@@ -234,7 +269,31 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
     }
   }, []);
 
+  const handleChangeQuantity = (itemId: string, nextQty: number) => {
+    setBookingState((prev) => ({
+      ...prev,
+      quantities: {
+        ...prev.quantities,
+        [itemId]: Math.max(0, nextQty),
+      },
+    }));
+  };
+
+  const handleSelectSingleItem = (itemId: string) => {
+    setBookingState((prev) => ({
+      ...prev,
+      selectedItemId: itemId,
+    }));
+  };
+
+  const handleScrollToBooking = () => {
+    document
+      .getElementById("booking-section")
+      ?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
   const handleBooking = () => {
+    if (!computedBooking.hasSelection) return;
     if (authRole === "guest") {
       setIsAuthRequiredModalOpen(true);
       return;
@@ -310,8 +369,19 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
 
         {/* Two-Column Layout */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 sm:gap-10 items-start">
-          {/* Left Column: Details & Itinerary */}
+          {/* Left Column: Katalog Mitra + Details & Itinerary */}
           <div className="lg:col-span-2 space-y-6 sm:space-y-8">
+            <div id="katalog-mitra">
+              <PartnerCatalogSection
+                catalog={partnerCatalog}
+                state={bookingState}
+                computed={computedBooking}
+                onChangeQuantity={handleChangeQuantity}
+                onSelectSingleItem={handleSelectSingleItem}
+                onScrollToBooking={handleScrollToBooking}
+              />
+            </div>
+
             <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-8 shadow-sm">
               <h2 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34] mb-3">
                 Tentang Aktivitas Luhur Ini
@@ -359,132 +429,45 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
           </div>
 
           {/* Right Column: Sticky Reservation Box */}
-          <div id="booking-box" className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-6 shadow-xl text-[#1a3a34] lg:sticky lg:top-28">
-            <div className="pb-4 border-b border-[#e8e2d9]">
-              <span className="text-[10.5px] text-[#575e5b] uppercase tracking-wider block">
-                Biaya Partisipasi
-              </span>
-              <span className="font-cinzel text-2xl sm:text-3xl font-bold text-[#1a3a34]">
-                Rp {exp.price.toLocaleString("id-ID")}
-              </span>
-              <span className="text-[12px] text-[#575e5b] font-normal"> /peserta</span>
-            </div>
-
-            <div className="space-y-4 my-5">
-              <div>
-                <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1.5">
-                  Pilih Tanggal Kegiatan
-                </label>
-                <input
-                  type="date"
-                  min={todayIso}
-                  value={selectedDate}
-                  onChange={(e) => setSelectedDate(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] font-semibold text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
-                />
-              </div>
-
-              <div>
-                <label className="text-[11px] font-bold text-[#575e5b] uppercase tracking-wider block mb-1.5">
-                  Jumlah Peserta
-                </label>
-                <div className="flex items-center justify-between p-2 rounded-xl bg-[#faf8f5] border border-[#e8e2d9]">
-                  <button
-                    type="button"
-                    disabled={participants <= 1}
-                    onClick={() => setParticipants(Math.max(1, participants - 1))}
-                    aria-label="Kurangi jumlah peserta"
-                    className="w-9 h-9 rounded-lg bg-white border border-[#e8e2d9] font-bold text-base hover:bg-stone-100 flex items-center justify-center active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
-                  >
-                    -
-                  </button>
-                  <span className="font-semibold text-sm">{participants} Peserta</span>
-                  <button
-                    onClick={() => setParticipants(participants + 1)}
-                    className="w-8 h-8 rounded-lg bg-white border border-[#e8e2d9] font-bold text-base hover:bg-slate-100 flex items-center justify-center active:scale-95"
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-3 border-t border-[#e8e2d9] flex justify-between items-baseline">
-                <span className="text-sm font-bold text-[#1a3a34]">Total Biaya</span>
-                <span className="font-cinzel text-xl font-bold text-[#1a3a34]">
-                  Rp {totalCost.toLocaleString("id-ID")}
-                </span>
-              </div>
-            </div>
-
-            <div ref={bookingCtaRef}>
-              {authRole === "guest" ? (
-                <button
-                  type="button"
-                  onClick={handleBooking}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
-                >
-                  <span>Masuk Akun untuk Daftar Sesi</span>
-                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleBooking}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-[#1a3a34] hover:bg-[#122a25] text-white font-semibold text-[13px] tracking-wide transition-all shadow-md flex items-center justify-center gap-2 active:scale-[0.99]"
-                >
-                  <span>Daftar Sesi Sekarang</span>
-                  <ArrowRight className="w-4 h-4 text-[#c29d59] shrink-0" />
-                </button>
-              )}
-            </div>
-
-            {authRole === "guest" && (
-              <p className="text-[11px] text-[#575e5b] text-center mt-2.5">
-                Masuk ke akun wisatawan agar E-Tiket sesi resmi otomatis tersimpan di dashboard Anda.
-              </p>
-            )}
-
-            <div className="mt-4 pt-3 border-t border-[#e8e2d9]/60 text-[11px] text-emerald-800 flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0" />
-              <span>100% didampingi pemandu lokal terverifikasi SINDAR TOBA</span>
-            </div>
-          </div>
+          <PartnerBookingCard
+            catalog={partnerCatalog}
+            state={bookingState}
+            computed={computedBooking}
+            authRole={authRole}
+            ctaRef={bookingCtaRef}
+            onChangeDate={(date) =>
+              setBookingState((prev) => ({ ...prev, selectedDate: date }))
+            }
+            onSelectSingleItem={handleSelectSingleItem}
+            onChangeUnitCount={(nextCount) =>
+              setBookingState((prev) => ({ ...prev, unitCount: nextCount }))
+            }
+            onChangeDurationCount={(nextDuration) =>
+              setBookingState((prev) => ({ ...prev, durationCount: nextDuration }))
+            }
+            onChangeQuantity={handleChangeQuantity}
+            onChangeServiceOption={(option) =>
+              setBookingState((prev) => ({ ...prev, serviceOption: option }))
+            }
+            onToggleAddon={(key, checked) =>
+              setBookingState((prev) => ({
+                ...prev,
+                addons: { ...prev.addons, [key]: checked },
+              }))
+            }
+            onSubmitBooking={handleBooking}
+          />
         </div>
 
         {/* Mobile Floating Bottom Booking Action Bar */}
-        <div
-          className={`fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#e8e2d9] pt-3 px-4 pb-[max(0.875rem,env(safe-area-inset-bottom))] flex items-center justify-between lg:hidden shadow-[0_-8px_24px_rgba(26,58,52,0.08)] transition-all duration-200 ${
-            isPrimaryCtaVisible
-              ? "translate-y-full opacity-0 pointer-events-none"
-              : "translate-y-0 opacity-100"
-          }`}
-        >
-          <div>
-            <span className="text-[10.5px] text-[#575e5b] block">Total ({participants} Peserta)</span>
-            <span className="font-cinzel text-lg font-bold text-[#1a3a34]">
-              Rp {totalCost.toLocaleString("id-ID")}
-            </span>
-          </div>
-          {authRole === "guest" ? (
-            <button
-              type="button"
-              onClick={handleBooking}
-              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
-            >
-              <span>Masuk &amp; Pesan</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={handleBooking}
-              className="px-5 py-2.5 rounded-xl bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12.5px] font-semibold tracking-wide shadow-sm flex items-center gap-1.5 active:scale-95"
-            >
-              <span>Pesan Sekarang</span>
-              <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
-            </button>
-          )}
-        </div>
+        <MobileBookingBar
+          visible={!isPrimaryCtaVisible}
+          hasSelection={computedBooking.hasSelection}
+          summaryShortLabel={computedBooking.summaryShortLabel}
+          totalPrice={computedBooking.totalPrice}
+          authRole={authRole}
+          onSubmitBooking={handleBooking}
+        />
 
         {/* Auth Required Modal */}
         {isAuthRequiredModalOpen && (
@@ -512,9 +495,21 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
                 Untuk menerbitkan E-Tiket berbarcode resmi SINDAR TOBA atas nama Anda serta keamanan dana transaksi, silakan masuk ke akun wisatawan terlebih dahulu.
               </p>
 
+              <div className="p-3.5 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] text-left text-xs mb-5 space-y-1">
+                <div className="flex justify-between font-semibold text-[#1a3a34] gap-2">
+                  <span>{computedBooking.checkoutItem.title}</span>
+                  <span className="shrink-0">
+                    Rp {computedBooking.totalPrice.toLocaleString("id-ID")}
+                  </span>
+                </div>
+                <div className="text-[11px] text-[#575e5b]">
+                  {bookingState.selectedDate} • {computedBooking.visitorsLabel}
+                </div>
+              </div>
+
               <div className="space-y-2.5">
                 <Link
-                  href={`/masuk?redirect=/pengalaman/${params.id}`}
+                  href={`/masuk?redirect=/pengalaman/${rawExpId}`}
                   className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md transition-all active:scale-95"
                 >
                   <LogIn className="w-4 h-4 text-[#c29d59]" />
@@ -523,7 +518,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
                 </Link>
 
                 <Link
-                  href={`/daftar?redirect=/pengalaman/${params.id}`}
+                  href={`/daftar?redirect=/pengalaman/${rawExpId}`}
                   className="w-full py-2.5 rounded-full border border-[#c29d59] text-[#1a3a34] hover:bg-[#c29d59]/10 font-bold text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all"
                 >
                   <span>Belum Punya Akun? Daftar Baru (1 Menit)</span>
@@ -544,20 +539,7 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
         <PaymentModal
           isOpen={isPaymentModalOpen}
           onClose={() => setIsPaymentModalOpen(false)}
-          item={{
-            id: params.id,
-            title: exp.title,
-            geositeLabel: exp.category || "Pengalaman Budaya",
-            visitDate: selectedDate,
-            visitTime: exp.duration || "09:00 WIB",
-            visitorsCount: participants,
-            visitorsLabel: `${participants} Peserta`,
-            addons: ["Termasuk Fasilitas & Pemandu"],
-            totalAmount: totalCost,
-            location: exp.location,
-            organizerName: exp.host || "Mitra Pengalaman Toba",
-            organizerPhone: exp.phone || "6281373517459",
-          }}
+          item={computedBooking.checkoutItem}
         />
       </main>
 

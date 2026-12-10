@@ -773,7 +773,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
         {/* STEP 1: DATA PEMESAN & METODE PEMBAYARAN */}
         {step === "method" && (
           <div className="space-y-4">
-            <div className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] space-y-1 text-xs">
+            <div className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] space-y-1.5 text-xs">
               <div className="flex justify-between font-semibold text-[#1a3a34] gap-2">
                 <span>{item.title}</span>
                 <span className="shrink-0">
@@ -784,10 +784,17 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                 <span>
                   {item.visitDate} • {item.visitorsLabel}
                 </span>
-                <span>
-                  {item.addons.length > 0 ? "+Layanan Tambahan" : item.geositeLabel}
-                </span>
+                <span>{item.geositeLabel}</span>
               </div>
+              {item.addons.length > 0 && (
+                <ul className="pt-1.5 mt-1 border-t border-[#e8e2d9]/60 space-y-0.5 text-[11px] text-[#575e5b]">
+                  {item.addons.map((entry, idx) => (
+                    <li key={idx} className="truncate">
+                      • {entry}
+                    </li>
+                  ))}
+                </ul>
+              )}
               {discountAmount > 0 && (
                 <div className="pt-1.5 mt-1 border-t border-[#e8e2d9]/70 flex justify-between text-[11.5px] font-semibold text-emerald-700">
                   <span>Diskon Promo ({appliedPromoCode}):</span>
