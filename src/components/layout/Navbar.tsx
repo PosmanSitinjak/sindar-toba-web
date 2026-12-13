@@ -51,6 +51,18 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  const getInitials = (name: string, fallback: string) =>
+    (name || "")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0])
+      .join("")
+      .toUpperCase() || fallback;
+
+  const mitraInitials = getInitials(mitraName, "MT");
+  const userInitials = getInitials(userName, "WS");
+
   // Sync auth state & capture acquisition channel globally across navigation
   useEffect(() => {
     captureAcquisitionChannelFromUrl();
@@ -58,10 +70,10 @@ export default function Navbar() {
     const syncAuthData = () => {
       if (typeof window !== "undefined") {
         const storedName = localStorage.getItem("sindar_user_name");
-        if (storedName) setUserName(storedName);
+        setUserName(storedName || "Wisatawan");
 
         const storedMitra = localStorage.getItem("sindar_mitra_name");
-        if (storedMitra) setMitraName(storedMitra);
+        setMitraName(storedMitra || "Mitra SINDAR TOBA");
       }
     };
 
@@ -100,13 +112,19 @@ export default function Navbar() {
     };
   }, [mobileMenuOpen]);
 
-  const handleLogout = (role: "mitra" | "user") => {
+  const handleLogout = async (role: "mitra" | "user") => {
+    try {
+      await fetch("/api/auth/session", { method: "DELETE" });
+    } catch {
+      // Ignore network errors when clearing server session cookie
+    }
     if (isSupabaseConfigured && supabase) {
       supabase.auth.signOut().catch(() => {});
     }
     clearActiveUserSession();
     setAuthRole("guest");
-    setUserName("");
+    setUserName("Wisatawan");
+    setMitraName("Mitra SINDAR TOBA");
     if (role === "mitra") {
       router.push("/mitra/login");
     } else {
@@ -200,13 +218,7 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-full bg-white border border-[#e8e2d9] hover:border-[#c29d59] shadow-sm transition-all"
                 >
                   <div className="w-7 h-7 rounded-full bg-[#1a3a34] text-[#c29d59] border border-[#c29d59]/50 flex items-center justify-center font-cinzel text-[10.5px] font-bold shrink-0">
-                    {mitraName
-                      .split(" ")
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((w: string) => w[0])
-                      .join("")
-                      .toUpperCase() || "MT"}
+                    {mitraInitials}
                   </div>
                   <div className="flex flex-col text-left">
                     <span className="text-[12px] font-bold text-[#1a3a34] leading-tight max-w-[160px] truncate">
@@ -234,13 +246,7 @@ export default function Navbar() {
                   className="flex items-center gap-2.5 pl-2 pr-3.5 py-1.5 rounded-full bg-white border border-[#e8e2d9] hover:border-[#c29d59] shadow-sm transition-all"
                 >
                   <div className="w-7 h-7 rounded-full bg-[#1a3a34]/10 text-[#1a3a34] border border-[#c29d59]/50 flex items-center justify-center text-[11px] font-bold shrink-0">
-                    {userName
-                      .split(" ")
-                      .filter(Boolean)
-                      .slice(0, 2)
-                      .map((w: string) => w[0])
-                      .join("")
-                      .toUpperCase() || "BP"}
+                    {userInitials}
                   </div>
                   <div className="flex flex-col text-left">
                     <span className="text-[12px] font-bold text-[#1a3a34] leading-tight">
@@ -288,7 +294,7 @@ export default function Navbar() {
                 className="w-8 h-8 rounded-full bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] flex items-center justify-center font-cinzel text-xs font-bold shadow-sm"
                 title="Dashboard Mitra"
               >
-                HR
+                {mitraInitials}
               </Link>
             ) : authRole === "user" ? (
               <Link
@@ -296,7 +302,7 @@ export default function Navbar() {
                 className="w-8 h-8 rounded-full bg-[#1a3a34] text-white border border-[#c29d59] flex items-center justify-center text-xs font-bold shadow-sm"
                 title="Dashboard Wisatawan"
               >
-                CS
+                {userInitials}
               </Link>
             ) : (
               <Link
@@ -410,15 +416,13 @@ export default function Navbar() {
             <div className="pt-6 border-t border-[#e8e2d9] space-y-3">
               {authRole === "mitra" ? (
                 <>
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] flex items-center gap-3">
+                  <Link
+                    href="/mitra/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] hover:border-[#c29d59] flex items-center gap-3 transition-colors"
+                  >
                     <div className="w-9 h-9 rounded-full bg-[#1a3a34] text-[#c29d59] flex items-center justify-center font-cinzel font-bold text-xs shrink-0">
-                      {mitraName
-                        .split(" ")
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((w: string) => w[0])
-                        .join("")
-                        .toUpperCase() || "MT"}
+                      {mitraInitials}
                     </div>
                     <div className="flex flex-col truncate">
                       <span className="text-[12.5px] font-bold text-[#1a3a34] truncate">
@@ -428,7 +432,7 @@ export default function Navbar() {
                         Mitra Terverifikasi
                       </span>
                     </div>
-                  </div>
+                  </Link>
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);
@@ -441,25 +445,23 @@ export default function Navbar() {
                 </>
               ) : authRole === "user" ? (
                 <>
-                  <div className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] flex items-center gap-3">
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="p-3.5 rounded-2xl bg-white border border-[#e8e2d9] hover:border-[#c29d59] flex items-center gap-3 transition-colors"
+                  >
                     <div className="w-9 h-9 rounded-full bg-[#1a3a34]/10 text-[#1a3a34] flex items-center justify-center font-bold text-xs shrink-0">
-                      {userName
-                        .split(" ")
-                        .filter(Boolean)
-                        .slice(0, 2)
-                        .map((w: string) => w[0])
-                        .join("")
-                        .toUpperCase() || "BP"}
+                      {userInitials}
                     </div>
                     <div className="flex flex-col truncate">
                       <span className="text-[12.5px] font-bold text-[#1a3a34] truncate">
                         {userName}
                       </span>
                       <span className="text-[9.5px] text-[#575e5b]">
-                        Wisatawan Baru
+                        Wisatawan
                       </span>
                     </div>
-                  </div>
+                  </Link>
                   <button
                     onClick={() => {
                       setMobileMenuOpen(false);

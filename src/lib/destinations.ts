@@ -277,12 +277,16 @@ export async function fetchDestinations(): Promise<Destination[]> {
       .map((d: any) => {
         const curated = CURATED_BY_ID[d.id];
         const numericPrice = d.price !== null && d.price !== undefined ? Number(d.price) : 0;
-        const rawImage = d.image || curated?.image || NEEDS_VERIFICATION_IMAGE;
+        const dbIsPlaceholder =
+          !d.image || String(d.image).includes("needs-verification");
+        const rawImage =
+          !dbIsPlaceholder
+            ? d.image
+            : curated?.image || NEEDS_VERIFICATION_IMAGE;
         const dbHasCustomPhoto =
-          d.image &&
+          !dbIsPlaceholder &&
           curated &&
-          d.image !== curated.image &&
-          !String(d.image).includes("needs-verification");
+          d.image !== curated.image;
         const baseMeta = parseDestinationMeta(
           Array.isArray(d.tags) && d.tags.length > 0 ? d.tags : curated ? curatedToDestination(curated).tags : [],
           rawImage

@@ -375,6 +375,9 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         .then(({ data, error }) => {
           if (!error && data) {
             const curated = CURATED_BY_ID[data.id];
+            const dbIsPlaceholder =
+              !data.image || String(data.image).includes("needs-verification");
+            const effectiveDbImage = dbIsPlaceholder ? curated?.image || "" : data.image;
             setCurrentDest((prev: any) => ({
               ...prev,
               id: data.id,
@@ -385,11 +388,20 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               priceUnit: data.price_unit ? `/${data.price_unit}` : prev.priceUnit,
               location: data.subregion || `${data.regency}, Danau Toba`,
               badge: data.category || prev.badge,
-              photos: data.image
-                ? [data.image, ...(prev.photos || []).filter((p: string) => p !== data.image)]
+              photos: effectiveDbImage
+                ? [
+                    effectiveDbImage,
+                    ...(prev.photos || []).filter(
+                      (p: string) =>
+                        p !== effectiveDbImage && !String(p).includes("needs-verification")
+                    ),
+                  ]
                 : prev.photos,
               aboutP1: data.description || prev.aboutP1,
-              tags: Array.isArray(data.tags) ? data.tags : prev.tags,
+              tags:
+                Array.isArray(data.tags) && !dbIsPlaceholder
+                  ? data.tags
+                  : prev.tags,
               address: curated?.address || prev.address,
               hours: curated?.hours || prev.hours,
               contact: curated?.contact || prev.contact,
@@ -712,7 +724,14 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     );
   };
 
-  const photos: string[] = currentDest.photos || [];
+  const photos: string[] = useMemo(() => {
+    const raw: string[] = Array.isArray(currentDest.photos) ? currentDest.photos : [];
+    const cleaned = Array.from(
+      new Set(raw.map((p: string) => String(p || "").trim()).filter(Boolean))
+    );
+    return cleaned.length > 0 ? cleaned : ["/images/destinations/bukit-holbung.jpg"];
+  }, [currentDest.photos]);
+  const safePhotoIdx = activePhotoIdx < photos.length ? activePhotoIdx : 0;
   const isNonaktif = currentDest.status === "Nonaktif";
 
   const resolvedPhone =
@@ -910,75 +929,149 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
           </div>
         </div>
 
-        {/* Photo Gallery (Responsive) */}
+        {/* Photo Gallery (Responsive — adapts to unique photo count without duplicating images) */}
         <div className="mb-8 sm:mb-10">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 h-[250px] sm:h-[380px] md:h-[460px] rounded-3xl overflow-hidden shadow-sm">
-            {/* Main Primary Image */}
-            <div className="md:col-span-2 h-full relative group overflow-hidden bg-slate-100">
+          {photos.length <= 1 ? (
+            <div className="h-[250px] sm:h-[380px] md:h-[460px] rounded-3xl overflow-hidden shadow-sm relative group bg-slate-100">
               <img
-                src={photos[activePhotoIdx]}
+                src={photos[0]}
                 alt={currentDest.title}
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
               />
-              {/* Photo Counter Pill visible on all screens */}
-              <button
-                onClick={() => setActivePhotoIdx((activePhotoIdx + 1) % photos.length)}
-                className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#1a3a34] text-[11px] font-semibold tracking-wider uppercase shadow-md hover:bg-white transition-colors"
-              >
-                Lihat Foto ({activePhotoIdx + 1}/{photos.length})
-              </button>
+              <span className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#1a3a34] text-[11px] font-semibold tracking-wider uppercase shadow-md">
+                1 Foto Tersedia
+              </span>
             </div>
-
-            {/* Secondary Images on Desktop */}
-            <div className="hidden md:flex flex-col gap-3 h-full">
+          ) : photos.length === 2 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 h-[250px] sm:h-[380px] md:h-[460px] rounded-3xl overflow-hidden shadow-sm">
+              <div className="h-full relative group overflow-hidden bg-slate-100">
+                <img
+                  src={photos[safePhotoIdx]}
+                  alt={currentDest.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setActivePhotoIdx((safePhotoIdx + 1) % photos.length)}
+                  className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#1a3a34] text-[11px] font-semibold tracking-wider uppercase shadow-md hover:bg-white transition-colors"
+                >
+                  Lihat Foto ({safePhotoIdx + 1}/{photos.length})
+                </button>
+              </div>
               <div
-                onClick={() => setActivePhotoIdx(1 % Math.max(1, photos.length))}
-                className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
+                onClick={() => setActivePhotoIdx((safePhotoIdx + 1) % photos.length)}
+                className="hidden md:block h-full relative group overflow-hidden cursor-pointer bg-slate-100"
               >
                 <img
-                  src={photos[1 % photos.length] || photos[0]}
+                  src={photos[(safePhotoIdx + 1) % photos.length]}
                   alt={`${currentDest.title} — sudut 2`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
+            </div>
+          ) : photos.length === 3 ? (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 h-[250px] sm:h-[380px] md:h-[460px] rounded-3xl overflow-hidden shadow-sm">
+              <div className="md:col-span-2 h-full relative group overflow-hidden bg-slate-100">
+                <img
+                  src={photos[safePhotoIdx]}
+                  alt={currentDest.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setActivePhotoIdx((safePhotoIdx + 1) % photos.length)}
+                  className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#1a3a34] text-[11px] font-semibold tracking-wider uppercase shadow-md hover:bg-white transition-colors"
+                >
+                  Lihat Foto ({safePhotoIdx + 1}/{photos.length})
+                </button>
+              </div>
+              <div className="hidden md:flex flex-col gap-3 h-full">
+                {[1, 2].map((offset) => {
+                  const targetIdx = (safePhotoIdx + offset) % photos.length;
+                  return (
+                    <div
+                      key={offset}
+                      onClick={() => setActivePhotoIdx(targetIdx)}
+                      className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
+                    >
+                      <img
+                        src={photos[targetIdx]}
+                        alt={`${currentDest.title} — sudut ${offset + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-3 h-[250px] sm:h-[380px] md:h-[460px] rounded-3xl overflow-hidden shadow-sm">
+              {/* Main Primary Image */}
+              <div className="md:col-span-2 h-full relative group overflow-hidden bg-slate-100">
+                <img
+                  src={photos[safePhotoIdx]}
+                  alt={currentDest.title}
+                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                />
+                <button
+                  type="button"
+                  onClick={() => setActivePhotoIdx((safePhotoIdx + 1) % photos.length)}
+                  className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-md text-[#1a3a34] text-[11px] font-semibold tracking-wider uppercase shadow-md hover:bg-white transition-colors"
+                >
+                  Lihat Foto ({safePhotoIdx + 1}/{photos.length})
+                </button>
+              </div>
+
+              {/* Secondary Images on Desktop */}
+              <div className="hidden md:flex flex-col gap-3 h-full">
+                {[1, 2].map((offset) => {
+                  const targetIdx = (safePhotoIdx + offset) % photos.length;
+                  return (
+                    <div
+                      key={offset}
+                      onClick={() => setActivePhotoIdx(targetIdx)}
+                      className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
+                    >
+                      <img
+                        src={photos[targetIdx]}
+                        alt={`${currentDest.title} — sudut ${offset + 1}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+
               <div
-                onClick={() => setActivePhotoIdx(2 % Math.max(1, photos.length))}
-                className="h-1/2 relative group overflow-hidden cursor-pointer bg-slate-100"
+                onClick={() => setActivePhotoIdx((safePhotoIdx + 3) % photos.length)}
+                className="hidden md:block h-full relative group overflow-hidden cursor-pointer bg-slate-100"
               >
                 <img
-                  src={photos[2 % photos.length] || photos[0]}
-                  alt={`${currentDest.title} — sudut 3`}
+                  src={photos[(safePhotoIdx + 3) % photos.length]}
+                  alt={`${currentDest.title} — sudut 4`}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                 />
               </div>
             </div>
+          )}
 
-            <div
-              onClick={() => setActivePhotoIdx(3 % Math.max(1, photos.length))}
-              className="hidden md:block h-full relative group overflow-hidden cursor-pointer bg-slate-100"
-            >
-              <img
-                src={photos[3 % photos.length] || photos[1] || photos[0]}
-                alt={`${currentDest.title} — sudut 4`}
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-              />
+          {/* Mobile Thumbnail Row (hanya tampil jika ada >1 foto unik) */}
+          {photos.length > 1 && (
+            <div className="flex md:hidden items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar">
+              {photos.map((p: string, idx: number) => (
+                <button
+                  type="button"
+                  key={idx}
+                  onClick={() => setActivePhotoIdx(idx)}
+                  className={`relative w-20 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
+                    safePhotoIdx === idx ? "border-[#1a3a34] scale-95" : "border-transparent opacity-70"
+                  }`}
+                >
+                  <img src={p} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover" />
+                </button>
+              ))}
             </div>
-          </div>
-
-          {/* Mobile Thumbnail Row */}
-          <div className="flex md:hidden items-center gap-2 mt-2.5 overflow-x-auto no-scrollbar">
-            {photos.map((p: string, idx: number) => (
-              <button
-                key={idx}
-                onClick={() => setActivePhotoIdx(idx)}
-                className={`relative w-20 h-14 rounded-xl overflow-hidden shrink-0 border-2 transition-all ${
-                  activePhotoIdx === idx ? "border-[#1a3a34] scale-95" : "border-transparent opacity-70"
-                }`}
-              >
-                <img src={p} alt={`Thumbnail ${idx}`} className="w-full h-full object-cover" />
-              </button>
-            ))}
-          </div>
+          )}
         </div>
 
         {/* Two-Column Main Content & Sticky Booking Card */}

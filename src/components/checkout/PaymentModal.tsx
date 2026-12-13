@@ -1017,7 +1017,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
                   Jaminan Keamanan Escrow SINDAR TOBA:
                 </strong>
                 Pembayaran masuk ke rekening merchant resmi{" "}
-                <strong>SINDAR TOBA, Service</strong> dan baru diteruskan ke mitra setelah
+                <strong>SINDAR TOBA</strong> dan baru diteruskan ke mitra setelah
                 E-Tiket Anda digunakan di lokasi.
               </div>
             </div>

@@ -1,11 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import PaymentModal from "@/components/checkout/PaymentModal";
 import { fetchItinerariesWithSync, saveItinerariesWithSync } from "@/lib/userData";
-import Link from "next/link";
 import {
   Clock,
   Compass,
@@ -17,15 +16,366 @@ import {
   Ship,
   Sun,
   ShieldCheck,
+  Utensils,
 } from "lucide-react";
+
+interface DayActivity {
+  time: string;
+  place: string;
+  activity: string;
+  icon: typeof Compass;
+}
+
+interface DayPlan {
+  day: string;
+  title: string;
+  theme: string;
+  items: DayActivity[];
+}
+
+function buildDynamicDayPlans(daysCount: number, travelStyle: string): {
+  plans: DayPlan[];
+  routeSummary: string;
+} {
+  const isKuliner = travelStyle === "kuliner";
+  const isAlam = travelStyle === "alam";
+  const isPetualangan = travelStyle === "petualangan";
+  const isSantai = travelStyle === "santai";
+
+  const day1: DayPlan = isKuliner
+    ? {
+        day: "Hari ke-1",
+        title: "Silangit, Kopi Arabika Lintong & Kuliner Andaliman Balige",
+        theme: "Kopi & Rempah Batak",
+        items: [
+          {
+            time: "09:30 WIB",
+            place: "Bandara Silangit — Antar-Jemput Traveltoba (WA: 0822-8776-3355)",
+            activity: "Penjemputan oleh driver lokal Traveltoba menuju jalur selatan Danau Toba & Humbang Hasundutan.",
+            icon: Car,
+          },
+          {
+            time: "11:00 WIB",
+            place: "Si Talbak Coffee — Koperasi Kopi Lintong Humbahas",
+            activity: "Sesi seduh & cupping Kopi Arabika Lintong langsung bersama pengelola koperasi petani lokal.",
+            icon: Utensils,
+          },
+          {
+            time: "13:30 WIB",
+            place: "Pizza Andaliman & RM Panca Putra (Balige)",
+            activity: "Makan siang olahan rempah andaliman, Ikan Mas Arsik, serta berbelanja oleh-oleh di Batikta / BOAN Toba.",
+            icon: Sparkles,
+          },
+          {
+            time: "17:30 WIB",
+            place: "Check-in Sinok Homestay / Amir Hakim Homestay",
+            activity: "Istirahat sore menikmati ketenangan pesisir Danau Toba lengkap dengan hidangan malam rumahan.",
+            icon: Ship,
+          },
+        ],
+      }
+    : isAlam || isPetualangan
+    ? {
+        day: "Hari ke-1",
+        title: "Sipinsur, Lembah Bakkara & Panorama Punggung Kaldera Tele",
+        theme: "Geosite & Trekking Alam",
+        items: [
+          {
+            time: "09:00 WIB",
+            place: "Bandara Silangit — Penjemputan Traveltoba",
+            activity: "Perjalanan darat menuju dataran tinggi Geosite Sipinsur dan Lembah Bakkara dengan driver berpengalaman.",
+            icon: Car,
+          },
+          {
+            time: "11:00 WIB",
+            place: "Geosite Sipinsur & Mata Air Aek Sipangolu (Bakkara)",
+            activity: "Menikmati lanskap hutan pinus menghadap Pulau Sibandang dan air jernih bersejarah di Lembah Bakkara.",
+            icon: Compass,
+          },
+          {
+            time: "15:30 WIB",
+            place: "Air Terjun Efrata & Savana Bukit Holbung (Harian)",
+            activity: isPetualangan
+              ? "Trekking menyusuri Air Terjun Efrata lalu mendaki bukit savana 360° Bukit Holbung menjelang matahari terbenam."
+              : "Bersantai memandangi lembah Air Terjun Efrata dan hamparan bukit hijau Bukit Holbung di tepi barat Samosir.",
+            icon: Sun,
+          },
+          {
+            time: "18:30 WIB",
+            place: "Check-in Homestay Dolok Pottas / Rumah Sopo Simarmata",
+            activity: "Bermalam di akomodasi lokal Desa Wisata Hariara Pohan lengkap dengan sarapan hangat warga.",
+            icon: Ship,
+          },
+        ],
+      }
+    : {
+        day: "Hari ke-1",
+        title: isSantai
+          ? "Penyambutan Silangit, Aek Rangat & Retret Tepi Danau"
+          : "Penyambutan Silangit, Tele & Savana Bukit Holbung",
+        theme: isSantai ? "Kedatangan & Relaksasi" : "Kedatangan & Sunset",
+        items: [
+          {
+            time: "09:30 WIB",
+            place: "Bandara Silangit — Antar-Jemput Traveltoba (WA: 0822-8776-3355)",
+            activity: "Penjemputan oleh driver lokal Traveltoba menuju kawasan Pulau Samosir via jalur panorama Tele.",
+            icon: Car,
+          },
+          {
+            time: "12:00 WIB",
+            place: "Menara Pandang Tele & Pemandian Air Panas Aek Rangat",
+            activity: "Istirahat di punggung kaldera barat melihat panorama Samosir dan berendam belerang alami Aek Rangat.",
+            icon: Compass,
+          },
+          {
+            time: "15:30 WIB",
+            place: isSantai
+              ? "Tepi Coffee Pangururan & Pantai Pasir Putih Parbaba"
+              : "Bukit Holbung & Air Terjun Efrata (Kec. Harian)",
+            activity: isSantai
+              ? "Menikmati seduhan kopi lokal sambil bersantai menatap senja di tepian Danau Toba yang tenang."
+              : "Menikmati air terjun Efrata di Sosor Dolok lalu trekking savana 360° Bukit Holbung untuk sunset kaldera.",
+            icon: Sun,
+          },
+          {
+            time: "18:30 WIB",
+            place: "Check-in Amir Hakim Homestay / Rumah Sopo Simarmata (Hariara Pohan)",
+            activity: "Bermalam di Rumah Bolon / Sopo tradisional Desa Wisata Hariara Pohan lengkap dengan sarapan warga.",
+            icon: Ship,
+          },
+        ],
+      };
+
+  const day2Extended: DayPlan = isKuliner
+    ? {
+        day: "Hari ke-2",
+        title: "Wisata Bagot Parlondut, Edukasi Dali ni Horbo & Tuktuk Siadong",
+        theme: "Kuliner Tradisional & Desa Wisata",
+        items: [
+          {
+            time: "08:30 WIB",
+            place: "Desa Wisata Huta Tinggi — Edukasi Susu Kerbau Dali ni Horbo",
+            activity: "Mencicipi olahan keju tradisional Dali ni Horbo langsung bersama peternak lokal kaki Gunung Pusuk Buhit.",
+            icon: Sparkles,
+          },
+          {
+            time: "11:30 WIB",
+            place: "Wisata Bagot Parlondut & Palito Coffee Pangururan",
+            activity: "Menikmati air nira segar (bagot) langsung dari sadapan aren, Ayam Napinadar, dan kopi Pangururan.",
+            icon: Utensils,
+          },
+          {
+            time: "15:00 WIB",
+            place: "Tuktuk Siadong & Kampung Ulos Huta Raja",
+            activity: "Kuliner malam khas Samosir di kawasan Tuktuk Siadong sekaligus melihat motif tenun Ulos gedogan.",
+            icon: Compass,
+          },
+        ],
+      }
+    : isPetualangan
+    ? {
+        day: "Hari ke-2",
+        title: "Pendakian Pusuk Buhit, Sewa Motor Samosir & Eksplorasi Tuktuk",
+        theme: "Pendakian & Touring Lingkar Samosir",
+        items: [
+          {
+            time: "05:30 WIB",
+            place: "Pendakian Gunung Pusuk Buhit bersama Guide Lorista Limbong",
+            activity: "Trekking pagi menyusuri punggungan sakral Gunung Pusuk Buhit (1.972 mdpl) dengan pemandangan danau luas.",
+            icon: Sun,
+          },
+          {
+            time: "12:30 WIB",
+            place: "Annas Rental Motor / Sidabutar Rental (Tuktuk – Tomok)",
+            activity: "Tur santai sore hari menyusuri jalan lingkar Samosir melewati pantai pasir putih Parbaba dan Batu Hobon.",
+            icon: Car,
+          },
+          {
+            time: "16:30 WIB",
+            place: "Huta Siallagan & Tanjung Tuktuk Siadong",
+            activity: "Menyaksikan situs batu persidangan purba Huta Siallagan sebelum bersantap malam di pesisir Tuktuk.",
+            icon: Compass,
+          },
+        ],
+      }
+    : {
+        day: "Hari ke-2",
+        title: "Warisan Huta Siallagan, Tenun Ulos & Edukasi Huta Tinggi",
+        theme: "Desa Wisata & Budaya",
+        items: [
+          {
+            time: "08:30 WIB",
+            place: "Desa Wisata Tomok & Huta Siallagan (Ambarita)",
+            activity: "Mengunjungi Makam Batu Raja Sidabutar, Patung Sigale-gale, serta situs batu persidangan purba Huta Siallagan.",
+            icon: Compass,
+          },
+          {
+            time: "11:00 WIB",
+            place: "Kampung Ulos Huta Raja & Ulos Harungguan (Pangururan)",
+            activity: "Melihat tenun gedogan di Lumban Suhi-Suhi dan karya diversifikasi ulos Kelompok Harungguan.",
+            icon: Sparkles,
+          },
+          {
+            time: "13:30 WIB",
+            place: "Wisata Bagot Parlondut / Palito Coffee & Resto Pangururan",
+            activity: "Makan siang Ayam Napinadar bumbu andaliman, air nira (bagot) segar, atau sajian kopi lokal Samosir.",
+            icon: Utensils,
+          },
+          {
+            time: "16:00 WIB",
+            place: "Desa Wisata Huta Tinggi — Edukasi Keju Dali ni Horbo",
+            activity: "Mengikuti wisata edukasi memerah susu kerbau & membuat keju tradisional Dali ni Horbo di kaki Pusuk Buhit.",
+            icon: Sun,
+          },
+        ],
+      };
+
+  const dayLastShortOrDay3: DayPlan = {
+    day: daysCount === 2 ? "Hari ke-2" : "Hari ke-3",
+    title:
+      daysCount === 2
+        ? "Huta Siallagan, Tenun Ulos, Oleh-Oleh Balige & Bandara Silangit"
+        : "Pelayaran Danau Toba, Kopi Lintong & Oleh-oleh Balige",
+    theme: daysCount === 2 ? "Budaya & Kepulangan" : "Danau & Balige",
+    items: [
+      {
+        time: "08:00 WIB",
+        place:
+          daysCount === 2
+            ? "Huta Siallagan & Kampung Ulos Huta Raja"
+            : "Pravda Holidays / Speedboat Lake Toba 999 (Parapat – Situmurun)",
+        activity:
+          daysCount === 2
+            ? "Mengenal warisan budaya Batak dan proses tenun ulos tradisional langsung bersama pengrajin lokal."
+            : "Charter kapal wisata kayu atau speedboat privat menuju Batu Gantung dan Air Terjun 7 Tingkat Situmurun.",
+        icon: Ship,
+      },
+      {
+        time: "12:00 WIB",
+        place: "Pizza Andaliman & Batikta / BOAN Pusat Oleh-Oleh Balige",
+        activity:
+          "Makan siang Pizza Andaliman di Jl. Tarutung dan belanja oleh-oleh Bolu Gulung Hutanta, Sasagun, Tipa-tipa, serta Batik Gorga.",
+        icon: Sparkles,
+      },
+      {
+        time: "14:30 WIB",
+        place: "Si Talbak Coffee (Koperasi Kopi Lintong) & Bandara Silangit",
+        activity:
+          "Cicipi & beli Kopi Arabika Lintong sebelum diantar menuju Bandara Internasional Silangit (DTB).",
+        icon: Car,
+      },
+    ],
+  };
+
+  const day4: DayPlan = {
+    day: "Hari ke-4",
+    title: isAlam || isPetualangan
+      ? "Bukit Sibea-bea, Air Terjun Sipiso-piso & Tao Silalahi Dairi"
+      : "Desa Wisata Meat, Sibea-bea & Pesisir Utara Tao Silalahi",
+    theme: "Kaldera Barat & Utara",
+    items: [
+      {
+        time: "08:30 WIB",
+        place: "Bukit Sibea-bea (Harian) & Desa Wisata Meat (Tampahan)",
+        activity: "Menyusuri jalan berkelok ikon Bukit Sibea-bea sebelum berkunjung ke lembah tenun ulos Desa Wisata Meat.",
+        icon: Compass,
+      },
+      {
+        time: "12:30 WIB",
+        place: "Vhi Vhi Resto Terapung Tongging & Air Terjun Sipiso-piso",
+        activity: "Santap siang Nila Arsik terapung di Tongging lalu menyaksikan air terjun tertinggi Danau Toba setinggi 120 meter.",
+        icon: Utensils,
+      },
+      {
+        time: "16:30 WIB",
+        place: "Tao Silalahi Dairi & Ecovillage Silimalombu",
+        activity: isSantai
+          ? "Menikmati ketenangan pesisir Tao Silalahi yang jernih serta bermalam di homestay ramah lingkungan tepi danau."
+          : "Eksplorasi pesisir Tao Silalahi di sisi utara kaldera sebelum beristirahat di akomodasi pesisir.",
+        icon: Sun,
+      },
+    ],
+  };
+
+  const day5: DayPlan = {
+    day: "Hari ke-5",
+    title: "Taman Eden 100, Museum TB Silalahi Center & Kepulangan Silangit",
+    theme: "Konservasi, Sejarah & Kepulangan",
+    items: [
+      {
+        time: "08:30 WIB",
+        place: "Taman Eden 100 (Lumban Julu) & Desa Wisata Sigapiton",
+        activity: "Berjalan santai di hutan konservasi anggrek & buah andaliman Taman Eden 100 atau menikmati lanskap lembah Sigapiton.",
+        icon: Sun,
+      },
+      {
+        time: "12:00 WIB",
+        place: "Museum Batak TB Silalahi Center & Piltik Coffee Siborong-borong",
+        activity: "Menutup perjalanan dengan wisata sejarah Batak di Balige dan singgah ngopi di Piltik Coffee menuju Bandara Silangit.",
+        icon: Compass,
+      },
+      {
+        time: "15:30 WIB",
+        place: "Pengantaran Akhir ke Bandara Silangit (DTB) — Traveltoba",
+        activity: "Check-out dan pengantaran tepat waktu ke terminal keberangkatan Bandara Internasional Silangit.",
+        icon: Car,
+      },
+    ],
+  };
+
+  if (daysCount === 2) {
+    return {
+      plans: [day1, dayLastShortOrDay3],
+      routeSummary: isKuliner
+        ? "Silangit → Lintong → Balige → Samosir → Silangit"
+        : "Silangit → Bakkara / Tele → Samosir → Balige → Silangit",
+    };
+  }
+  if (daysCount === 3) {
+    return {
+      plans: [day1, day2Extended, dayLastShortOrDay3],
+      routeSummary: "Silangit → Tele → Samosir → Parapat / Situmurun → Balige → Silangit",
+    };
+  }
+  if (daysCount === 4) {
+    return {
+      plans: [day1, day2Extended, day4, dayLastShortOrDay3],
+      routeSummary: "Silangit → Samosir → Sibea-bea → Tongging & Silalahi → Balige → Silangit",
+    };
+  }
+  return {
+    plans: [day1, day2Extended, day4, { ...dayLastShortOrDay3, day: "Hari ke-3" }, day5].map((p, idx) => ({
+      ...p,
+      day: `Hari ke-${idx + 1}`,
+    })),
+    routeSummary: "Silangit → Tele → Samosir → Situmurun → Tongging → Taman Eden → Balige → Silangit",
+  };
+}
 
 export default function RencanaPerjalananPage() {
   const [duration, setDuration] = useState("3D2N");
   const [travelStyle, setTravelStyle] = useState("budaya");
   const [groupType, setGroupType] = useState("pasangan");
   const [budgetLevel, setBudgetLevel] = useState("nyaman");
+  const [customBudgetInput, setCustomBudgetInput] = useState("2500000");
+  const [activePresetLabel, setActivePresetLabel] = useState<string | null>(null);
   const [isPaymentModalOpen, setIsPaymentModalOpen] = useState(false);
   const [plannerToast, setPlannerToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const preset = (params.get("preset") || "").toLowerCase().trim();
+    if (preset === "3d2n-samosir") {
+      setDuration("3D2N");
+      setTravelStyle("budaya");
+      setActivePresetLabel("Desa Wisata Samosir, Tenun Ulos & Savana Holbung (3D2N)");
+    } else if (preset === "2d1n-bakkara") {
+      setDuration("2D1N");
+      setTravelStyle("alam");
+      setActivePresetLabel("Lembah Bakkara, Kopi Lintong & Kuliner Andaliman Balige (2D1N)");
+    }
+  }, []);
 
   const showPlannerToast = (msg: string) => {
     setPlannerToast(msg);
@@ -48,14 +398,14 @@ export default function RencanaPerjalananPage() {
     hemat: 0.72,
     nyaman: 1,
     premium: 1.48,
-    kustom: 1.15,
+    kustom: 1,
   };
   const styleLabelMap: Record<string, string> = {
-    budaya: "Budaya & Geosite",
-    alam: "Eksplorasi Alam & Bukit",
-    petualangan: "Petualangan & Geosite",
-    kuliner: "Kuliner & Tenun Ulos",
-    santai: "Retret & Homestay Danau",
+    budaya: "Budaya & Adat",
+    alam: "Alam & Bukit",
+    petualangan: "Petualangan",
+    kuliner: "Kuliner Khas",
+    santai: "Santai & Danau",
   };
 
   const daysCount = daysMap[duration] || 3;
@@ -64,18 +414,36 @@ export default function RencanaPerjalananPage() {
   const tierMultiplier = tierMultiplierMap[budgetLevel] || 1;
   const geositeCount = daysCount * 2;
 
-  const ticketCost = daysCount * 30000 * participantsCount;
-  const transportCost =
+  const baseTicketCost = daysCount * 30000 * participantsCount;
+  const baseTransportCost =
     Math.round((daysCount * 550000 * (participantsCount > 5 ? 1.45 : 1) * tierMultiplier) / 10000) * 10000;
-  const stayCost =
+  const baseStayCost =
     Math.round((nightsCount * Math.ceil(participantsCount / 2) * 450000 * tierMultiplier) / 10000) * 10000;
-  const experienceCost =
+  const baseExperienceCost =
     Math.round((125000 * participantsCount * (tierMultiplier > 1 ? 1.15 : 1)) / 5000) * 5000;
-  const guideCost =
+  const baseGuideCost =
     Math.round((daysCount * 100000 * (budgetLevel === "hemat" ? 0.7 : 1)) / 10000) * 10000;
+
+  const baseSum = baseTicketCost + baseTransportCost + baseStayCost + baseExperienceCost + baseGuideCost;
+  const parsedCustomBudget = parseInt(customBudgetInput.replace(/\D/g, ""), 10) || 0;
+  const useCustomTarget = budgetLevel === "kustom" && parsedCustomBudget >= 250000;
+  const customFactor = useCustomTarget && baseSum > 0 ? parsedCustomBudget / baseSum : 1;
+
+  const ticketCost = useCustomTarget ? Math.round((baseTicketCost * customFactor) / 5000) * 5000 : baseTicketCost;
+  const transportCost = useCustomTarget ? Math.round((baseTransportCost * customFactor) / 10000) * 10000 : baseTransportCost;
+  const stayCost = useCustomTarget ? Math.round((baseStayCost * customFactor) / 10000) * 10000 : baseStayCost;
+  const experienceCost = useCustomTarget ? Math.round((baseExperienceCost * customFactor) / 5000) * 5000 : baseExperienceCost;
+  const guideCost = useCustomTarget
+    ? Math.max(0, parsedCustomBudget - ticketCost - transportCost - stayCost - experienceCost)
+    : baseGuideCost;
 
   const totalEstimatedCost = ticketCost + transportCost + stayCost + experienceCost + guideCost;
   const perPersonEstimatedCost = Math.round(totalEstimatedCost / participantsCount);
+
+  const { plans: dayPlans, routeSummary } = useMemo(
+    () => buildDynamicDayPlans(daysCount, travelStyle),
+    [daysCount, travelStyle]
+  );
 
   const handleSaveAndShareItinerary = async () => {
     const itineraryId = `itinerary-${duration.toLowerCase()}-${travelStyle}-${groupType}`;
@@ -84,7 +452,7 @@ export default function RencanaPerjalananPage() {
       id: itineraryId,
       duration,
       title: `Rute Kaldera Toba: ${styleTitle}`,
-      route: "Parapat → Samosir → Tomok → Pangururan → Balige",
+      route: routeSummary,
       estimatedCost: `Rp ${totalEstimatedCost.toLocaleString("id-ID")}`,
     };
 
@@ -115,96 +483,6 @@ export default function RencanaPerjalananPage() {
     showPlannerToast("Itinerary disimpan ke Dashboard (Itinerary Saya) & tautan siap dibagikan!");
   };
 
-  const dayPlans = [
-    {
-      day: "Hari ke-1",
-      title: "Penyambutan Silangit, Tele & Savana Bukit Holbung",
-      theme: "Kedatangan & Sunset",
-      items: [
-        {
-          time: "09:30 WIB",
-          place: "Bandara Silangit — Antar-Jemput Traveltoba (WA: 0822-8776-3355)",
-          activity: "Penjemputan oleh driver lokal Traveltoba menuju kawasan barat Pulau Samosir via jalur darat Tele.",
-          icon: Car,
-        },
-        {
-          time: "12:00 WIB",
-          place: "Menara Pandang Tele & Aek Rangat Pangururan",
-          activity: "Istirahat di punggung kaldera barat melihat panorama Pulau Samosir serta mampir ke Pasar Pangururan (Tepi Coffee).",
-          icon: Compass,
-        },
-        {
-          time: "15:30 WIB",
-          place: "Bukit Holbung & Air Terjun Efrata (Kec. Harian)",
-          activity: "Menikmati air terjun Efrata di Sosor Dolok lalu trekking savana 360° Bukit Holbung untuk sunset kaldera.",
-          icon: Sun,
-        },
-        {
-          time: "18:30 WIB",
-          place: "Check-in Amir Hakim Homestay / Rumah Sopo Simarmata (Hariara Pohan)",
-          activity: "Bermalam di Rumah Bolon / Sopo tradisional Desa Wisata Hariara Pohan lengkap dengan sarapan warga (mulai Rp 100rb/org).",
-          icon: Ship,
-        },
-      ],
-    },
-    {
-      day: "Hari ke-2",
-      title: "Warisan Huta Siallagan, Tenun Ulos & Edukasi Huta Tinggi",
-      theme: "Desa Wisata & Budaya",
-      items: [
-        {
-          time: "08:30 WIB",
-          place: "Desa Wisata Tomok & Huta Siallagan (Ambarita)",
-          activity: "Mengunjungi Makam Batu Raja Sidabutar, Patung Sigale-gale, serta situs batu persidangan purba Huta Siallagan.",
-          icon: Compass,
-        },
-        {
-          time: "11:00 WIB",
-          place: "Kampung Ulos Huta Raja & Ulos Harungguan (Pangururan)",
-          activity: "Melihat tenun gedogan di Lumban Suhi-Suhi dan karya diversifikasi ulos Kelompok Harungguan.",
-          icon: Sparkles,
-        },
-        {
-          time: "13:30 WIB",
-          place: "Wisata Bagot Parlondut / Palito Coffee & Resto Pangururan",
-          activity: "Makan siang Ayam Napinadar bumbu andaliman, air nira (bagot) segar, atau sajian kopi lokal Samosir.",
-          icon: Compass,
-        },
-        {
-          time: "16:00 WIB",
-          place: "Desa Wisata Huta Tinggi — Edukasi Keju Dali ni Horbo",
-          activity: "Mengikuti wisata edukasi memerah susu kerbau & membuat keju tradisional Dali ni Horbo di kaki Pusuk Buhit.",
-          icon: Sun,
-        },
-      ],
-    },
-    {
-      day: "Hari ke-3",
-      title: "Pelayaran Danau Toba, Kopi Lintong & Oleh-oleh Balige",
-      theme: "Danau & Kepulangan",
-      items: [
-        {
-          time: "08:00 WIB",
-          place: "Pravda Holidays / Speedboat Lake Toba 999 (Parapat – Situmurun)",
-          activity: "Charter kapal wisata kayu atau speedboat privat menuju Batu Gantung dan Air Terjun 7 Tingkat Situmurun.",
-          icon: Ship,
-        },
-        {
-          time: "12:00 WIB",
-          place: "Pizza Andaliman & Batikta / BOAN Pusat Oleh-Oleh Balige",
-          activity: "Makan siang Pizza Andaliman di Jl. Tarutung dan belanja oleh-oleh Bolu Gulung Hutanta, Sasagun, Tipa-tipa, serta Batik Gorga.",
-          icon: Sparkles,
-        },
-        {
-          time: "14:30 WIB",
-          place: "Si Talbak Coffee (Koperasi Kopi Lintong) & Bandara Silangit",
-          activity: "Cicipi & beli Kopi Arabika Lintong sebelum diantar menuju Bandara Internasional Silangit (DTB).",
-          icon: Car,
-        },
-      ],
-    },
-  ];
-
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">
       <Navbar />
@@ -228,11 +506,19 @@ export default function RencanaPerjalananPage() {
         {/* Preferences Customizer Module */}
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-8 relative z-20">
           <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-lg space-y-5">
-            <div className="flex items-center gap-2 pb-3.5 border-b border-[#e8e2d9]">
-              <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#c29d59]" />
-              <h3 className="font-cinzel text-sm sm:text-base font-bold text-[#1a3a34] uppercase tracking-wide">
-                Parameter Perjalanan Anda
-              </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#e8e2d9]">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-[#c29d59]" />
+                <h3 className="font-cinzel text-sm sm:text-base font-bold text-[#1a3a34] uppercase tracking-wide">
+                  Parameter Perjalanan Anda
+                </h3>
+              </div>
+
+              {activePresetLabel && (
+                <span className="px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] font-semibold">
+                  Preset Rute: {activePresetLabel}
+                </span>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
@@ -244,8 +530,12 @@ export default function RencanaPerjalananPage() {
                 <div className="grid grid-cols-2 gap-2">
                   {["2D1N", "3D2N", "4D3N", "5D4N"].map((d) => (
                     <button
+                      type="button"
                       key={d}
-                      onClick={() => setDuration(d)}
+                      onClick={() => {
+                        setDuration(d);
+                        setActivePresetLabel(null);
+                      }}
                       className={`py-2 px-3 rounded-xl text-[12px] font-semibold transition-all border active:scale-95 ${
                         duration === d
                           ? "bg-[#1a3a34] text-white border-[#1a3a34] shadow-sm"
@@ -266,14 +556,21 @@ export default function RencanaPerjalananPage() {
                 <div className="grid grid-cols-2 gap-2">
                   {[
                     { id: "budaya", label: "Budaya & Adat" },
-                    { id: "santai", label: "Santai & Alam" },
+                    { id: "alam", label: "Alam & Bukit" },
                     { id: "petualangan", label: "Petualangan" },
                     { id: "kuliner", label: "Kuliner Khas" },
-                  ].map((s) => (
+                    { id: "santai", label: "Santai & Danau" },
+                  ].map((s, idx) => (
                     <button
+                      type="button"
                       key={s.id}
-                      onClick={() => setTravelStyle(s.id)}
+                      onClick={() => {
+                        setTravelStyle(s.id);
+                        setActivePresetLabel(null);
+                      }}
                       className={`py-2 px-2 rounded-xl text-[11px] font-semibold transition-all border text-center truncate active:scale-95 ${
+                        idx === 4 ? "col-span-2" : ""
+                      } ${
                         travelStyle === s.id
                           ? "bg-[#1a3a34] text-white border-[#1a3a34] shadow-sm"
                           : "bg-[#faf8f5] text-[#575e5b] border-[#e8e2d9] hover:border-[#1a3a34]"
@@ -298,6 +595,7 @@ export default function RencanaPerjalananPage() {
                     { id: "rombongan", label: "Rombongan" },
                   ].map((g) => (
                     <button
+                      type="button"
                       key={g.id}
                       onClick={() => setGroupType(g.id)}
                       className={`py-2 px-2 rounded-xl text-[11px] font-semibold transition-all border text-center truncate active:scale-95 ${
@@ -325,6 +623,7 @@ export default function RencanaPerjalananPage() {
                     { id: "kustom", label: "Custom" },
                   ].map((b) => (
                     <button
+                      type="button"
                       key={b.id}
                       onClick={() => setBudgetLevel(b.id)}
                       className={`py-2 px-2 rounded-xl text-[11px] font-semibold transition-all border text-center truncate active:scale-95 ${
@@ -337,6 +636,27 @@ export default function RencanaPerjalananPage() {
                     </button>
                   ))}
                 </div>
+
+                {budgetLevel === "kustom" && (
+                  <div className="mt-2.5">
+                    <label
+                      htmlFor="custom-budget-input"
+                      className="text-[10px] font-semibold text-[#575e5b] block mb-1"
+                    >
+                      Target Total Anggaran (min. Rp 250.000):
+                    </label>
+                    <input
+                      id="custom-budget-input"
+                      type="number"
+                      min={250000}
+                      step={50000}
+                      value={customBudgetInput}
+                      onChange={(e) => setCustomBudgetInput(e.target.value)}
+                      placeholder="Contoh: 2500000"
+                      className="w-full px-3 py-2 rounded-xl bg-[#faf8f5] border border-[#c29d59] text-[12px] font-semibold text-[#1a3a34] focus:outline-none focus:border-[#1a3a34]"
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -350,13 +670,14 @@ export default function RencanaPerjalananPage() {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#e8e2d9]">
                 <div>
                   <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
-                    Rincian Jadwal Perjalanan ({duration})
+                    Rincian Jadwal Perjalanan ({duration} • {styleLabelMap[travelStyle] || "Kaldera"})
                   </h3>
                   <p className="text-[12.5px] sm:text-[13px] text-[#575e5b]">
-                    Disesuaikan dengan rute terpendek dan waktu buka destinasi resmi
+                    Rute rekomendasi: {routeSummary}
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={handleSaveAndShareItinerary}
                   className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#e8e2d9] bg-white text-[11.5px] font-semibold text-[#1a3a34] hover:bg-[#1a3a34] hover:text-white transition-colors active:scale-95"
                 >
@@ -369,7 +690,7 @@ export default function RencanaPerjalananPage() {
               <div className="space-y-5 sm:space-y-6">
                 {dayPlans.map((day, dIdx) => (
                   <div
-                    key={dIdx}
+                    key={`${duration}-${travelStyle}-${dIdx}`}
                     className="bg-white border border-[#e8e2d9] rounded-2xl p-5 sm:p-6 shadow-sm space-y-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#e8e2d9]/60">
@@ -469,6 +790,7 @@ export default function RencanaPerjalananPage() {
                 </button>
 
                 <button
+                  type="button"
                   onClick={() => window.print()}
                   className="w-full py-2.5 sm:py-3 rounded-full border border-[#e8e2d9] hover:border-[#1a3a34] bg-[#faf8f5] text-[#1a3a34] font-semibold text-[11.5px] uppercase tracking-wider transition-colors flex items-center justify-center gap-2 active:scale-95"
                 >
@@ -515,11 +837,11 @@ export default function RencanaPerjalananPage() {
         isOpen={isPaymentModalOpen}
         onClose={() => setIsPaymentModalOpen(false)}
         item={{
-          id: `itinerary-${duration.toLowerCase()}`,
-          title: `Paket Itinerary Kaldera Toba (${duration})`,
+          id: `itinerary-${duration.toLowerCase()}-${travelStyle}`,
+          title: `Paket Itinerary Kaldera Toba (${duration} • ${styleLabelMap[travelStyle] || "Kaldera"})`,
           geositeLabel: "Paket Wisata Terpadu",
           visitDate: new Date().toISOString().split("T")[0],
-          visitTime: `${duration} • Fleksibel`,
+          visitTime: `${duration} • ${styleLabelMap[travelStyle] || "Fleksibel"}`,
           visitorsCount: participantsCount,
           visitorsLabel: `${participantsCount} Peserta`,
           addons: [

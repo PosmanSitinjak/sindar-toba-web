@@ -34,6 +34,7 @@ import {
   BarChart3,
   Star,
   Wallet,
+  Search,
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import PhotoUploadField from "@/components/mitra/PhotoUploadField";
@@ -48,10 +49,12 @@ import {
 import {
   BookingMode,
   HalalStatus,
+  PhotoStatus,
   buildDestinationTags,
   fallbackDestinations,
   parseDestinationMeta,
 } from "@/lib/destinations";
+import { CURATED_BY_ID } from "@/lib/curatedCatalog";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import {
   exportAdminFinanceExcel,
@@ -100,6 +103,9 @@ export default function SuperadminDashboardPage() {
   >("destinasi");
   const [partnerFilter, setPartnerFilter] = useState("all");
   const [channelFilter, setChannelFilter] = useState<"all" | AcquisitionChannel>("all");
+  const [destSearchQuery, setDestSearchQuery] = useState("");
+  const [partnerSearchQuery, setPartnerSearchQuery] = useState("");
+  const [txSearchQuery, setTxSearchQuery] = useState("");
   const [weatherAlertActive, setWeatherAlertActive] = useState(false);
   const [weatherAlertMessage, setWeatherAlertMessage] = useState(DEFAULT_WEATHER_MESSAGE);
   const [staffName, setStaffName] = useState("Pengelola SINDAR TOBA");
@@ -240,7 +246,14 @@ export default function SuperadminDashboardPage() {
             d.id === "pizza-andaliman-balige" ||
             d.id === "bukit-sibea-bea"
         );
-        setDestinations(hasCurated ? data : fallbackDestinations);
+        const normalizedData = data.map((d: any) => {
+          const curated = CURATED_BY_ID[d.id];
+          if (curated && (!d.image || String(d.image).includes("needs-verification"))) {
+            return { ...d, image: curated.image };
+          }
+          return d;
+        });
+        setDestinations(hasCurated ? normalizedData : fallbackDestinations);
       } else {
         setDestinations(fallbackDestinations);
       }
@@ -413,6 +426,13 @@ export default function SuperadminDashboardPage() {
         : Number(editingDest.price) || 0;
     const rawNum = parsedNum > 0 ? parsedNum : validCatalog[0]?.price || 0;
 
+    const preservedPhotoStatus: PhotoStatus =
+      !editingDest.image || editingDest.image.includes("needs-verification")
+        ? "needs_verification"
+        : editingDest.image !== editingDest._originalImage
+        ? "verified"
+        : editingDest._photoStatus || "verified";
+
     const updatedTags = buildDestinationTags({
       baseTags:
         Array.isArray(editingDest._displayTags) && editingDest._displayTags.length > 0
@@ -420,6 +440,7 @@ export default function SuperadminDashboardPage() {
           : [editingDest.category, editingDest.regency].filter(Boolean),
       bookingMode: editingDest._bookingMode || "mitra_qr",
       halalStatus: editingDest._halalStatus || "unspecified",
+      photoStatus: preservedPhotoStatus,
       whatsappNumber: editingDest._whatsapp || "",
       mitraCode: editingDest._mitraCode || "",
       catalogTag: validCatalog.length > 0 ? encodeCatalogTag(validCatalog) : undefined,
@@ -963,12 +984,35 @@ export default function SuperadminDashboardPage() {
     return { channel: ch, count: list.length, revenue };
   });
 
-  const filteredTransactions =
-    channelFilter === "all"
-      ? recentTransactions
-      : recentTransactions.filter(
-          (tx) => (tx.acquisitionChannel || "Website Langsung") === channelFilter
-        );
+  const filteredDestinations = destinations.filter((dest) => {
+    const q = destSearchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(dest.title || "").toLowerCase().includes(q) ||
+      String(dest.id || "").toLowerCase().includes(q) ||
+      String(dest.category || "").toLowerCase().includes(q) ||
+      String(dest.regency || "").toLowerCase().includes(q) ||
+      String(dest.subregion || "").toLowerCase().includes(q) ||
+      (Array.isArray(dest.tags) && dest.tags.some((t: string) => String(t).toLowerCase().includes(q)))
+    );
+  });
+
+  const filteredTransactions = recentTransactions.filter((tx) => {
+    const matchChannel =
+      channelFilter === "all" ||
+      (tx.acquisitionChannel || "Website Langsung") === channelFilter;
+    if (!matchChannel) return false;
+    const q = txSearchQuery.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      String(tx.trxId || "").toLowerCase().includes(q) ||
+      String(tx.bookingCode || "").toLowerCase().includes(q) ||
+      String(tx.traveler || "").toLowerCase().includes(q) ||
+      String(tx.customerCode || "").toLowerCase().includes(q) ||
+      String(tx.item || "").toLowerCase().includes(q) ||
+      String(tx.destinationName || "").toLowerCase().includes(q)
+    );
+  });
 
   // Financial & Expense Calculations
   const totalExpenses = expenses.reduce((sum, e) => sum + (e.amount || 0), 0);
@@ -1139,12 +1183,27 @@ export default function SuperadminDashboardPage() {
     showToast("Rekap feedback pelanggan CSV berhasil diunduh!");
   };
 
-  const filteredPartners =
-    partnerFilter === "all"
-      ? partners
-      : partnerFilter === "pending"
-      ? partners.filter((p) => p.status === "Menunggu Verifikasi")
-      : partners.filter((p) => p.status === "Disetujui");
+  const filteredPartners = partners
+    .filter((p) =>
+      partnerFilter === "all"
+        ? true
+        : partnerFilter === "pending"
+        ? p.status === "Menunggu Verifikasi"
+        : p.status === "Disetujui"
+    )
+    .filter((p) => {
+      const q = partnerSearchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return (
+        String(p.businessName || "").toLowerCase().includes(q) ||
+        String(p.code || "").toLowerCase().includes(q) ||
+        String(p.id || "").toLowerCase().includes(q) ||
+        String(p.owner || "").toLowerCase().includes(q) ||
+        String(p.email || "").toLowerCase().includes(q) ||
+        String(p.regency || "").toLowerCase().includes(q) ||
+        String(p.category || "").toLowerCase().includes(q)
+      );
+    });
 
   return (
     <div className="min-h-screen bg-[#faf8f5] text-[#1a3a34]">
@@ -1457,6 +1516,33 @@ export default function SuperadminDashboardPage() {
                 </div>
               </div>
 
+              {/* Search Destinations Bar */}
+              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="relative flex-grow">
+                  <Search className="w-4 h-4 text-[#575e5b] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    value={destSearchQuery}
+                    onChange={(e) => setDestSearchQuery(e.target.value)}
+                    placeholder="Cari nama destinasi, ID slug, kategori, kabupaten, atau kode mitra..."
+                    className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs sm:text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                  />
+                  {destSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setDestSearchQuery("")}
+                      aria-label="Hapus pencarian destinasi"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#575e5b] hover:text-[#1a3a34]"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <span className="text-[11px] font-semibold text-[#575e5b] shrink-0">
+                  Menampilkan {filteredDestinations.length} dari {destinations.length} entri
+                </span>
+              </div>
+
               {/* Destinations Table / Cards */}
               <div className="space-y-3.5">
                 {destinations.length === 0 ? (
@@ -1468,7 +1554,20 @@ export default function SuperadminDashboardPage() {
                       Katalog destinasi saat ini kosong baik di database maupun di tampilan publik.
                     </p>
                   </div>
-                ) : destinations.map((dest) => (
+                ) : filteredDestinations.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center">
+                    <p className="text-sm font-semibold text-[#1a3a34] mb-1">
+                      Tidak ditemukan destinasi untuk &ldquo;{destSearchQuery}&rdquo;
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDestSearchQuery("")}
+                      className="mt-2 px-4 py-1.5 rounded-full border border-[#e8e2d9] bg-white text-xs font-semibold text-[#1a3a34] hover:border-[#c29d59]"
+                    >
+                      Reset Pencarian
+                    </button>
+                  </div>
+                ) : filteredDestinations.map((dest) => (
                   <div
                     key={dest.id}
                     className="p-4 sm:p-5 rounded-2xl border border-[#e8e2d9] bg-[#faf8f5] hover:border-[#c29d59] flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
@@ -1548,7 +1647,7 @@ export default function SuperadminDashboardPage() {
 
                       <button
                         onClick={() => {
-                          const meta = parseDestinationMeta(dest.tags);
+                          const meta = parseDestinationMeta(dest.tags, dest.image);
                           const resolvedItems =
                             decodeCatalogTags(dest.tags) ||
                             getPartnerCatalog({
@@ -1565,8 +1664,10 @@ export default function SuperadminDashboardPage() {
                             }).items;
                           setEditingDest({
                             ...dest,
+                            _originalImage: dest.image || "",
                             _bookingMode: meta.bookingMode,
                             _halalStatus: meta.halalStatus,
+                            _photoStatus: meta.photoStatus,
                             _whatsapp: meta.whatsappNumber,
                             _mitraCode: meta.mitraCode,
                             _displayTags: meta.displayTags,
@@ -1647,6 +1748,33 @@ export default function SuperadminDashboardPage() {
               </div>
             </div>
 
+            {/* Search Partners Bar */}
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="relative flex-grow">
+                <Search className="w-4 h-4 text-[#575e5b] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={partnerSearchQuery}
+                  onChange={(e) => setPartnerSearchQuery(e.target.value)}
+                  placeholder="Cari nama usaha mitra, kode mitra (MIT-...), pemilik, email, atau kabupaten..."
+                  className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs sm:text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                />
+                {partnerSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setPartnerSearchQuery("")}
+                    aria-label="Hapus pencarian mitra"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#575e5b] hover:text-[#1a3a34]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="text-[11px] font-semibold text-[#575e5b] shrink-0">
+                Menampilkan {filteredPartners.length} dari {partners.length} mitra
+              </span>
+            </div>
+
             {/* Partner Verification List */}
             <div className="space-y-3">
               {filteredPartners.length === 0 ? (
@@ -1654,11 +1782,15 @@ export default function SuperadminDashboardPage() {
                   <p className="text-sm font-semibold text-[#1a3a34] mb-1">
                     {partners.length === 0
                       ? "Belum Ada Mitra Terdaftar"
+                      : partnerSearchQuery
+                      ? `Tidak ditemukan mitra untuk "${partnerSearchQuery}"`
                       : "Tidak Ada Mitra dengan Status Menunggu"}
                   </p>
                   <p className="text-xs text-[#575e5b]">
                     {partners.length === 0
                       ? "Semua data mitra bersih di database dan tampilan publik hingga ada pendaftaran baru."
+                      : partnerSearchQuery
+                      ? "Coba kata kunci lain atau reset pencarian mitra."
                       : "Pilih filter Semua untuk melihat daftar mitra yang sudah terverifikasi."}
                   </p>
                 </div>
@@ -1913,6 +2045,33 @@ export default function SuperadminDashboardPage() {
                   </button>
                 ))}
               </div>
+            </div>
+
+            {/* Search Transactions Bar */}
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="relative flex-grow">
+                <Search className="w-4 h-4 text-[#575e5b] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={txSearchQuery}
+                  onChange={(e) => setTxSearchQuery(e.target.value)}
+                  placeholder="Cari kode transaksi/booking, nama pelanggan, kode pelanggan, atau nama layanan..."
+                  className="w-full pl-10 pr-9 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-xs sm:text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                />
+                {txSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setTxSearchQuery("")}
+                    aria-label="Hapus pencarian transaksi"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#575e5b] hover:text-[#1a3a34]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </div>
+              <span className="text-[11px] font-semibold text-[#575e5b] shrink-0">
+                Menampilkan {filteredTransactions.length} dari {recentTransactions.length} transaksi
+              </span>
             </div>
 
             {/* Table with responsive horizontal scroll or empty state */}
@@ -2985,6 +3144,8 @@ export default function SuperadminDashboardPage() {
                       className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
                     >
                       <option value="mitra_qr">Checkout &amp; QRIS Resmi SINDAR TOBA</option>
+                      <option value="umkm_wa">Checkout Web + Konfirmasi WhatsApp UMKM</option>
+                      <option value="info_only">Informasi Publik / Kunjungan Langsung</option>
                     </select>
                   </div>
 

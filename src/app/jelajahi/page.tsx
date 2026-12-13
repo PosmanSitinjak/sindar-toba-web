@@ -34,8 +34,9 @@ export default function JelajahiPage() {
       if (qParam) setSearchQuery(qParam);
 
       const kat = (params.get("kategori") || params.get("category") || "").toLowerCase().trim();
-      if (
-        kat === "destinasi" ||
+      if (kat === "destinasi") {
+        setSelectedCategory("Destinasi Alam & Budaya");
+      } else if (
         kat === "alam" ||
         kat.includes("geosite") ||
         kat.includes("wisata alam")
@@ -71,6 +72,7 @@ export default function JelajahiPage() {
         else if (reg.includes("humbang") || reg.includes("bakkara") || reg.includes("lintong")) setSelectedRegency("Humbang Hasundutan");
         else if (reg.includes("dairi") || reg.includes("silalahi")) setSelectedRegency("Dairi");
         else if (reg.includes("tapanuli") || reg.includes("silangit") || reg.includes("tarutung")) setSelectedRegency("Tapanuli Utara");
+        else if (reg.includes("pakpak")) setSelectedRegency("Pakpak Bharat");
       }
     }
 
@@ -110,7 +112,13 @@ export default function JelajahiPage() {
     "Simalungun (Parapat)",
     "Karo (Tongging)",
     "Dairi",
+    "Pakpak Bharat",
   ];
+
+  const displayedCategories =
+    selectedCategory === "Destinasi Alam & Budaya"
+      ? ["Semua", "Destinasi Alam & Budaya", ...categories.slice(1)]
+      : categories;
 
   const parsePriceNumber = (priceStr: string) => {
     if (!priceStr || priceStr.toLowerCase() === "free" || priceStr.toLowerCase() === "gratis" || priceStr.toLowerCase() === "konfirmasi") {
@@ -133,6 +141,8 @@ export default function JelajahiPage() {
       const matchCategory =
         selectedCategory === "Semua" ||
         item.category === selectedCategory ||
+        (selectedCategory === "Destinasi Alam & Budaya" &&
+          (item.category === "Geosite Alam" || item.category === "Warisan Budaya")) ||
         (selectedCategory === "Homestay & Villa" &&
           item.category.toLowerCase().includes("homestay")) ||
         (selectedCategory === "UMKM & Kriya" &&
@@ -223,7 +233,7 @@ export default function JelajahiPage() {
 
           {/* Category Tabs (Horizontal Scrollable) */}
           <div className="flex items-center gap-2 overflow-x-auto py-5 no-scrollbar">
-            {categories.map((cat) => (
+            {displayedCategories.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategory(cat)}

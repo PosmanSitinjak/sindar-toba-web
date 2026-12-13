@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
+import { CURATED_BY_ID } from "@/lib/curatedCatalog";
 import {
   Clock,
   Users,
@@ -228,10 +229,17 @@ export default function PengalamanPage() {
                         </span>
                       </div>
 
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-700" />
-                        Foto & Data Terverifikasi
-                      </span>
+                      {CURATED_BY_ID[exp.id]?.photoStatus === "location_only" ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-100 border border-slate-300 text-slate-800 text-[10.5px] font-semibold">
+                          <CheckCircle2 className="w-3 h-3 text-[#c29d59]" />
+                          Foto Kawasan · Mitra Terkurasi
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+                          <CheckCircle2 className="w-3 h-3 text-emerald-700" />
+                          Foto &amp; Data Terverifikasi
+                        </span>
+                      )}
                     </div>
 
                     <Link href={`/destinasi/${exp.id}`}>
