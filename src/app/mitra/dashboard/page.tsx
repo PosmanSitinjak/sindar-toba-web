@@ -98,6 +98,7 @@ export default function DashboardMitraPage() {
   const [editOwner, setEditOwner] = useState("");
   const [editRegency, setEditRegency] = useState("");
   const [isSavingProfile, setIsSavingProfile] = useState(false);
+  const [checkingInCode, setCheckingInCode] = useState<string | null>(null);
   const [listings, setListings] = useState<ListingItem[]>([]);
 
   // State: Property Photo Gallery (Mitra Profile)
@@ -156,6 +157,14 @@ export default function DashboardMitraPage() {
           }
           localStorage.setItem("sindar_mitra_name", parsed.name);
           window.dispatchEvent(new Event("sindar_mitra_changed"));
+          fetch("/api/auth/session")
+            .then((res) => {
+              if (res.status === 401) {
+                logoutMitraSession();
+                router.replace("/mitra/login");
+              }
+            })
+            .catch(() => {});
           setIsAuthChecked(true);
           return;
         }
@@ -923,11 +932,22 @@ export default function DashboardMitraPage() {
 
   // Handle direct check-in of guest from dashboard
   const handleCheckInGuest = async (code: string) => {
+    if (checkingInCode) return;
     const matched = recentBookings.find((b) => b.code === code);
+    const matchedStatus = (matched?.status || "").toLowerCase();
+    if (
+      matchedStatus.includes("selesai") ||
+      (matchedStatus.includes("digunakan") && !matchedStatus.includes("siap"))
+    ) {
+      showToast(`Tiket ${code} sudah check-in sebelumnya.`);
+      return;
+    }
+
     const checkedAmt = matched
       ? parseInt((matched.total || "0").replace(/\D/g, ""), 10) || 0
       : 0;
 
+    setCheckingInCode(code);
     try {
       const res = await fetch("/api/mitra/tickets", {
         method: "PATCH",
@@ -943,6 +963,8 @@ export default function DashboardMitraPage() {
       console.error("Check-in error:", err);
       showToast("Koneksi gagal, check-in belum tersimpan.");
       return;
+    } finally {
+      setCheckingInCode(null);
     }
 
     setRecentBookings((prev) =>
@@ -1184,11 +1206,12 @@ export default function DashboardMitraPage() {
                           ) : !bk.status.toLowerCase().includes("selesai") ? (
                             <button
                               onClick={() => handleCheckInGuest(bk.code)}
-                              className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-sm active:scale-95 transition-colors"
+                              disabled={checkingInCode === bk.code}
+                              className="px-2.5 py-1.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-[10.5px] font-semibold flex items-center gap-1 shadow-sm active:scale-95 transition-colors"
                               title="Konfirmasi Check-In Tamu Hadir"
                             >
                               <CheckCircle2 className="w-3.5 h-3.5" />
-                              <span>Check-In</span>
+                              <span>{checkingInCode === bk.code ? "Memproses..." : "Check-In"}</span>
                             </button>
                           ) : (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">

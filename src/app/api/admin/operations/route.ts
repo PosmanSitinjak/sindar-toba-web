@@ -94,13 +94,20 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      const { error } = await supabaseServer
+      const { data: updatedRows, error } = await supabaseServer
         .from("tickets")
         .update({ status })
-        .eq("booking_code", bookingCode);
+        .ilike("booking_code", bookingCode.trim())
+        .select("booking_code");
 
       if (error) {
         return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      }
+      if (!updatedRows || updatedRows.length === 0) {
+        return NextResponse.json(
+          { ok: false, error: `Tiket ${bookingCode} tidak ditemukan di database.` },
+          { status: 404 }
+        );
       }
       return NextResponse.json({ ok: true });
     }

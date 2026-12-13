@@ -481,51 +481,107 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     };
 
     if (isSupabaseConfigured && supabase) {
+      let accessToken: string | null = null;
+      let authUserId: string | null = null;
       try {
-        let authUserId: string | null = null;
-        try {
-          const { data: authData } = await supabase.auth.getUser();
-          if (authData?.user?.id) {
-            authUserId = authData.user.id;
-          }
-        } catch {
-          authUserId = null;
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.user?.id) {
+          authUserId = sessionData.session.user.id;
+          accessToken = sessionData.session.access_token || null;
         }
+      } catch {
+        authUserId = null;
+        accessToken = null;
+      }
 
-        const packedAddons = packTicketAddons(item.addons, metaPayload);
-        const safeVisitDate = toSafeIsoDate(item.visitDate);
+      const packedAddons = packTicketAddons(item.addons, metaPayload);
+      const safeVisitDate = toSafeIsoDate(item.visitDate);
 
-        const baseRow = {
-          id: ticketId,
-          user_id: authUserId,
-          booking_code: params.code,
-          destination_name: item.title,
-          geosite_label: item.geositeLabel,
-          visit_date: safeVisitDate,
-          visit_time: item.visitTime,
-          visitors: item.visitorsCount,
-          addons: packedAddons,
-          total_paid: params.paidAmount,
-          status: params.status,
-          location: item.location,
-          organizer_name: item.organizerName,
-          organizer_phone: item.organizerPhone,
-        };
-
-        const { error: firstErr } = await supabase.from("tickets").insert({
-          ...baseRow,
-          destination_id: item.id,
+      let persistedViaServer = false;
+      try {
+        const ticketRes = await fetch("/api/tickets", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
+          body: JSON.stringify({
+            id: ticketId,
+            destinationId: item.id,
+            bookingCode: params.code,
+            destinationName: item.title,
+            geositeLabel: item.geositeLabel,
+            visitDate: safeVisitDate,
+            visitTime: item.visitTime,
+            visitors: item.visitorsCount,
+            addons: packedAddons,
+            totalPaid: params.paidAmount,
+            status: params.status,
+            location: item.location,
+            organizerName: item.organizerName,
+            organizerPhone: item.organizerPhone,
+          }),
         });
-
-        // Fallback if item.id is an experience or itinerary not in destinations table
-        if (firstErr) {
-          await supabase.from("tickets").insert({
-            ...baseRow,
-            destination_id: null,
-          });
+        const ticketJson = await ticketRes.json().catch(() => null);
+        if (ticketRes.ok && ticketJson?.ok) {
+          persistedViaServer = true;
+        } else if (ticketRes.status !== 503) {
+          throw new Error(
+            ticketJson?.error || "Gagal menyimpan data transaksi ke server."
+          );
         }
-      } catch (err) {
-        console.error("Supabase ticket insert error:", err);
+      } catch (serverErr: any) {
+        if (
+          serverErr instanceof Error &&
+          !String(serverErr.message).toLowerCase().includes("fetch")
+        ) {
+          setErrorMessage(serverErr.message);
+          return false;
+        }
+      }
+
+      if (!persistedViaServer) {
+        try {
+          const baseRow = {
+            id: ticketId,
+            user_id: authUserId,
+            booking_code: params.code,
+            destination_name: item.title,
+            geosite_label: item.geositeLabel,
+            visit_date: safeVisitDate,
+            visit_time: item.visitTime,
+            visitors: item.visitorsCount,
+            addons: packedAddons,
+            total_paid: params.paidAmount,
+            status: params.status,
+            location: item.location,
+            organizer_name: item.organizerName,
+            organizer_phone: item.organizerPhone,
+          };
+
+          const { error: firstErr } = await supabase.from("tickets").insert({
+            ...baseRow,
+            destination_id: item.id,
+          });
+
+          // Fallback if item.id is an experience or itinerary not in destinations table
+          if (firstErr) {
+            const { error: secondErr } = await supabase.from("tickets").insert({
+              ...baseRow,
+              destination_id: null,
+            });
+            if (secondErr) {
+              setErrorMessage(
+                `Gagal mencatat tiket ke database: ${secondErr.message}. Silakan coba lagi.`
+              );
+              return false;
+            }
+          }
+        } catch (err: any) {
+          console.error("Supabase ticket insert error:", err);
+          setErrorMessage("Koneksi ke database bermasalah. Tiket belum tercatat, silakan coba lagi.");
+          return false;
+        }
       }
     }
 
@@ -561,6 +617,7 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
 
     setIssuedTicket(newTicket);
     setStep("success");
+    return true;
   };
 
   const handleProceedToPayment = async () => {

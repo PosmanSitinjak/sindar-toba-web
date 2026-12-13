@@ -813,6 +813,10 @@ export default function DashboardWisatawanPage() {
                           className={`px-2.5 py-0.5 rounded-full border text-[10.5px] font-semibold ${
                             tkt.status?.toLowerCase().includes("menunggu")
                               ? "bg-amber-50 border-amber-200 text-amber-800"
+                              : tkt.status?.toLowerCase().includes("ditolak") ||
+                                tkt.status?.toLowerCase().includes("batal") ||
+                                tkt.status?.toLowerCase().includes("kedaluwarsa")
+                              ? "bg-red-50 border-red-200 text-red-700 font-bold"
                               : tkt.status?.toLowerCase().includes("selesai") ||
                                 (tkt.status?.toLowerCase().includes("digunakan") && !tkt.status?.toLowerCase().includes("lunas"))
                               ? "bg-stone-100 border-stone-300 text-stone-600 font-bold"
@@ -876,8 +880,11 @@ export default function DashboardWisatawanPage() {
                     <div className="pt-3.5 border-t border-[#e8e2d9] space-y-2.5">
                       {(() => {
                         const rawCardStatus = (tkt.status || "").toLowerCase();
-                        const isCardPending =
-                          rawCardStatus.includes("menunggu") || rawCardStatus.includes("ditolak");
+                        const isCardPending = rawCardStatus.includes("menunggu");
+                        const isCardInvalid =
+                          rawCardStatus.includes("ditolak") ||
+                          rawCardStatus.includes("batal") ||
+                          rawCardStatus.includes("kedaluwarsa");
                         const isCardUsed =
                           rawCardStatus.includes("sudah digunakan") ||
                           rawCardStatus.includes("telah digunakan") ||
@@ -891,6 +898,8 @@ export default function DashboardWisatawanPage() {
                               className={`flex-1 py-2.5 px-3 rounded-xl text-[11.5px] sm:text-[12px] font-semibold uppercase tracking-wider transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 ${
                                 isCardPending
                                   ? "bg-amber-100 hover:bg-amber-200/80 text-amber-900 border border-amber-300"
+                                  : isCardInvalid
+                                  ? "bg-red-50 hover:bg-red-100 text-red-700 border border-red-200"
                                   : isCardUsed
                                   ? "bg-stone-100 hover:bg-stone-200 text-stone-700 border border-stone-300"
                                   : "bg-[#1a3a34] hover:bg-[#122a25] text-white"
@@ -900,6 +909,11 @@ export default function DashboardWisatawanPage() {
                                 <>
                                   <Clock className="w-4 h-4 text-amber-700" />
                                   <span>Menunggu Verifikasi</span>
+                                </>
+                              ) : isCardInvalid ? (
+                                <>
+                                  <AlertCircle className="w-4 h-4 text-red-600" />
+                                  <span>Pembayaran Ditolak / Batal</span>
                                 </>
                               ) : isCardUsed ? (
                                 <>
@@ -926,10 +940,13 @@ export default function DashboardWisatawanPage() {
 
                         <button
                           onClick={async () => {
-                            const isPendingStatus = (tkt.status || "")
-                              .toLowerCase()
-                              .includes("menunggu");
-                            const qrUrl = !isPendingStatus
+                            const lowerPrintStatus = (tkt.status || "").toLowerCase();
+                            const isLockedPrint =
+                              lowerPrintStatus.includes("menunggu") ||
+                              lowerPrintStatus.includes("ditolak") ||
+                              lowerPrintStatus.includes("batal") ||
+                              lowerPrintStatus.includes("kedaluwarsa");
+                            const qrUrl = !isLockedPrint
                               ? await generateQrDataUrl(tkt.bookingCode, 240)
                               : undefined;
                             openPrintableReceipt({
@@ -1838,7 +1855,12 @@ export default function DashboardWisatawanPage() {
         {showQrModal && (() => {
           const matchedTicket = activeTickets.find((t) => t.bookingCode === showQrModal);
           const rawStatus = matchedTicket?.status?.toLowerCase() || "";
-          const isPending = rawStatus.includes("menunggu") || rawStatus.includes("ditolak");
+          const isPending = rawStatus.includes("menunggu");
+          const isInvalid =
+            rawStatus.includes("ditolak") ||
+            rawStatus.includes("batal") ||
+            rawStatus.includes("kedaluwarsa");
+          const isLocked = isPending || isInvalid;
           const isUsed =
             rawStatus.includes("sudah digunakan") ||
             rawStatus.includes("telah digunakan") ||
@@ -1851,11 +1873,17 @@ export default function DashboardWisatawanPage() {
                   E-Tiket Resmi SINDAR TOBA
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-bold text-[#1a3a34] mb-1.5">
-                  {isPending ? "Menunggu Verifikasi" : "QR Code E-Tiket"}
+                  {isPending
+                    ? "Menunggu Verifikasi"
+                    : isInvalid
+                    ? "Pembayaran Tidak Valid"
+                    : "QR Code E-Tiket"}
                 </h3>
                 <p className="text-[11.5px] sm:text-[12px] text-[#575e5b] mb-3">
                   {isPending
                     ? "Pembayaran tiket ini sedang diverifikasi oleh Admin SINDAR TOBA. QR Code gerbang akan terbuka otomatis setelah status Lunas."
+                    : isInvalid
+                    ? "Pesanan ini ditolak atau dibatalkan / kedaluwarsa. Hubungi Admin atau lakukan pemesanan ulang."
                     : isUsed
                     ? "Tiket ini telah divalidasi dan digunakan di pintu masuk geosite."
                     : "Scan kode ini di pintu masuk geosite untuk konfirmasi kedatangan."}
@@ -1867,6 +1895,11 @@ export default function DashboardWisatawanPage() {
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-800 text-[11px] font-bold border border-amber-200">
                       <Clock className="w-3.5 h-3.5 text-amber-600" />
                       Menunggu Verifikasi Pembayaran
+                    </span>
+                  ) : isInvalid ? (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-bold border border-red-200">
+                      <AlertCircle className="w-3.5 h-3.5 text-red-600" />
+                      {matchedTicket?.status || "Ditolak / Dibatalkan"}
                     </span>
                   ) : isUsed ? (
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-stone-100 text-stone-700 text-[11px] font-bold border border-stone-300">
@@ -1881,14 +1914,26 @@ export default function DashboardWisatawanPage() {
                 </div>
 
                 {/* Real Scannable E-Tiket Barcode or Locked Placeholder */}
-                {isPending ? (
-                  <div className="w-48 h-48 sm:w-52 sm:h-52 mx-auto bg-[#faf8f5] p-5 rounded-2xl border-2 border-dashed border-amber-300 flex flex-col items-center justify-center gap-2 mb-4">
-                    <Lock className="w-10 h-10 text-amber-600" />
-                    <span className="text-xs font-bold text-amber-900">
-                      Barcode Masih Dikunci
+                {isLocked ? (
+                  <div
+                    className={`w-48 h-48 sm:w-52 sm:h-52 mx-auto bg-[#faf8f5] p-5 rounded-2xl border-2 border-dashed flex flex-col items-center justify-center gap-2 mb-4 ${
+                      isInvalid ? "border-red-300" : "border-amber-300"
+                    }`}
+                  >
+                    <Lock
+                      className={`w-10 h-10 ${isInvalid ? "text-red-500" : "text-amber-600"}`}
+                    />
+                    <span
+                      className={`text-xs font-bold ${
+                        isInvalid ? "text-red-800" : "text-amber-900"
+                      }`}
+                    >
+                      {isInvalid ? "Barcode Dinonaktifkan" : "Barcode Masih Dikunci"}
                     </span>
                     <span className="text-[10.5px] text-[#575e5b] leading-snug">
-                      Aktif segera setelah mutasi QRIS diverifikasi Admin
+                      {isInvalid
+                        ? "Transaksi ini tidak berlaku untuk check-in di loket"
+                        : "Aktif segera setelah mutasi QRIS diverifikasi Admin"}
                     </span>
                   </div>
                 ) : (
@@ -1928,7 +1973,7 @@ export default function DashboardWisatawanPage() {
                   {showQrModal}
                 </div>
 
-                {!isPending && activeQrDataUrl && (
+                {!isLocked && activeQrDataUrl && (
                   <button
                     type="button"
                     onClick={() => {

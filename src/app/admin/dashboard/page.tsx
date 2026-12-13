@@ -730,10 +730,14 @@ export default function SuperadminDashboardPage() {
     w: MitraWithdrawalRecord,
     newStatus: "Sudah Ditransfer" | "Ditolak"
   ) => {
+    const result = await updateMitraWithdrawalStatusWithSync(w.id, w.mitraCode, newStatus);
+    if (!result.ok) {
+      showToast(`Gagal memperbarui pencairan: ${result.error || "coba lagi"}`);
+      return;
+    }
     setWithdrawals((prev) =>
       prev.map((item) => (item.id === w.id ? { ...item, status: newStatus } : item))
     );
-    await updateMitraWithdrawalStatusWithSync(w.id, w.mitraCode, newStatus);
     recordAudit(`Pencairan Mitra: ${newStatus}`, `${w.id} (${w.mitraName})`);
     showToast(
       newStatus === "Sudah Ditransfer"
@@ -746,10 +750,14 @@ export default function SuperadminDashboardPage() {
     rw: ReferralWithdrawalEntry,
     newStatus: "Sudah Ditransfer" | "Ditolak"
   ) => {
+    const result = await updateReferralWithdrawalStatusWithSync(rw.id, newStatus);
+    if (!result.ok) {
+      showToast(`Gagal memperbarui pencairan komisi: ${result.error || "coba lagi"}`);
+      return;
+    }
     setReferralWithdrawals((prev) =>
       prev.map((item) => (item.id === rw.id ? { ...item, status: newStatus } : item))
     );
-    await updateReferralWithdrawalStatusWithSync(rw.id, newStatus);
     recordAudit(`Pencairan Referral: ${newStatus}`, `${rw.id} (${rw.accountName})`);
     showToast(
       newStatus === "Sudah Ditransfer"
@@ -760,14 +768,6 @@ export default function SuperadminDashboardPage() {
 
   const handleVerifyPayment = async (trxId: string) => {
     const bookingCode = trxId.replace(/^TRX-/, "");
-    setRecentTransactions((prev) =>
-      prev.map((tx) =>
-        tx.trxId === trxId ? { ...tx, escrowStatus: "Tertahan di Escrow" } : tx
-      )
-    );
-    if (viewingProofTx?.trxId === trxId) {
-      setViewingProofTx(null);
-    }
 
     try {
       const res = await fetch("/api/admin/operations", {
@@ -779,12 +779,28 @@ export default function SuperadminDashboardPage() {
           status: "Lunas (Siap Digunakan)",
         }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        console.warn("Verify payment API warning:", errJson?.error);
+      const errJson = await res.json().catch(() => null);
+      if (!res.ok && res.status !== 503) {
+        showToast(
+          `Gagal verifikasi pembayaran ${bookingCode}: ${
+            errJson?.error || "Sesi Admin berakhir, silakan login ulang."
+          }`
+        );
+        return;
       }
     } catch (err) {
       console.error("Verify payment API error:", err);
+      showToast(`Koneksi ke server gagal saat verifikasi ${bookingCode}. Coba lagi.`);
+      return;
+    }
+
+    setRecentTransactions((prev) =>
+      prev.map((tx) =>
+        tx.trxId === trxId ? { ...tx, escrowStatus: "Tertahan di Escrow" } : tx
+      )
+    );
+    if (viewingProofTx?.trxId === trxId) {
+      setViewingProofTx(null);
     }
 
     if (typeof window !== "undefined") {
@@ -813,15 +829,6 @@ export default function SuperadminDashboardPage() {
     const bookingCode = trxId.replace(/^TRX-/, "");
     if (!window.confirm(`Tolak bukti pembayaran untuk pesanan ${bookingCode}?`)) return;
 
-    setRecentTransactions((prev) =>
-      prev.map((tx) =>
-        tx.trxId === trxId ? { ...tx, escrowStatus: "Pembayaran Ditolak" } : tx
-      )
-    );
-    if (viewingProofTx?.trxId === trxId) {
-      setViewingProofTx(null);
-    }
-
     try {
       const res = await fetch("/api/admin/operations", {
         method: "POST",
@@ -832,12 +839,28 @@ export default function SuperadminDashboardPage() {
           status: "Pembayaran Ditolak (Bukti Tidak Valid)",
         }),
       });
-      if (!res.ok) {
-        const errJson = await res.json().catch(() => null);
-        console.warn("Reject payment API warning:", errJson?.error);
+      const errJson = await res.json().catch(() => null);
+      if (!res.ok && res.status !== 503) {
+        showToast(
+          `Gagal menolak pembayaran ${bookingCode}: ${
+            errJson?.error || "Sesi Admin berakhir, silakan login ulang."
+          }`
+        );
+        return;
       }
     } catch (err) {
       console.error("Reject payment API error:", err);
+      showToast(`Koneksi ke server gagal saat menolak ${bookingCode}. Coba lagi.`);
+      return;
+    }
+
+    setRecentTransactions((prev) =>
+      prev.map((tx) =>
+        tx.trxId === trxId ? { ...tx, escrowStatus: "Pembayaran Ditolak" } : tx
+      )
+    );
+    if (viewingProofTx?.trxId === trxId) {
+      setViewingProofTx(null);
     }
 
     if (typeof window !== "undefined") {

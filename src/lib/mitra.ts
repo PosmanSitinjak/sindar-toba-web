@@ -893,21 +893,8 @@ export async function updateMitraWithdrawalStatusWithSync(
   withdrawId: string,
   mitraCode: string,
   status: "Sudah Ditransfer" | "Ditolak"
-): Promise<void> {
-  if (typeof window !== "undefined" && mitraCode) {
-    const storageKey = `sindar_mitra_withdrawals_${mitraCode}`;
-    try {
-      const existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
-      if (Array.isArray(existing)) {
-        const updated = existing.map((w: any) =>
-          w.id === withdrawId ? { ...w, status } : w
-        );
-        localStorage.setItem(storageKey, JSON.stringify(updated));
-      }
-    } catch {
-      // Ignore
-    }
-
+): Promise<{ ok: boolean; error?: string }> {
+  if (typeof window !== "undefined") {
     try {
       const res = await fetch("/api/admin/operations", {
         method: "POST",
@@ -919,15 +906,45 @@ export async function updateMitraWithdrawalStatusWithSync(
           status,
         }),
       });
-      if (res.ok) return;
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        if (mitraCode) {
+          const storageKey = `sindar_mitra_withdrawals_${mitraCode}`;
+          try {
+            const existing = JSON.parse(localStorage.getItem(storageKey) || "[]");
+            if (Array.isArray(existing)) {
+              localStorage.setItem(
+                storageKey,
+                JSON.stringify(
+                  existing.map((w: any) =>
+                    w.id === withdrawId ? { ...w, status } : w
+                  )
+                )
+              );
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        return { ok: true };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          error: json?.error || "Sesi Admin berakhir. Silakan login ulang.",
+        };
+      }
+      if (res.status < 500) {
+        return { ok: false, error: json?.error || "Gagal memperbarui status pencairan." };
+      }
     } catch {
-      // Fallback below
+      // Fallback below only if server route unreachable locally
     }
   }
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").insert({
+      const { error } = await supabase.from("reviews").insert({
         destination_id: null,
         author_name: "Admin SINDAR TOBA",
         rating: 5,
@@ -940,10 +957,14 @@ export async function updateMitraWithdrawalStatusWithSync(
           updatedAt: new Date().toISOString(),
         }),
       });
-    } catch (err) {
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (err: any) {
       console.error("Supabase withdraw status sync error:", err);
+      return { ok: false, error: err?.message || "Gagal menyinkronkan status pencairan." };
     }
   }
+  return { ok: true };
 }
 
 export async function updateMitraProfileWithSync(

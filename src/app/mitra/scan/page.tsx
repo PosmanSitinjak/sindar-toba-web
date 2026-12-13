@@ -73,6 +73,16 @@ export default function MitraScanPage() {
         try {
           const parsed = JSON.parse(stored);
           if (parsed && parsed.name && parsed.code) {
+            try {
+              const sessionCheck = await fetch("/api/auth/session");
+              if (sessionCheck.status === 401) {
+                logoutMitraSession();
+                if (active) router.replace("/mitra/login");
+                return;
+              }
+            } catch {
+              // Ignore transient network errors
+            }
             if (active) {
               setCurrentMitra(parsed);
               setIsAdminScanner(false);

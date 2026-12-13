@@ -102,6 +102,16 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
+    const alreadyUsed =
+      lower.includes("selesai") ||
+      (lower.includes("digunakan") && !lower.includes("siap"));
+    if (alreadyUsed) {
+      return NextResponse.json(
+        { ok: false, error: "Tiket ini sudah check-in / digunakan sebelumnya." },
+        { status: 409 }
+      );
+    }
+
     const { error } = await supabaseServer
       .from("tickets")
       .update({ status })

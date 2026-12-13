@@ -511,14 +511,8 @@ export async function fetchAllReferralWithdrawalsWithSync(): Promise<ReferralWit
 export async function updateReferralWithdrawalStatusWithSync(
   withdrawId: string,
   status: "Sudah Ditransfer" | "Ditolak"
-): Promise<void> {
+): Promise<{ ok: boolean; error?: string }> {
   if (typeof window !== "undefined") {
-    const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
-    writeLocalArray(
-      REFERRAL_WITHDRAWALS_KEY,
-      local.map((w) => (w.id === withdrawId ? { ...w, status } : w))
-    );
-
     try {
       const res = await fetch("/api/admin/operations", {
         method: "POST",
@@ -529,7 +523,24 @@ export async function updateReferralWithdrawalStatusWithSync(
           status,
         }),
       });
-      if (res.ok) return;
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.ok) {
+        const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
+        writeLocalArray(
+          REFERRAL_WITHDRAWALS_KEY,
+          local.map((w) => (w.id === withdrawId ? { ...w, status } : w))
+        );
+        return { ok: true };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          error: json?.error || "Sesi Admin berakhir. Silakan login ulang.",
+        };
+      }
+      if (res.status < 500) {
+        return { ok: false, error: json?.error || "Gagal memperbarui pencairan komisi." };
+      }
     } catch {
       // Fallback below
     }
@@ -537,7 +548,7 @@ export async function updateReferralWithdrawalStatusWithSync(
 
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.from("reviews").insert({
+      const { error } = await supabase.from("reviews").insert({
         destination_id: null,
         author_name: "Admin SINDAR TOBA",
         rating: 5,
@@ -549,10 +560,14 @@ export async function updateReferralWithdrawalStatusWithSync(
           updatedAt: new Date().toISOString(),
         }),
       });
-    } catch (err) {
+      if (error) return { ok: false, error: error.message };
+      return { ok: true };
+    } catch (err: any) {
       console.error("Supabase referral withdrawal status update error:", err);
+      return { ok: false, error: err?.message || "Gagal menyinkronkan pencairan komisi." };
     }
   }
+  return { ok: true };
 }
 
 export async function updateTravelerProfileWithSync(input: {
