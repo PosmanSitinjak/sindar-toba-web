@@ -324,7 +324,7 @@ export default function JelajahiPage() {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
 
-                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                    <div className="absolute top-3 left-3 right-24 flex flex-wrap items-center gap-1.5">
                       <span className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold uppercase tracking-wider bg-white/95 text-[#1a3a34] shadow-sm">
                         {item.category}
                       </span>

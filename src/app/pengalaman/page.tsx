@@ -170,7 +170,7 @@ export default function PengalamanPage() {
 
         {/* Category Filter Pills (Mobile Scrollable) */}
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 -mt-6 sm:-mt-7 relative z-20">
-          <div className="bg-white border border-[#e8e2d9] rounded-2xl p-2 sm:p-2.5 shadow-md flex items-center justify-start sm:justify-center gap-2 overflow-x-auto no-scrollbar">
+          <div className="bg-white border border-[#e8e2d9] rounded-2xl p-2 sm:p-2.5 shadow-md flex sm:flex-wrap items-center justify-start sm:justify-center gap-2 overflow-x-auto sm:overflow-visible no-scrollbar">
             {categories.map((cat) => (
               <button
                 key={cat}
