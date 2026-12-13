@@ -17,6 +17,7 @@ export interface DestinationMeta {
   photoStatus: PhotoStatus;
   whatsappNumber: string;
   mitraCode: string;
+  catalogTag?: string;
   displayTags: string[];
 }
 
@@ -29,6 +30,7 @@ export function parseDestinationMeta(tags?: string[], image?: string): Destinati
   let hasExplicitPhotoTag = false;
   let whatsappNumber = "";
   let mitraCode = "";
+  let catalogTag = "";
   const displayTags: string[] = [];
 
   for (const tag of list) {
@@ -55,6 +57,8 @@ export function parseDestinationMeta(tags?: string[], image?: string): Destinati
       whatsappNumber = tag.slice(3).trim();
     } else if (tag.startsWith("mitra:")) {
       mitraCode = tag.slice(6).trim();
+    } else if (tag.startsWith("catalog:")) {
+      catalogTag = tag;
     } else if (tag.trim()) {
       displayTags.push(tag);
     }
@@ -70,6 +74,7 @@ export function parseDestinationMeta(tags?: string[], image?: string): Destinati
     photoStatus,
     whatsappNumber,
     mitraCode,
+    catalogTag: catalogTag || undefined,
     displayTags,
   };
 }
@@ -81,6 +86,7 @@ export function buildDestinationTags(params: {
   photoStatus?: PhotoStatus;
   whatsappNumber?: string;
   mitraCode?: string;
+  catalogTag?: string;
 }): string[] {
   const cleaned = (params.baseTags || []).filter(
     (t) =>
@@ -90,6 +96,7 @@ export function buildDestinationTags(params: {
       !t.startsWith("photo:") &&
       !t.startsWith("wa:") &&
       !t.startsWith("mitra:") &&
+      !t.startsWith("catalog:") &&
       t !== "Mitra Resmi"
   );
 
@@ -113,6 +120,10 @@ export function buildDestinationTags(params: {
   if (cleanMitra) {
     cleaned.push("Mitra Resmi");
     cleaned.push(`mitra:${cleanMitra}`);
+  }
+
+  if (params.catalogTag && params.catalogTag.startsWith("catalog:")) {
+    cleaned.push(params.catalogTag);
   }
 
   return Array.from(new Set(cleaned));
@@ -305,6 +316,7 @@ export async function fetchDestinations(): Promise<Destination[]> {
             photoStatus: resolvedPhotoStatus,
             whatsappNumber: baseMeta.whatsappNumber || curated?.whatsapp,
             mitraCode: baseMeta.mitraCode || curated?.mitraCode,
+            catalogTag: baseMeta.catalogTag,
           }),
           status: (d.status as "Aktif" | "Nonaktif") || "Aktif",
           mapsUrl: curated?.mapsUrl,

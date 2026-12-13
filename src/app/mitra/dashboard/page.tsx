@@ -35,6 +35,14 @@ import {
 import PhotoUploadField, {
   uploadMediaImageToStorage,
 } from "@/components/mitra/PhotoUploadField";
+import CatalogItemsEditor from "@/components/booking/CatalogItemsEditor";
+import {
+  PartnerCatalogItem,
+  decodeCatalogTags,
+  encodeCatalogTag,
+  getPartnerCatalog,
+  saveLocalCatalogOverride,
+} from "@/lib/partnerCatalog";
 import {
   fetchMitraProfileOverridesWithSync,
   fetchMitraWithdrawalsWithSync,
@@ -52,10 +60,13 @@ interface ListingItem {
   title: string;
   category: string;
   price: string;
+  priceUnit?: string;
   quota: string;
   status: "Aktif" | "Nonaktif";
   image?: string;
   description?: string;
+  tags?: string[];
+  catalogItems?: PartnerCatalogItem[];
 }
 
 export default function DashboardMitraPage() {
@@ -215,16 +226,30 @@ export default function DashboardMitraPage() {
       .then((json) => {
         if (json?.ok && Array.isArray(json.listings) && json.listings.length > 0) {
           setListings(
-            json.listings.map((d: any) => ({
-              id: d.id,
-              title: d.title,
-              category: d.category,
-              price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
-              quota: "Tersedia",
-              status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
-              image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
-              description: d.description || "",
-            }))
+            json.listings.map((d: any) => {
+              const catalog = getPartnerCatalog({
+                id: d.id,
+                title: d.title,
+                category: d.category,
+                basePrice: Number(d.price) || 0,
+                priceUnit: d.price_unit,
+                description: d.description,
+                tags: d.tags,
+              });
+              return {
+                id: d.id,
+                title: d.title,
+                category: d.category,
+                price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
+                priceUnit: d.price_unit || "orang",
+                quota: "Tersedia",
+                status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
+                image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
+                description: d.description || "",
+                tags: Array.isArray(d.tags) ? d.tags : [],
+                catalogItems: catalog.items,
+              };
+            })
           );
           return;
         }
@@ -243,16 +268,30 @@ export default function DashboardMitraPage() {
 
                 if (ownedRows.length > 0) {
                   setListings(
-                    ownedRows.map((d: any) => ({
-                      id: d.id,
-                      title: d.title,
-                      category: d.category,
-                      price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
-                      quota: "Tersedia",
-                      status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
-                      image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
-                      description: d.description || "",
-                    }))
+                    ownedRows.map((d: any) => {
+                      const catalog = getPartnerCatalog({
+                        id: d.id,
+                        title: d.title,
+                        category: d.category,
+                        basePrice: Number(d.price) || 0,
+                        priceUnit: d.price_unit,
+                        description: d.description,
+                        tags: d.tags,
+                      });
+                      return {
+                        id: d.id,
+                        title: d.title,
+                        category: d.category,
+                        price: d.price ? `Rp ${Number(d.price).toLocaleString("id-ID")} / ${d.price_unit || "orang"}` : "Gratis",
+                        priceUnit: d.price_unit || "orang",
+                        quota: "Tersedia",
+                        status: statusOverrides[d.id] || (d.status as "Aktif" | "Nonaktif") || "Aktif",
+                        image: photoOverrides[d.id] || d.image || "/images/destinations/bukit-holbung.jpg",
+                        description: d.description || "",
+                        tags: Array.isArray(d.tags) ? d.tags : [],
+                        catalogItems: catalog.items,
+                      };
+                    })
                   );
                 }
               }
@@ -354,12 +393,13 @@ export default function DashboardMitraPage() {
 
   // Form State for Add Listing
   const [newTitle, setNewTitle] = useState("");
-  const [newCategory, setNewCategory] = useState("Homestay Tepi Danau");
+  const [newCategory, setNewCategory] = useState("UMKM & Kriya");
   const [newPrice, setNewPrice] = useState("");
-  const [newUnit, setNewUnit] = useState("/ malam");
+  const [newUnit, setNewUnit] = useState("/ kemasan");
   const [newQuota, setNewQuota] = useState("");
   const [newDesc, setNewDesc] = useState("");
   const [newImage, setNewImage] = useState("/images/destinations/bukit-holbung.jpg");
+  const [newCatalogItems, setNewCatalogItems] = useState<PartnerCatalogItem[]>([]);
 
   // Form State for Withdraw
   const [withdrawAmount, setWithdrawAmount] = useState<string>("5250000");
@@ -367,13 +407,17 @@ export default function DashboardMitraPage() {
   // Handle Add Listing Submit (Authenticated Server API + Storage)
   const handleAddListing = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newTitle.trim() || !newPrice.trim() || !newQuota.trim()) {
-      showToast("Mohon lengkapi judul, tarif harga, dan kuota layanan!");
+    const validCatalog = newCatalogItems.filter((it) => it.name.trim().length > 0);
+    if (!newTitle.trim() || (!newPrice.trim() && validCatalog.length === 0) || !newQuota.trim()) {
+      showToast("Mohon lengkapi judul, tarif harga (atau item katalog), dan kuota layanan!");
       return;
     }
 
-    const rawNum = parseInt(newPrice.replace(/\D/g, "")) || 0;
-    const formattedPrice = `Rp ${rawNum.toLocaleString("id-ID")} ${newUnit}`;
+    const rawNum =
+      parseInt(newPrice.replace(/\D/g, "")) || validCatalog[0]?.price || 0;
+    const cleanUnit =
+      newUnit.replace(/\//g, "").trim() || validCatalog[0]?.unit || "item";
+    const formattedPrice = `Rp ${rawNum.toLocaleString("id-ID")} / ${cleanUnit}`;
     const generatedSlug =
       newTitle
         .toLowerCase()
@@ -381,21 +425,40 @@ export default function DashboardMitraPage() {
         .replace(/(^-|-$)+/g, "") || `layanan-${Date.now()}`;
     const newId = generatedSlug;
     const finalImage = newImage.trim() || "/images/destinations/bukit-holbung.jpg";
+    const resolvedCatalog =
+      validCatalog.length > 0
+        ? validCatalog
+        : getPartnerCatalog({
+            id: newId,
+            title: newTitle.trim(),
+            category: newCategory,
+            basePrice: rawNum,
+            priceUnit: cleanUnit,
+            description: newDesc.trim(),
+          }).items;
+    const nextTags =
+      validCatalog.length > 0 ? [encodeCatalogTag(validCatalog)] : [];
 
     const newEntry: ListingItem = {
       id: newId,
       title: newTitle.trim(),
       category: newCategory,
       price: formattedPrice,
+      priceUnit: cleanUnit,
       quota: newQuota.trim(),
       status: "Aktif",
       image: finalImage,
       description: newDesc.trim(),
+      tags: nextTags,
+      catalogItems: resolvedCatalog,
     };
 
     // Optimistic UI update
     setListings([newEntry, ...listings]);
     saveListingPhotoOverride(newId, finalImage);
+    if (validCatalog.length > 0) {
+      saveLocalCatalogOverride(newId, validCatalog);
+    }
     setIsAddModalOpen(false);
 
     // Reset Form
@@ -404,6 +467,7 @@ export default function DashboardMitraPage() {
     setNewQuota("");
     setNewDesc("");
     setNewImage("/images/destinations/bukit-holbung.jpg");
+    setNewCatalogItems([]);
 
     try {
       const cleanRegency = (business.regency || "Samosir").replace(/^Kabupaten\s+/i, "").trim() || "Samosir";
@@ -419,16 +483,17 @@ export default function DashboardMitraPage() {
           rating: 5.0,
           reviews: 1,
           price: rawNum,
-          price_unit: newUnit.replace(/\//g, "").trim(),
+          price_unit: cleanUnit,
           image: finalImage,
           description: newDesc.trim() || `Layanan resmi terkurasi SINDAR TOBA oleh ${business.name}.`,
+          tags: nextTags,
         }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.ok) {
         showToast(`Gagal menyimpan ke server (${json?.error || "cek sesi login mitra"})`);
       } else {
-        showToast(`Layanan & foto "${newEntry.title}" BERHASIL tersimpan di Database Supabase!`);
+        showToast(`Layanan & katalog "${newEntry.title}" BERHASIL tersimpan di Database Supabase!`);
       }
     } catch {
       showToast(`Layanan "${newEntry.title}" tersimpan sementara di browser.`);
@@ -440,20 +505,45 @@ export default function DashboardMitraPage() {
     e.preventDefault();
     if (!editingListing) return;
 
+    const validCatalog = (editingListing.catalogItems || []).filter(
+      (it) => it.name.trim().length > 0
+    );
+    const parsedFromDisplay = parseInt(editingListing.price.replace(/\D/g, "")) || 0;
+    const rawNum =
+      parsedFromDisplay > 0
+        ? parsedFromDisplay
+        : validCatalog[0]?.price || 0;
+    const cleanUnit =
+      editingListing.priceUnit ||
+      validCatalog[0]?.unit ||
+      "item";
+    const baseTags = (editingListing.tags || []).filter(
+      (t) => !t.startsWith("catalog:")
+    );
+    const updatedTags =
+      validCatalog.length > 0
+        ? [...baseTags, encodeCatalogTag(validCatalog)]
+        : baseTags;
+
     const finalImage = editingListing.image?.trim() || "/images/destinations/bukit-holbung.jpg";
-    const updatedItem = { ...editingListing, image: finalImage };
+    const updatedItem: ListingItem = {
+      ...editingListing,
+      image: finalImage,
+      tags: updatedTags,
+      catalogItems: validCatalog,
+    };
 
     setListings(
       listings.map((l) => (l.id === updatedItem.id ? updatedItem : l))
     );
     saveListingPhotoOverride(updatedItem.id, finalImage);
     saveListingStatusOverride(updatedItem.id, updatedItem.status);
+    saveLocalCatalogOverride(updatedItem.id, validCatalog);
     setEditingListing(null);
 
     const isNonaktif = updatedItem.status === "Nonaktif";
 
     try {
-      const rawNum = parseInt(updatedItem.price.replace(/\D/g, "")) || 0;
       const res = await fetch("/api/mitra/listings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -462,7 +552,10 @@ export default function DashboardMitraPage() {
           title: updatedItem.title,
           category: updatedItem.category,
           price: rawNum,
+          price_unit: cleanUnit,
           image: finalImage,
+          description: updatedItem.description,
+          tags: updatedTags,
           status: updatedItem.status,
         }),
       });
@@ -471,7 +564,7 @@ export default function DashboardMitraPage() {
         if (isNonaktif) {
           showToast(`Status "${updatedItem.title}" dinonaktifkan. Pemesanan publik telah ditutup sementara.`);
         } else {
-          showToast(`Perubahan & foto "${updatedItem.title}" berhasil diperbarui di database!`);
+          showToast(`Perubahan katalog & layanan "${updatedItem.title}" berhasil diperbarui di database!`);
         }
         return;
       }
@@ -485,7 +578,7 @@ export default function DashboardMitraPage() {
     if (isNonaktif) {
       showToast(`Status "${updatedItem.title}" telah diubah ke NONAKTIF. Pemesanan publik dinonaktifkan sementara.`);
     } else {
-      showToast(`Status "${updatedItem.title}" AKTIF. Layanan siap menerima pemesanan tamu.`);
+      showToast(`Perubahan katalog "${updatedItem.title}" AKTIF & tersimpan.`);
     }
   };
 
@@ -1118,7 +1211,10 @@ export default function DashboardMitraPage() {
                         </h4>
                         <p className="text-[12px] text-[#575e5b]">
                           Tarif: <strong className="text-[#1a3a34]">{lst.price}</strong> •{" "}
-                          {lst.quota}
+                          {lst.quota} •{" "}
+                          <strong className="text-[#b8653a]">
+                            {lst.catalogItems?.length || 1} Item Katalog
+                          </strong>
                         </p>
                       </div>
                     </div>
@@ -1133,10 +1229,36 @@ export default function DashboardMitraPage() {
                       >
                         {lst.status}
                       </span>
-                      <button
-                        onClick={() => setEditingListing({ ...lst })}
+                      <Link
+                        href={`/destinasi/${lst.id}`}
+                        target="_blank"
                         className="p-2 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] hover:border-[#c29d59] transition-colors"
-                        title="Edit Listing"
+                        title="Lihat Halaman Pembeli"
+                      >
+                        <ArrowUpRight className="w-4 h-4" />
+                      </Link>
+                      <button
+                        onClick={() => {
+                          const resolvedItems =
+                            decodeCatalogTags(lst.tags) ||
+                            (lst.catalogItems && lst.catalogItems.length > 0
+                              ? lst.catalogItems
+                              : getPartnerCatalog({
+                                  id: lst.id,
+                                  title: lst.title,
+                                  category: lst.category,
+                                  basePrice: parseInt(lst.price.replace(/\D/g, "")) || 0,
+                                  priceUnit: lst.priceUnit,
+                                  description: lst.description,
+                                  tags: lst.tags,
+                                }).items);
+                          setEditingListing({
+                            ...lst,
+                            catalogItems: resolvedItems.map((it) => ({ ...it })),
+                          });
+                        }}
+                        className="p-2 rounded-xl border border-[#e8e2d9] hover:bg-[#faf8f5] text-[#1a3a34] hover:border-[#c29d59] transition-colors"
+                        title="Edit Layanan & Katalog"
                       >
                         <Edit className="w-4 h-4" />
                       </button>
@@ -1240,7 +1362,7 @@ export default function DashboardMitraPage() {
       {/* ======================================================== */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
             <div className="bg-[#1a3a34] text-white p-5 sm:p-6 flex items-start justify-between border-b border-[#c29d59]/30">
               <div>
@@ -1248,10 +1370,10 @@ export default function DashboardMitraPage() {
                   Portal Mitra SINDAR TOBA
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-bold">
-                  Tambah Layanan Wisata Baru
+                  Tambah Layanan &amp; Katalog Baru
                 </h3>
                 <p className="text-white/75 text-[11.5px] mt-0.5">
-                  Layanan baru akan langsung tampil di pencarian wisatawan SINDAR TOBA.
+                  Layanan beserta daftar produk/menu/armada/tiket akan langsung tampil untuk dipesan wisatawan.
                 </p>
               </div>
               <button
@@ -1272,29 +1394,31 @@ export default function DashboardMitraPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                  Kategori Layanan *
+                  Kategori Usaha *
                 </label>
                 <select
                   value={newCategory}
                   onChange={(e) => setNewCategory(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm font-medium text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
                 >
-                  <option value="Homestay Tepi Danau">Homestay & Penginapan Batak</option>
-                  <option value="Tur & Pemandu">Tur & Pemandu Wisata Budaya</option>
-                  <option value="Kuliner Tradisional">Kuliner & Kuliner Khas Toba</option>
-                  <option value="Sewa Transportasi">Sewa Kapal & Kendaraan Danau</option>
-                  <option value="Kerajinan & Ulos">Kerajinan Tangan & Tenun Ulos</option>
+                  <option value="UMKM & Kriya">UMKM &amp; Kriya (Produk / Oleh-Oleh / Ulos)</option>
+                  <option value="Kuliner Khas">Restoran &amp; Kuliner Khas</option>
+                  <option value="Rental Mobil & Transportasi">Rental Mobil &amp; Antar-Jemput Bandara</option>
+                  <option value="Aktivitas & Transportasi">Aktivitas, Rental Motor, Kapal &amp; Guide</option>
+                  <option value="Geosite Alam">Tempat Wisata Alam / Geosite</option>
+                  <option value="Warisan Budaya">Tempat Wisata Budaya</option>
+                  <option value="Homestay & Villa">Homestay &amp; Villa</option>
                 </select>
               </div>
 
               <div>
                 <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                  Nama Layanan / Properti *
+                  Nama Usaha / Layanan *
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: Kamar Rumah Bolon View Danau"
+                  placeholder="Contoh: Kedai Kopi & Resto Tepi Danau / Rental Mobil Samosir"
                   value={newTitle}
                   onChange={(e) => setNewTitle(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] placeholder:text-stone-400 focus:outline-none focus:border-[#c29d59]"
@@ -1304,12 +1428,12 @@ export default function DashboardMitraPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                    Tarif Harga (Rp) *
+                    Tarif Mulai / Utama (Rp) *
                   </label>
                   <input
                     type="number"
-                    required
-                    placeholder="Contoh: 350000"
+                    required={newCatalogItems.filter((i) => i.name.trim()).length === 0}
+                    placeholder="Contoh: 50000"
                     value={newPrice}
                     onChange={(e) => setNewPrice(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] placeholder:text-stone-400 focus:outline-none focus:border-[#c29d59]"
@@ -1318,16 +1442,21 @@ export default function DashboardMitraPage() {
 
                 <div>
                   <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                    Satuan Tarif *
+                    Satuan Tarif Utama *
                   </label>
                   <select
                     value={newUnit}
                     onChange={(e) => setNewUnit(e.target.value)}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm font-medium text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
                   >
-                    <option value="/ malam">/ malam (Penginapan)</option>
-                    <option value="/ orang">/ orang (Tur/Kuliner)</option>
-                    <option value="/ hari">/ hari (Sewa)</option>
+                    <option value="/ kemasan">/ kemasan (Produk UMKM)</option>
+                    <option value="/ pcs">/ pcs (Suvenir / Kriya)</option>
+                    <option value="/ porsi">/ porsi (Menu Restoran)</option>
+                    <option value="/ loyang">/ loyang (Pizza / Kue)</option>
+                    <option value="/ hari">/ hari (Rental Mobil / Motor)</option>
+                    <option value="/ rute">/ rute (Antar-Jemput / Kapal)</option>
+                    <option value="/ orang">/ orang (Tiket Wisata / Tur)</option>
+                    <option value="/ malam">/ malam (Homestay)</option>
                     <option value="/ paket">/ paket (Layanan)</option>
                   </select>
                 </div>
@@ -1340,7 +1469,7 @@ export default function DashboardMitraPage() {
                 <input
                   type="text"
                   required
-                  placeholder="Contoh: 3 Kamar Tersedia / Maks. 8 orang"
+                  placeholder="Contoh: 20 Porsi/hari / 3 Armada Tersedia / 50 Tiket"
                   value={newQuota}
                   onChange={(e) => setNewQuota(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] placeholder:text-stone-400 focus:outline-none focus:border-[#c29d59]"
@@ -1353,12 +1482,19 @@ export default function DashboardMitraPage() {
                 </label>
                 <textarea
                   rows={2}
-                  placeholder="Sebutkan fasilitas unggulan seperti air hangat, sarapan khas, wifi, dsb."
+                  placeholder="Sebutkan deskripsi singkat usaha, fasilitas, atau keterangan layanan."
                   value={newDesc}
                   onChange={(e) => setNewDesc(e.target.value)}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] placeholder:text-stone-400 focus:outline-none focus:border-[#c29d59] resize-none"
                 />
               </div>
+
+              <CatalogItemsEditor
+                category={newCategory}
+                title={newTitle}
+                items={newCatalogItems}
+                onChange={setNewCatalogItems}
+              />
 
               {/* Action Buttons */}
               <div className="pt-2 flex items-center justify-end gap-3 border-t border-[#e8e2d9]">
@@ -1382,18 +1518,18 @@ export default function DashboardMitraPage() {
       )}
 
       {/* ======================================================== */}
-      {/* MODAL 2: EDIT LISTING                                    */}
+      {/* MODAL 2: EDIT LISTING & KATALOG                          */}
       {/* ======================================================== */}
       {editingListing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
+          <div className="relative w-full max-w-2xl bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
             <div className="bg-[#1a3a34] text-white p-5 sm:p-6 flex items-start justify-between border-b border-[#c29d59]/30">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
                   ID: {editingListing.id}
                 </span>
                 <h3 className="font-newsreader text-xl sm:text-2xl font-bold">
-                  Edit Layanan Wisata
+                  Edit Layanan &amp; Katalog Usaha
                 </h3>
               </div>
               <button
@@ -1413,25 +1549,61 @@ export default function DashboardMitraPage() {
                 label="Foto Layanan Wisata"
               />
 
-              <div>
-                <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                  Nama Layanan
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingListing.title}
-                  onChange={(e) =>
-                    setEditingListing({ ...editingListing, title: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                    Tarif Display
+                    Nama Usaha / Layanan
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingListing.title}
+                    onChange={(e) =>
+                      setEditingListing({ ...editingListing, title: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
+                    Kategori Usaha
+                  </label>
+                  <select
+                    value={editingListing.category}
+                    onChange={(e) =>
+                      setEditingListing({ ...editingListing, category: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm font-medium text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                  >
+                    <option value="UMKM & Kriya">UMKM &amp; Kriya</option>
+                    <option value="Kuliner Khas">Kuliner Khas / Restoran</option>
+                    <option value="Rental Mobil & Transportasi">Rental Mobil &amp; Transportasi</option>
+                    <option value="Aktivitas & Transportasi">Aktivitas &amp; Transportasi</option>
+                    <option value="Geosite Alam">Geosite Alam / Tempat Wisata</option>
+                    <option value="Warisan Budaya">Warisan Budaya</option>
+                    <option value="Homestay & Villa">Homestay &amp; Villa</option>
+                    {![
+                      "UMKM & Kriya",
+                      "Kuliner Khas",
+                      "Rental Mobil & Transportasi",
+                      "Aktivitas & Transportasi",
+                      "Geosite Alam",
+                      "Warisan Budaya",
+                      "Homestay & Villa",
+                    ].includes(editingListing.category) && (
+                      <option value={editingListing.category}>
+                        {editingListing.category}
+                      </option>
+                    )}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
+                    Tarif Display Utama
                   </label>
                   <input
                     type="text"
@@ -1464,20 +1636,45 @@ export default function DashboardMitraPage() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
-                  Kuota / Kapasitas
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={editingListing.quota}
-                  onChange={(e) =>
-                    setEditingListing({ ...editingListing, quota: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div>
+                  <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
+                    Kuota / Kapasitas
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editingListing.quota}
+                    onChange={(e) =>
+                      setEditingListing({ ...editingListing, quota: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
+                    Deskripsi Singkat
+                  </label>
+                  <input
+                    type="text"
+                    value={editingListing.description || ""}
+                    onChange={(e) =>
+                      setEditingListing({ ...editingListing, description: e.target.value })
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                  />
+                </div>
               </div>
+
+              <CatalogItemsEditor
+                category={editingListing.category}
+                title={editingListing.title}
+                items={editingListing.catalogItems || []}
+                onChange={(nextItems) =>
+                  setEditingListing({ ...editingListing, catalogItems: nextItems })
+                }
+              />
 
               <div className="pt-2 flex items-center justify-between border-t border-[#e8e2d9]">
                 <button

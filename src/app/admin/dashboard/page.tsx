@@ -36,6 +36,14 @@ import {
 } from "lucide-react";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import PhotoUploadField from "@/components/mitra/PhotoUploadField";
+import CatalogItemsEditor from "@/components/booking/CatalogItemsEditor";
+import {
+  PartnerCatalogItem,
+  decodeCatalogTags,
+  encodeCatalogTag,
+  getPartnerCatalog,
+  saveLocalCatalogOverride,
+} from "@/lib/partnerCatalog";
 import {
   BookingMode,
   HalalStatus,
@@ -186,6 +194,7 @@ export default function SuperadminDashboardPage() {
   const [newHalalStatus, setNewHalalStatus] = useState<HalalStatus>("unspecified");
   const [newWhatsapp, setNewWhatsapp] = useState("");
   const [newMitraCode, setNewMitraCode] = useState("");
+  const [newCatalogItems, setNewCatalogItems] = useState<PartnerCatalogItem[]>([]);
 
   // Fetch Destinations from Supabase (fallback to 50 curated entries if unmigrated)
   const fetchDestinationsData = async () => {
@@ -299,7 +308,9 @@ export default function SuperadminDashboardPage() {
       return;
     }
 
-    const rawNum = parseInt(newPrice.replace(/\D/g, "")) || 0;
+    const validCatalog = newCatalogItems.filter((it) => it.name.trim().length > 0);
+    const rawNum =
+      parseInt(newPrice.replace(/\D/g, "")) || validCatalog[0]?.price || 0;
     const generatedSlug =
       newTitle
         .toLowerCase()
@@ -315,7 +326,7 @@ export default function SuperadminDashboardPage() {
       rating: 4.9,
       reviews: 1,
       price: rawNum,
-      price_unit: newPriceUnit,
+      price_unit: newPriceUnit || validCatalog[0]?.unit || "orang",
       image: newImage || "/images/placeholders/needs-verification.svg",
       description: newDescription.trim() || "Destinasi terkurasi SINDAR TOBA Danau Toba.",
       tags: buildDestinationTags({
@@ -328,10 +339,14 @@ export default function SuperadminDashboardPage() {
             : "verified",
         whatsappNumber: newWhatsapp,
         mitraCode: newMitraCode,
+        catalogTag: validCatalog.length > 0 ? encodeCatalogTag(validCatalog) : undefined,
       }),
     };
 
     setDestinations([newDest, ...destinations]);
+    if (validCatalog.length > 0) {
+      saveLocalCatalogOverride(generatedSlug, validCatalog);
+    }
     setIsAddDestModalOpen(false);
     setNewTitle("");
     setNewPrice("");
@@ -342,6 +357,7 @@ export default function SuperadminDashboardPage() {
     setNewHalalStatus("unspecified");
     setNewWhatsapp("");
     setNewMitraCode("");
+    setNewCatalogItems([]);
 
     try {
       const res = await fetch("/api/admin/destinations", {
@@ -355,7 +371,7 @@ export default function SuperadminDashboardPage() {
         fetchDestinationsData();
       } else {
         recordAudit("Tambah Destinasi", newDest.title);
-        showToast(`Destinasi "${newDest.title}" BERHASIL ditambahkan ke Supabase PostgreSQL!`);
+        showToast(`Destinasi & katalog "${newDest.title}" BERHASIL ditambahkan ke Supabase PostgreSQL!`);
       }
     } catch (err: any) {
       console.error("Insert error:", err);
@@ -367,10 +383,15 @@ export default function SuperadminDashboardPage() {
     e.preventDefault();
     if (!editingDest) return;
 
-    const rawNum =
+    const validCatalog: PartnerCatalogItem[] = Array.isArray(editingDest._catalogItems)
+      ? editingDest._catalogItems.filter((it: PartnerCatalogItem) => it.name.trim().length > 0)
+      : [];
+
+    const parsedNum =
       typeof editingDest.price === "string"
         ? parseInt(editingDest.price.replace(/\D/g, "")) || 0
-        : editingDest.price;
+        : Number(editingDest.price) || 0;
+    const rawNum = parsedNum > 0 ? parsedNum : validCatalog[0]?.price || 0;
 
     const updatedTags = buildDestinationTags({
       baseTags:
@@ -381,6 +402,7 @@ export default function SuperadminDashboardPage() {
       halalStatus: editingDest._halalStatus || "unspecified",
       whatsappNumber: editingDest._whatsapp || "",
       mitraCode: editingDest._mitraCode || "",
+      catalogTag: validCatalog.length > 0 ? encodeCatalogTag(validCatalog) : undefined,
     });
 
     const target = {
@@ -400,6 +422,7 @@ export default function SuperadminDashboardPage() {
     setDestinations((prev) =>
       prev.map((d) => (d.id === editingDest.id ? { ...d, ...target } : d))
     );
+    saveLocalCatalogOverride(editingDest.id, validCatalog);
     setEditingDest(null);
 
     try {
@@ -415,7 +438,7 @@ export default function SuperadminDashboardPage() {
         fetchDestinationsData();
       } else {
         recordAudit("Edit Destinasi", target.title);
-        showToast(`Destinasi "${target.title}" BERHASIL diupdate di Supabase!`);
+        showToast(`Destinasi & katalog "${target.title}" BERHASIL diupdate di Supabase!`);
       }
     } catch (err: any) {
       console.error("Update error:", err);
@@ -1426,9 +1449,24 @@ export default function SuperadminDashboardPage() {
                           {dest.description || "Destinasi terdaftar di kawasan Danau Toba."}
                         </p>
 
-                        <div className="flex items-center gap-3 mt-1.5 text-[11px] text-[#1a3a34]">
+                        <div className="flex flex-wrap items-center gap-3 mt-1.5 text-[11px] text-[#1a3a34]">
                           <span>
                             Tarif: <strong>Rp {dest.price ? Number(dest.price).toLocaleString("id-ID") : "Gratis"}</strong> / {dest.price_unit || "orang"}
+                          </span>
+                          <span>•</span>
+                          <span className="font-semibold text-[#b8653a]">
+                            {
+                              getPartnerCatalog({
+                                id: dest.id,
+                                title: dest.title,
+                                category: dest.category,
+                                basePrice: Number(dest.price) || 0,
+                                priceUnit: dest.price_unit,
+                                description: dest.description,
+                                tags: dest.tags,
+                              }).items.length
+                            }{" "}
+                            Item Katalog
                           </span>
                           <span>•</span>
                           <span>Rating: ★ {dest.rating || 4.9} ({dest.reviews || 0} Ulasan)</span>
@@ -1451,6 +1489,20 @@ export default function SuperadminDashboardPage() {
                       <button
                         onClick={() => {
                           const meta = parseDestinationMeta(dest.tags);
+                          const resolvedItems =
+                            decodeCatalogTags(dest.tags) ||
+                            getPartnerCatalog({
+                              id: dest.id,
+                              title: dest.title,
+                              category: dest.category,
+                              basePrice:
+                                typeof dest.price === "string"
+                                  ? parseInt(dest.price.replace(/\D/g, "")) || 0
+                                  : Number(dest.price) || 0,
+                              priceUnit: dest.price_unit,
+                              description: dest.description,
+                              tags: dest.tags,
+                            }).items;
                           setEditingDest({
                             ...dest,
                             _bookingMode: meta.bookingMode,
@@ -1458,10 +1510,11 @@ export default function SuperadminDashboardPage() {
                             _whatsapp: meta.whatsappNumber,
                             _mitraCode: meta.mitraCode,
                             _displayTags: meta.displayTags,
+                            _catalogItems: resolvedItems.map((it) => ({ ...it })),
                           });
                         }}
                         className="p-2 sm:px-3 sm:py-1.5 rounded-xl border border-[#c29d59]/50 hover:bg-[#c29d59]/10 text-[#1a3a34] text-xs font-semibold flex items-center gap-1 transition-colors"
-                        title="Edit Data Destinasi"
+                        title="Edit Data & Katalog"
                       >
                         <Edit className="w-3.5 h-3.5 text-[#c29d59]" />
                         <span className="hidden sm:inline">Edit</span>
@@ -2542,14 +2595,14 @@ export default function SuperadminDashboardPage() {
         {/* MODAL: TAMBAH DESTINASI BARU */}
         {isAddDestModalOpen && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#c29d59]/40 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-[#c29d59]/40 space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-[#e8e2d9]">
                 <div>
                   <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
-                    Tambah Destinasi Baru
+                    Tambah Destinasi &amp; Katalog Mitra Baru
                   </h3>
                   <p className="text-xs text-[#575e5b]">
-                    Data akan langsung tersimpan di Supabase PostgreSQL
+                    Data beserta pilihan produk/menu/armada/tiket akan langsung tersimpan di Supabase PostgreSQL
                   </p>
                 </div>
                 <button
@@ -2581,12 +2634,13 @@ export default function SuperadminDashboardPage() {
                       onChange={(e) => setNewCategory(e.target.value)}
                       className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
                     >
-                      <option value="Geosite Alam">Geosite Alam</option>
-                      <option value="Warisan Budaya">Warisan Budaya</option>
+                      <option value="Geosite Alam">Geosite Alam (Tempat Wisata)</option>
+                      <option value="Warisan Budaya">Warisan Budaya (Tempat Wisata)</option>
                       <option value="Homestay & Villa">Homestay &amp; Villa</option>
                       <option value="UMKM & Kriya">UMKM &amp; Kriya</option>
-                      <option value="Kuliner Khas">Kuliner Khas</option>
-                      <option value="Aktivitas & Transportasi">Aktivitas &amp; Transportasi</option>
+                      <option value="Kuliner Khas">Kuliner Khas / Restoran</option>
+                      <option value="Rental Mobil & Transportasi">Rental Mobil &amp; Transportasi</option>
+                      <option value="Aktivitas & Transportasi">Aktivitas, Rental Motor &amp; Kapal</option>
                     </select>
                   </div>
 
@@ -2715,6 +2769,13 @@ export default function SuperadminDashboardPage() {
                   />
                 </div>
 
+                <CatalogItemsEditor
+                  category={newCategory}
+                  title={newTitle}
+                  items={newCatalogItems}
+                  onChange={setNewCatalogItems}
+                />
+
                 <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e8e2d9]">
                   <button
                     type="button"
@@ -2739,11 +2800,11 @@ export default function SuperadminDashboardPage() {
         {/* MODAL: EDIT DESTINASI */}
         {editingDest && (
           <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 shadow-2xl border border-[#c29d59]/40 space-y-4 max-h-[90vh] overflow-y-auto">
+            <div className="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-8 shadow-2xl border border-[#c29d59]/40 space-y-4 max-h-[90vh] overflow-y-auto">
               <div className="flex items-center justify-between pb-3 border-b border-[#e8e2d9]">
                 <div>
                   <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
-                    Edit Data Destinasi
+                    Edit Data &amp; Katalog Destinasi
                   </h3>
                   <p className="text-xs text-[#575e5b]">
                     ID: <code className="font-mono text-[#b8653a]">{editingDest.id}</code>
@@ -2772,12 +2833,30 @@ export default function SuperadminDashboardPage() {
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="font-semibold block mb-1 text-[#1a3a34]">Kategori</label>
-                    <input
-                      type="text"
+                    <select
                       value={editingDest.category}
                       onChange={(e) => setEditingDest({ ...editingDest, category: e.target.value })}
                       className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
-                    />
+                    >
+                      <option value="Geosite Alam">Geosite Alam</option>
+                      <option value="Warisan Budaya">Warisan Budaya</option>
+                      <option value="Homestay & Villa">Homestay &amp; Villa</option>
+                      <option value="UMKM & Kriya">UMKM &amp; Kriya</option>
+                      <option value="Kuliner Khas">Kuliner Khas</option>
+                      <option value="Rental Mobil & Transportasi">Rental Mobil &amp; Transportasi</option>
+                      <option value="Aktivitas & Transportasi">Aktivitas &amp; Transportasi</option>
+                      {![
+                        "Geosite Alam",
+                        "Warisan Budaya",
+                        "Homestay & Villa",
+                        "UMKM & Kriya",
+                        "Kuliner Khas",
+                        "Rental Mobil & Transportasi",
+                        "Aktivitas & Transportasi",
+                      ].includes(editingDest.category) && (
+                        <option value={editingDest.category}>{editingDest.category}</option>
+                      )}
+                    </select>
                   </div>
 
                   <div>
@@ -2886,6 +2965,15 @@ export default function SuperadminDashboardPage() {
                     className="w-full p-2.5 rounded-xl border border-[#e8e2d9] focus:outline-none focus:border-[#c29d59]"
                   />
                 </div>
+
+                <CatalogItemsEditor
+                  category={editingDest.category}
+                  title={editingDest.title}
+                  items={editingDest._catalogItems || []}
+                  onChange={(nextItems) =>
+                    setEditingDest({ ...editingDest, _catalogItems: nextItems })
+                  }
+                />
 
                 <div className="flex items-center justify-between pt-2 border-t border-[#e8e2d9]">
                   <button

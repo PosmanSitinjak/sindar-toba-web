@@ -108,6 +108,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
   const [activeTab, setActiveTab] = useState("tentang");
   const [activePhotoIdx, setActivePhotoIdx] = useState(0);
+  const [catalogRevision, setCatalogRevision] = useState(0);
   const bookingCtaRef = useRef<HTMLDivElement | null>(null);
   const [isPrimaryCtaVisible, setIsPrimaryCtaVisible] = useState(false);
 
@@ -125,6 +126,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         highlights: currentDest.highlights,
         description: currentDest.aboutP1,
         halalStatus: destMeta.halalStatus,
+        tags: currentDest.tags,
       }),
     [
       currentDest.id,
@@ -138,6 +140,8 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
       currentDest.highlights,
       currentDest.aboutP1,
       destMeta.halalStatus,
+      currentDest.tags,
+      catalogRevision,
     ]
   );
 
@@ -150,6 +154,26 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     setActivePhotoIdx(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resolvedDestId]);
+
+  useEffect(() => {
+    setBookingState((prev) => {
+      const validIds = new Set(partnerCatalog.items.map((i) => i.id));
+      if (partnerCatalog.meta.selectionMode === "single") {
+        if (!validIds.has(prev.selectedItemId) && partnerCatalog.items[0]) {
+          return { ...prev, selectedItemId: partnerCatalog.items[0].id };
+        }
+        return prev;
+      }
+      const hasKnownKey = Object.keys(prev.quantities).some((id) => validIds.has(id));
+      if (!hasKnownKey && partnerCatalog.items[0]) {
+        return {
+          ...prev,
+          quantities: { [partnerCatalog.items[0].id]: 1 },
+        };
+      }
+      return prev;
+    });
+  }, [partnerCatalog]);
 
   useEffect(() => {
     const target = bookingCtaRef.current;
@@ -210,6 +234,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     }
 
     const checkOverrides = () => {
+      setCatalogRevision((prev) => prev + 1);
       if (typeof window !== "undefined") {
         try {
           const photoOverrides = JSON.parse(localStorage.getItem("sindar_mitra_listing_photos") || "{}");

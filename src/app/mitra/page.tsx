@@ -1,12 +1,13 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Link from "next/link";
 import { ArrowRight, MapPin, ShieldCheck, ShoppingBag } from "lucide-react";
-import { CURATED_CATALOG } from "@/lib/curatedCatalog";
-import { getPartnerCatalog } from "@/lib/partnerCatalog";
+import { CURATED_BY_ID, CURATED_CATALOG } from "@/lib/curatedCatalog";
+import { Destination, fetchDestinations } from "@/lib/destinations";
+import { getPartnerCatalog, inferBookingKind } from "@/lib/partnerCatalog";
 
 type DirectoryFilter =
   | "Semua"
@@ -18,6 +19,29 @@ type DirectoryFilter =
 
 export default function MitraPage() {
   const [selectedFilter, setSelectedFilter] = useState<DirectoryFilter>("Semua");
+  const [dynamicDestinations, setDynamicDestinations] = useState<Destination[] | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    const sync = async () => {
+      try {
+        const list = await fetchDestinations();
+        if (active && Array.isArray(list) && list.length > 0) {
+          setDynamicDestinations(list.filter((d) => d.status !== "Nonaktif"));
+        }
+      } catch {
+        // Ignore network errors, fallback to curated
+      }
+    };
+    sync();
+    window.addEventListener("sindar_mitra_listing_status_changed", sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      active = false;
+      window.removeEventListener("sindar_mitra_listing_status_changed", sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
 
   const filterTabs: DirectoryFilter[] = [
     "Semua",
@@ -28,39 +52,78 @@ export default function MitraPage() {
     "Homestay",
   ];
 
-  const enrichedPartners = useMemo(
-    () =>
-      CURATED_CATALOG.map((entry) => {
+  const enrichedPartners = useMemo(() => {
+    if (dynamicDestinations && dynamicDestinations.length > 0) {
+      return dynamicDestinations.map((dest) => {
+        const curated = CURATED_BY_ID[dest.id];
+        const numericPrice =
+          parseInt(String(dest.price || "").replace(/\D/g, ""), 10) || 0;
         const catalog = getPartnerCatalog({
-          id: entry.id,
-          title: entry.title,
-          prdGroup: entry.prdGroup,
-          category: entry.category,
-          basePrice: entry.price,
-          priceUnit: entry.priceUnit,
-          highlights: entry.facilities,
-          description: entry.description,
-          halalStatus: entry.halalStatus,
+          id: dest.id,
+          title: dest.title,
+          prdGroup: curated?.prdGroup,
+          category: dest.category,
+          basePrice: numericPrice,
+          priceUnit: dest.priceUnit,
+          highlights: dest.facilities,
+          description: dest.description,
+          tags: dest.tags,
         });
-        return { entry, catalog };
-      }),
-    []
-  );
+        return {
+          entry: {
+            id: dest.id,
+            title: dest.title,
+            category: dest.category,
+            prdGroup: curated?.prdGroup || "",
+            subregion: dest.subregion,
+            image: dest.image,
+            priceDisplay:
+              dest.priceDisplay ||
+              (numericPrice > 0
+                ? `Rp ${numericPrice.toLocaleString("id-ID")} / ${dest.priceUnit}`
+                : "Gratis / Konfirmasi"),
+          },
+          catalog,
+        };
+      });
+    }
+
+    return CURATED_CATALOG.map((entry) => {
+      const catalog = getPartnerCatalog({
+        id: entry.id,
+        title: entry.title,
+        prdGroup: entry.prdGroup,
+        category: entry.category,
+        basePrice: entry.price,
+        priceUnit: entry.priceUnit,
+        highlights: entry.facilities,
+        description: entry.description,
+        halalStatus: entry.halalStatus,
+      });
+      return { entry, catalog };
+    });
+  }, [dynamicDestinations]);
 
   const filteredPartners = useMemo(() => {
     if (selectedFilter === "Semua") return enrichedPartners;
     return enrichedPartners.filter(({ entry, catalog }) => {
-      if (selectedFilter === "UMKM") return entry.prdGroup === "umkm";
-      if (selectedFilter === "Restoran & Kuliner") return entry.prdGroup === "kuliner";
+      const kind = inferBookingKind({
+        id: entry.id,
+        prdGroup: entry.prdGroup,
+        category: entry.category,
+        title: entry.title,
+      });
+      if (selectedFilter === "UMKM") return kind === "umkm";
+      if (selectedFilter === "Restoran & Kuliner") return kind === "kuliner";
       if (selectedFilter === "Rental & Transportasi") {
         return (
           catalog.meta.kind === "rental_mobil" ||
           catalog.meta.kind === "rental_motor" ||
-          entry.prdGroup === "aktivitas"
+          kind === "aktivitas"
         );
       }
-      if (selectedFilter === "Tempat Wisata") return entry.prdGroup === "destinasi";
-      if (selectedFilter === "Homestay") return entry.prdGroup === "homestay";
+      if (selectedFilter === "Tempat Wisata") return kind === "wisata";
+      if (selectedFilter === "Homestay") return kind === "homestay";
       return true;
     });
   }, [enrichedPartners, selectedFilter]);

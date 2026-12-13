@@ -58,20 +58,42 @@ export function inferBookingKind(params: {
     id === "traveltoba-silangit" ||
     title.includes("sewa mobil") ||
     title.includes("rental mobil") ||
-    category.includes("mobil")
+    category.includes("mobil") ||
+    category.includes("rental mobil")
   ) {
     return "rental_mobil";
   }
-  if (id.includes("rental") || title.includes("rental motor") || title.includes("sewa motor")) {
+  if (
+    id.includes("rental") ||
+    title.includes("rental motor") ||
+    title.includes("sewa motor") ||
+    category.includes("motor")
+  ) {
     return "rental_motor";
   }
-  if (prdGroup === "umkm" || category.includes("umkm") || category.includes("kriya")) {
+  if (
+    prdGroup === "umkm" ||
+    category.includes("umkm") ||
+    category.includes("kriya") ||
+    category.includes("kerajinan") ||
+    category.includes("ulos")
+  ) {
     return "umkm";
   }
-  if (prdGroup === "kuliner" || category.includes("kuliner") || category.includes("resto") || category.includes("kopi")) {
+  if (
+    prdGroup === "kuliner" ||
+    category.includes("kuliner") ||
+    category.includes("resto") ||
+    category.includes("kopi")
+  ) {
     return "kuliner";
   }
-  if (prdGroup === "homestay" || category.includes("homestay") || category.includes("villa") || category.includes("penginapan")) {
+  if (
+    prdGroup === "homestay" ||
+    category.includes("homestay") ||
+    category.includes("villa") ||
+    category.includes("penginapan")
+  ) {
     return "homestay";
   }
   if (
@@ -1431,6 +1453,170 @@ const PARTNER_CATALOG_BY_ID: Record<string, PartnerCatalogItem[]> = {
   ],
 };
 
+export const CATALOG_TAG_PREFIX = "catalog:";
+
+export function encodeCatalogTag(items: PartnerCatalogItem[]): string {
+  const sanitized = (items || [])
+    .filter((it) => it && String(it.name || "").trim().length > 0)
+    .map((it, idx) => ({
+      id: String(it.id || `item-${idx + 1}`),
+      name: String(it.name).trim(),
+      description: String(it.description || "").trim(),
+      price: Math.max(0, Number(it.price) || 0),
+      unit: String(it.unit || "item").trim(),
+      ...(it.tag ? { tag: String(it.tag).trim() } : {}),
+      ...(it.badgeColor ? { badgeColor: it.badgeColor } : {}),
+      ...(it.supportsDuration ? { supportsDuration: true } : {}),
+      ...(it.durationLabel ? { durationLabel: String(it.durationLabel).trim() } : {}),
+    }));
+  return `${CATALOG_TAG_PREFIX}${JSON.stringify(sanitized)}`;
+}
+
+export function decodeCatalogTags(tags?: unknown): PartnerCatalogItem[] | null {
+  if (!Array.isArray(tags)) return null;
+  for (const t of tags) {
+    if (typeof t === "string" && t.startsWith(CATALOG_TAG_PREFIX)) {
+      try {
+        const parsed = JSON.parse(t.slice(CATALOG_TAG_PREFIX.length));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((it: any, idx: number) => ({
+            id: String(it.id || `custom-${idx + 1}`),
+            name: String(it.name || `Item ${idx + 1}`),
+            description: String(it.description || ""),
+            price: Math.max(0, Number(it.price) || 0),
+            unit: String(it.unit || "item"),
+            tag: it.tag ? String(it.tag) : undefined,
+            badgeColor: it.badgeColor,
+            supportsDuration: Boolean(it.supportsDuration),
+            durationLabel: it.durationLabel ? String(it.durationLabel) : undefined,
+          }));
+        }
+      } catch {
+        // Ignore malformed catalog tag
+      }
+    }
+  }
+  return null;
+}
+
+export function saveLocalCatalogOverride(
+  partnerId: string,
+  items: PartnerCatalogItem[]
+) {
+  if (typeof window === "undefined" || !partnerId) return;
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem("sindar_catalog_overrides") || "{}"
+    ) as Record<string, PartnerCatalogItem[]>;
+    if (items && items.length > 0) {
+      raw[partnerId] = items;
+    } else {
+      delete raw[partnerId];
+    }
+    localStorage.setItem("sindar_catalog_overrides", JSON.stringify(raw));
+    window.dispatchEvent(new Event("sindar_mitra_listing_status_changed"));
+  } catch {
+    // Ignore localStorage quota/parse issues
+  }
+}
+
+export function readLocalCatalogOverride(
+  partnerId: string
+): PartnerCatalogItem[] | null {
+  if (typeof window === "undefined" || !partnerId) return null;
+  try {
+    const raw = JSON.parse(
+      localStorage.getItem("sindar_catalog_overrides") || "{}"
+    ) as Record<string, PartnerCatalogItem[]>;
+    const list = raw[partnerId];
+    if (Array.isArray(list) && list.length > 0) {
+      return list;
+    }
+  } catch {
+    // Ignore localStorage parse errors
+  }
+  return null;
+}
+
+export function createCatalogItemDraft(
+  kind: PartnerBookingKind,
+  sequence = 1
+): PartnerCatalogItem {
+  const uid = `cat-${Date.now().toString().slice(-5)}-${sequence}`;
+  switch (kind) {
+    case "umkm":
+      return {
+        id: uid,
+        name: "",
+        description: "",
+        price: 50000,
+        unit: "kemasan",
+        tag: "Produk UMKM",
+      };
+    case "kuliner":
+      return {
+        id: uid,
+        name: "",
+        description: "",
+        price: 30000,
+        unit: "porsi",
+        tag: "Menu Resto",
+      };
+    case "rental_mobil":
+      return {
+        id: uid,
+        name: "",
+        description: "Sudah termasuk pengemudi lokal berpengalaman.",
+        price: 450000,
+        unit: "hari",
+        tag: "Armada + Driver",
+        supportsDuration: true,
+        durationLabel: "Hari",
+      };
+    case "rental_motor":
+      return {
+        id: uid,
+        name: "",
+        description: "Termasuk 2 helm dan jas hujan.",
+        price: 80000,
+        unit: "hari",
+        tag: "Include Helm",
+        supportsDuration: true,
+        durationLabel: "Hari",
+      };
+    case "wisata":
+      return {
+        id: uid,
+        name: "",
+        description: "",
+        price: 10000,
+        unit: "orang",
+        tag: "Tiket Masuk",
+      };
+    case "homestay":
+      return {
+        id: uid,
+        name: "",
+        description: "",
+        price: 200000,
+        unit: "malam",
+        tag: "Kamar Homestay",
+        supportsDuration: true,
+        durationLabel: "Malam",
+      };
+    case "aktivitas":
+    default:
+      return {
+        id: uid,
+        name: "",
+        description: "",
+        price: 150000,
+        unit: "paket",
+        tag: "Paket Layanan",
+      };
+  }
+}
+
 export function getPartnerCatalog(params: {
   id: string;
   title: string;
@@ -1441,6 +1627,7 @@ export function getPartnerCatalog(params: {
   highlights?: string[];
   description?: string;
   halalStatus?: string;
+  tags?: unknown;
 }): PartnerCatalogResolved {
   const kind = inferBookingKind({
     id: params.id,
@@ -1450,6 +1637,19 @@ export function getPartnerCatalog(params: {
   });
   const meta = buildKindMeta(kind);
 
+  // 1. Prioritaskan katalog kustom yang sudah disimpan Mitra/Admin di Supabase (`tags`)
+  const fromTags = decodeCatalogTags(params.tags);
+  if (fromTags && fromTags.length > 0) {
+    return { meta, items: fromTags };
+  }
+
+  // 2. Cek override lokal (bila baru saja diedit di browser)
+  const fromLocal = readLocalCatalogOverride(params.id);
+  if (fromLocal && fromLocal.length > 0) {
+    return { meta, items: fromLocal };
+  }
+
+  // 3. Gunakan katalog riset 50 mitra terkurasi
   const curatedItems = PARTNER_CATALOG_BY_ID[params.id];
   if (curatedItems && curatedItems.length > 0) {
     const items = curatedItems.map((it, idx) => {
@@ -1468,7 +1668,7 @@ export function getPartnerCatalog(params: {
     return { meta, items };
   }
 
-  // Fallback builder for custom listings added dynamically by partners in /mitra/dashboard
+  // Fallback builder for custom listings added dynamically without explicit items
   const cleanUnit = (params.priceUnit || "").replace(/^\//, "").trim() || meta.unitNoun.toLowerCase();
   const numericPrice = typeof params.basePrice === "number" && params.basePrice >= 0 ? params.basePrice : 0;
   const tagText =

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { CURATED_CATALOG } from "@/lib/curatedCatalog";
+import { CURATED_BY_ID, CURATED_CATALOG } from "@/lib/curatedCatalog";
 import {
   getRequestSession,
   getSupabaseServerClient,
@@ -181,15 +181,72 @@ export async function PATCH(req: NextRequest) {
       .eq("id", id)
       .maybeSingle();
 
-    if (fetchErr || !existing) {
-      return NextResponse.json(
-        { ok: false, error: "Layanan tidak ditemukan di database." },
-        { status: 404 }
+    const mitraTag = `mitra:${mitra.code}`;
+    const curatedFallback = CURATED_BY_ID[id];
+
+    if (fetchErr) {
+      return NextResponse.json({ ok: false, error: fetchErr.message }, { status: 400 });
+    }
+
+    if (!existing) {
+      if (!curatedFallback || curatedFallback.mitraCode !== mitra.code) {
+        return NextResponse.json(
+          { ok: false, error: "Layanan tidak ditemukan di database." },
+          { status: 404 }
+        );
+      }
+
+      const incomingTags: string[] = Array.isArray(body.tags) ? body.tags : [];
+      const mergedTags = Array.from(
+        new Set([
+          ...incomingTags.filter((t) => !String(t).startsWith("mitra:")),
+          ...(curatedFallback.displayTags || []),
+          String(body.category || curatedFallback.category),
+          "Mitra Resmi",
+          mitraTag,
+          "mode:mitra_qr",
+        ])
       );
+
+      const upsertPayload = {
+        id: curatedFallback.id,
+        title: body.title !== undefined ? String(body.title).trim() : curatedFallback.title,
+        category: body.category !== undefined ? String(body.category) : curatedFallback.category,
+        regency: curatedFallback.regency,
+        subregion: curatedFallback.subregion,
+        rating: curatedFallback.rating,
+        reviews: curatedFallback.reviews,
+        price: body.price !== undefined ? Number(body.price) || 0 : curatedFallback.price,
+        price_unit:
+          body.price_unit !== undefined
+            ? String(body.price_unit).trim()
+            : curatedFallback.priceUnit,
+        image: body.image !== undefined ? String(body.image) : curatedFallback.image,
+        description:
+          body.description !== undefined
+            ? String(body.description)
+            : curatedFallback.description,
+        tags: mergedTags,
+        status: body.status === "Nonaktif" ? "Nonaktif" : "Aktif",
+      };
+
+      let { error: upsertErr } = await supabaseServer
+        .from("destinations")
+        .upsert(upsertPayload);
+
+      if (upsertErr && String(upsertErr.message || "").toLowerCase().includes("status")) {
+        const { status: _omitted, ...withoutStatus } = upsertPayload;
+        const retry = await supabaseServer.from("destinations").upsert(withoutStatus);
+        upsertErr = retry.error;
+      }
+
+      if (upsertErr) {
+        return NextResponse.json({ ok: false, error: upsertErr.message }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true });
     }
 
     const existingTags: string[] = Array.isArray(existing.tags) ? existing.tags : [];
-    const mitraTag = `mitra:${mitra.code}`;
     if (!existingTags.includes(mitraTag)) {
       return NextResponse.json(
         { ok: false, error: "Anda tidak memiliki izin untuk mengubah layanan milik mitra lain." },
@@ -201,8 +258,24 @@ export async function PATCH(req: NextRequest) {
     if (body.title !== undefined) patchFields.title = String(body.title).trim();
     if (body.category !== undefined) patchFields.category = String(body.category);
     if (body.price !== undefined) patchFields.price = Number(body.price) || 0;
+    if (body.price_unit !== undefined) patchFields.price_unit = String(body.price_unit).trim();
     if (body.image !== undefined) patchFields.image = String(body.image);
     if (body.description !== undefined) patchFields.description = String(body.description);
+    if (Array.isArray(body.tags)) {
+      const incomingTags: string[] = body.tags.map(String);
+      const preservedBase = existingTags.filter(
+        (t) => !t.startsWith("catalog:") && !t.startsWith("mitra:")
+      );
+      patchFields.tags = Array.from(
+        new Set([
+          ...preservedBase,
+          ...incomingTags.filter((t) => !t.startsWith("mitra:")),
+          "Mitra Resmi",
+          mitraTag,
+          "mode:mitra_qr",
+        ])
+      );
+    }
     if (body.status !== undefined) {
       patchFields.status = body.status === "Nonaktif" ? "Nonaktif" : "Aktif";
     }

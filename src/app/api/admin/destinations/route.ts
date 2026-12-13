@@ -78,18 +78,43 @@ export async function PATCH(req: NextRequest) {
     if (Array.isArray(target.tags)) patchFields.tags = target.tags;
     if (target.status !== undefined) patchFields.status = target.status;
 
-    let { error } = await supabaseServer
+    const { data: existingRow } = await supabaseServer
       .from("destinations")
-      .update(patchFields)
-      .eq("id", target.id);
+      .select("id")
+      .eq("id", target.id)
+      .maybeSingle();
 
-    if (error && String(error.message || "").toLowerCase().includes("status")) {
-      const { status: _omitted, ...withoutStatus } = patchFields;
-      const retry = await supabaseServer
+    let error: any = null;
+    if (existingRow) {
+      const res = await supabaseServer
         .from("destinations")
-        .update(withoutStatus)
+        .update(patchFields)
         .eq("id", target.id);
-      error = retry.error;
+      error = res.error;
+
+      if (error && String(error.message || "").toLowerCase().includes("status")) {
+        const { status: _omitted, ...withoutStatus } = patchFields;
+        const retry = await supabaseServer
+          .from("destinations")
+          .update(withoutStatus)
+          .eq("id", target.id);
+        error = retry.error;
+      }
+    } else {
+      const upsertRow: Record<string, any> = {
+        id: target.id,
+        rating: 4.9,
+        reviews: 1,
+        ...patchFields,
+      };
+      const res = await supabaseServer.from("destinations").upsert(upsertRow);
+      error = res.error;
+
+      if (error && String(error.message || "").toLowerCase().includes("status")) {
+        const { status: _omitted, ...withoutStatus } = upsertRow;
+        const retry = await supabaseServer.from("destinations").upsert(withoutStatus);
+        error = retry.error;
+      }
     }
 
     if (error) {
