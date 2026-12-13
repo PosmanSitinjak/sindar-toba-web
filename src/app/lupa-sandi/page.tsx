@@ -28,6 +28,7 @@ export default function LupaSandiPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [deliveredVia, setDeliveredVia] = useState<string | null>(null);
+  const [showManualOtpForm, setShowManualOtpForm] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -156,10 +157,13 @@ export default function LupaSandiPage() {
       }
       setDeliveredVia(data.deliveredVia || null);
       if (data.deliveredVia === "supabase_email") {
+        setShowManualOtpForm(false);
+        setOtpCode("");
         setInfoMessage(
           `Tautan Reset Kata Sandi telah dikirim ke email ${data.maskedTarget || cleanId}. Buka kotak masuk atau folder Spam Anda lalu klik tautan di email tersebut (halaman ini akan otomatis membuka form kata sandi baru).`
         );
       } else {
+        setShowManualOtpForm(true);
         setInfoMessage(data.message || "Kode OTP verifikasi telah diproses di server.");
       }
       setStep("verify");
@@ -513,91 +517,134 @@ export default function LupaSandiPage() {
               </div>
 
               {deliveredVia === "supabase_email" && (
-                <div className="mb-5 p-3.5 rounded-2xl bg-[#faf8f5] border border-[#c29d59]/50 text-[12px] text-[#1a3a34] leading-relaxed">
-                  <strong className="block mb-1">Cara tercepat:</strong>
-                  Buka email Anda (cek juga folder <em>Spam</em> atau <em>Promosi</em>) dan klik tombol{" "}
-                  <strong>Reset Password</strong> di dalam email. Halaman ini akan otomatis membuka formulir sandi baru tanpa perlu kode OTP.
-                  <span className="block text-[11px] text-[#575e5b] mt-1.5">
-                    (Jika email Anda berisi 6 digit angka OTP, Anda juga bisa memasukkannya di bawah ini.)
-                  </span>
+                <div className="mb-5 p-4 rounded-2xl bg-[#faf8f5] border border-[#c29d59]/60 text-[12px] text-[#1a3a34] leading-relaxed space-y-2.5">
+                  <strong className="block text-[13px]">Langkah Selanjutnya:</strong>
+                  <ol className="list-decimal list-inside space-y-1.5 text-[#2c3531]">
+                    <li>
+                      Buka email terbaru dari <strong>Supabase Auth</strong> (<em>&ldquo;Reset your password&rdquo;</em>) di kotak masuk atau folder <em>Spam</em>.
+                    </li>
+                    <li>
+                      Klik atau tap tautan biru <strong>Reset password</strong> di dalam email tersebut.
+                    </li>
+                    <li>
+                      Anda akan otomatis masuk ke halaman <strong>Atur Kata Sandi Baru</strong> tanpa perlu memasukkan kode OTP.
+                    </li>
+                  </ol>
+                  <p className="text-[11px] text-[#575e5b] pt-1 border-t border-[#e8e2d9]">
+                    Tips: Jika Anda membuka Gmail di HP namun ingin mengganti sandi di laptop, tekan &amp; tahan tautan <strong>Reset password</strong> → Salin URL → buka di browser laptop Anda.
+                  </p>
+                  {!showManualOtpForm && (
+                    <button
+                      type="button"
+                      onClick={() => setShowManualOtpForm(true)}
+                      className="text-[11px] font-semibold text-[#b8653a] hover:underline pt-1 block"
+                    >
+                      Email Anda berisi kode 6 digit OTP? Klik di sini untuk input manual
+                    </button>
+                  )}
                 </div>
               )}
 
-              <form onSubmit={handleVerifyReset} className="space-y-4">
-                <div>
-                  <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
-                    Kode OTP Verifikasi (6 Digit)
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    maxLength={6}
-                    placeholder="Contoh: 123456"
-                    value={otpCode}
-                    onChange={(e) => {
-                      setOtpCode(e.target.value);
-                      if (errorMessage) setErrorMessage(null);
-                    }}
-                    className="w-full px-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[15px] font-mono tracking-widest text-center text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
-                  />
-                </div>
-
-                <div>
-                  <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
-                    Kata Sandi Baru
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
+              {showManualOtpForm ? (
+                <form onSubmit={handleVerifyReset} className="space-y-4">
+                  <div>
+                    <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
+                      Kode OTP Verifikasi (6 Digit)
+                    </label>
                     <input
-                      type="password"
+                      type="text"
+                      name="otpCode"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
                       required
-                      placeholder="Minimal 8 karakter"
-                      value={newPassword}
+                      maxLength={6}
+                      placeholder="Contoh: 123456"
+                      value={otpCode}
                       onChange={(e) => {
-                        setNewPassword(e.target.value);
+                        setOtpCode(e.target.value);
                         if (errorMessage) setErrorMessage(null);
                       }}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                      className="w-full px-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[15px] font-mono tracking-widest text-center text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
-                    Konfirmasi Kata Sandi Baru
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="password"
-                      required
-                      placeholder="Ulangi kata sandi baru"
-                      value={confirmPassword}
-                      onChange={(e) => {
-                        setConfirmPassword(e.target.value);
-                        if (errorMessage) setErrorMessage(null);
+                  <div>
+                    <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
+                      Kata Sandi Baru
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        name="newPassword"
+                        autoComplete="new-password"
+                        required
+                        placeholder="Minimal 8 karakter"
+                        value={newPassword}
+                        onChange={(e) => {
+                          setNewPassword(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
+                      Konfirmasi Kata Sandi Baru
+                    </label>
+                    <div className="relative">
+                      <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="password"
+                        name="confirmNewPassword"
+                        autoComplete="new-password"
+                        required
+                        placeholder="Ulangi kata sandi baru"
+                        value={confirmPassword}
+                        onChange={(e) => {
+                          setConfirmPassword(e.target.value);
+                          if (errorMessage) setErrorMessage(null);
+                        }}
+                        className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 mt-4 active:scale-95 disabled:opacity-60"
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <RefreshCw className="w-4 h-4 text-[#c29d59] animate-spin" />
+                        <span>Menyimpan Kata Sandi...</span>
+                      </>
+                    ) : (
+                      <span>Simpan Kata Sandi Baru</span>
+                    )}
+                  </button>
+
+                  <div className="text-center pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStep("request");
+                        setErrorMessage(null);
+                        setInfoMessage(null);
+                        setDeliveredVia(null);
+                        setShowManualOtpForm(false);
                       }}
-                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
-                    />
+                      className="text-xs text-[#575e5b] hover:text-[#1a3a34] underline"
+                    >
+                      Ganti email/nomor atau kirim ulang tautan/kode
+                    </button>
                   </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 mt-4 active:scale-95 disabled:opacity-60"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <RefreshCw className="w-4 h-4 text-[#c29d59] animate-spin" />
-                      <span>Menyimpan Kata Sandi...</span>
-                    </>
-                  ) : (
-                    <span>Simpan Kata Sandi Baru</span>
-                  )}
-                </button>
-
-                <div className="text-center pt-2">
+                </form>
+              ) : (
+                <div className="text-center pt-1">
                   <button
                     type="button"
                     onClick={() => {
@@ -605,13 +652,14 @@ export default function LupaSandiPage() {
                       setErrorMessage(null);
                       setInfoMessage(null);
                       setDeliveredVia(null);
+                      setShowManualOtpForm(false);
                     }}
                     className="text-xs text-[#575e5b] hover:text-[#1a3a34] underline"
                   >
-                    Ganti email/nomor atau kirim ulang tautan/kode
+                    Belum menerima email? Ganti email atau kirim ulang tautan
                   </button>
                 </div>
-              </form>
+              )}
             </div>
           )}
 
