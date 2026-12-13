@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getRequestSession, getSupabaseServerClient } from "@/lib/supabaseAdmin";
 import { isTicketOwnedByMitra } from "@/lib/mitra";
+import { CURATED_PARTNERS_SEED } from "@/lib/curatedCatalog";
 
 const ALLOWED_STATUS = ["Selesai (Sudah Digunakan)"];
 
@@ -63,9 +64,23 @@ export async function PATCH(req: NextRequest) {
             .map((d: any) => String(d.id))
         );
       }
+      const seedMatch = CURATED_PARTNERS_SEED.find(
+        (p) => p.code.toUpperCase() === mitraCode.toUpperCase()
+      );
+      let resolvedOwner = seedMatch?.owner || "";
+      if (!resolvedOwner) {
+        const { data: partnerRow } = await supabaseServer
+          .from("partners")
+          .select("owner")
+          .ilike("code", mitraCode)
+          .maybeSingle();
+        if (partnerRow?.owner) resolvedOwner = String(partnerRow.owner);
+      }
+
       const owns = isTicketOwnedByMitra({
         mitraCode,
-        mitraName: String(session.name || ""),
+        mitraName: String(session.name || seedMatch?.businessName || ""),
+        mitraOwner: resolvedOwner,
         destId: ticket.destination_id ? String(ticket.destination_id) : undefined,
         destName: ticket.destination_name,
         organizerName: ticket.organizer_name,
