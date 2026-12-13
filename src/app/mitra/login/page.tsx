@@ -150,7 +150,7 @@ export default function MitraLoginPage() {
                   Kata Sandi
                 </label>
                 <Link
-                  href="/lupa-sandi"
+                  href="/lupa-sandi?role=mitra"
                   className="text-[11px] text-[#b8653a] hover:underline font-medium"
                 >
                   Lupa Kata Sandi?

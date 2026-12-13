@@ -267,14 +267,25 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     "bukit-tarabunga": "bukit-holbung",
   };
   const resolvedDestId = curatedAliasMap[destId] || destId;
+  const isKnownStaticDest = Boolean(destinationsData[resolvedDestId]);
 
   const [currentDest, setCurrentDest] = useState(
     destinationsData[resolvedDestId] || destinationsData["bukit-holbung"]
   );
+  const [isNotFound, setIsNotFound] = useState(false);
+  const [isLookupPending, setIsLookupPending] = useState(!isKnownStaticDest);
 
   useEffect(() => {
     if (resolvedDestId && destinationsData[resolvedDestId]) {
       setCurrentDest(destinationsData[resolvedDestId]);
+      setIsNotFound(false);
+      setIsLookupPending(false);
+    } else if (!isSupabaseConfigured || !supabase) {
+      setIsNotFound(true);
+      setIsLookupPending(false);
+    } else {
+      setIsNotFound(false);
+      setIsLookupPending(true);
     }
   }, [resolvedDestId]);
 
@@ -374,6 +385,8 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         .single()
         .then(({ data, error }) => {
           if (!error && data) {
+            setIsNotFound(false);
+            setIsLookupPending(false);
             const curated = CURATED_BY_ID[data.id];
             const dbIsPlaceholder =
               !data.image || String(data.image).includes("needs-verification");
@@ -413,6 +426,11 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
               source: curated?.source || prev.source,
               status: (data.status as "Aktif" | "Nonaktif") || prev.status || "Aktif",
             }));
+          } else {
+            setIsLookupPending(false);
+            if (!isKnownStaticDest) {
+              setIsNotFound(true);
+            }
           }
         });
     }
@@ -457,7 +475,19 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
       );
       setReviews(defaultSeed);
 
-      // Load persisted reviews per destination (local + Supabase)
+      // Load persisted liked review map + reviews (local + Supabase)
+      try {
+        const storedLikes = localStorage.getItem(`sindar_liked_reviews_${resolvedDestId}`);
+        if (storedLikes) {
+          const parsedLikes = JSON.parse(storedLikes);
+          if (parsedLikes && typeof parsedLikes === "object") {
+            setLikedReviews(parsedLikes);
+          }
+        }
+      } catch {
+        // Ignore liked map parse error
+      }
+
       let localReviews: any[] = [];
       try {
         const stored = localStorage.getItem(`sindar_reviews_${resolvedDestId}`);
@@ -717,11 +747,47 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   };
 
   const handleLike = (id: string) => {
-    const isLiked = likedReviews[id];
-    setLikedReviews({ ...likedReviews, [id]: !isLiked });
-    setReviews((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, likes: r.likes + (isLiked ? -1 : 1) } : r))
-    );
+    const isLiked = Boolean(likedReviews[id]);
+    const nextLiked = { ...likedReviews, [id]: !isLiked };
+    setLikedReviews(nextLiked);
+
+    setReviews((prev) => {
+      const nextReviews = prev.map((r) =>
+        r.id === id ? { ...r, likes: Math.max(0, r.likes + (isLiked ? -1 : 1)) } : r
+      );
+      if (typeof window !== "undefined") {
+        try {
+          localStorage.setItem(
+            `sindar_liked_reviews_${resolvedDestId}`,
+            JSON.stringify(nextLiked)
+          );
+          localStorage.setItem(
+            `sindar_reviews_${resolvedDestId}`,
+            JSON.stringify(nextReviews)
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return nextReviews;
+    });
+
+    if (isSupabaseConfigured && supabase && !isLiked) {
+      Promise.resolve(
+        supabase.from("reviews").insert({
+          destination_id: null,
+          author_name: "Ulasan SINDAR TOBA",
+          rating: 5,
+          date: new Date().toISOString().split("T")[0],
+          comment: JSON.stringify({
+            __review_like__: true,
+            destinationId: resolvedDestId,
+            reviewId: id,
+            delta: 1,
+          }),
+        })
+      ).catch(() => {});
+    }
   };
 
   const photos: string[] = useMemo(() => {
@@ -752,6 +818,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         manager: currentDest.manager || "Mitra Lokal Danau Toba",
         phone: resolvedPhone,
         defaultHours: currentDest.hours,
+        mitraCode: destMeta.mitraCode || currentDest.mitraCode,
       }),
     [
       partnerCatalog,
@@ -764,6 +831,8 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
       currentDest.manager,
       resolvedPhone,
       currentDest.hours,
+      destMeta.mitraCode,
+      currentDest.mitraCode,
     ]
   );
 
@@ -812,6 +881,65 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
 
     setIsPaymentModalOpen(true);
   };
+
+  if (isLookupPending) {
+    return (
+      <div className="flex flex-col min-h-screen bg-[#faf8f5]">
+        <Navbar />
+        <main className="flex-grow flex items-center justify-center px-4 py-20">
+          <div className="text-center space-y-3">
+            <div className="w-10 h-10 rounded-full border-2 border-[#c29d59] border-t-[#1a3a34] animate-spin mx-auto" />
+            <p className="text-sm font-medium text-[#575e5b]">
+              Memuat profil destinasi &amp; katalog mitra...
+            </p>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
+
+  if (isNotFound) {
+    return (
+      <div className="flex flex-col min-h-screen bg-[#faf8f5]">
+        <Navbar />
+        <main className="flex-grow flex items-center justify-center px-4 py-20">
+          <div className="max-w-md w-full bg-white border border-[#e8e2d9] rounded-3xl p-8 text-center shadow-lg space-y-4">
+            <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-700 mx-auto flex items-center justify-center">
+              <AlertCircle className="w-7 h-7" />
+            </div>
+            <div>
+              <span className="font-cinzel text-[11px] font-bold text-[#c29d59] uppercase tracking-wider block mb-1">
+                Katalog SINDAR TOBA
+              </span>
+              <h1 className="font-newsreader text-2xl font-bold text-[#1a3a34]">
+                Destinasi atau Mitra Tidak Ditemukan
+              </h1>
+              <p className="text-xs text-[#575e5b] mt-2 leading-relaxed">
+                Maaf, halaman dengan ID <span className="font-mono font-semibold text-[#1a3a34]">{destId}</span> belum terdaftar atau telah dihapus oleh pengelola.
+              </p>
+            </div>
+            <div className="pt-2 flex flex-col sm:flex-row gap-2.5 justify-center">
+              <Link
+                href="/jelajahi"
+                className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-xs font-bold uppercase tracking-wider inline-flex items-center justify-center gap-2"
+              >
+                <span>Jelajahi 50+ Direktori Resmi</span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#c29d59]" />
+              </Link>
+              <Link
+                href="/"
+                className="px-5 py-2.5 rounded-full border border-[#e8e2d9] text-[#1a3a34] text-xs font-semibold hover:bg-[#faf8f5]"
+              >
+                Beranda
+              </Link>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">

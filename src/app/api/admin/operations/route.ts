@@ -139,6 +139,33 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: true });
     }
 
+    if (op === "referral_withdrawal_status") {
+      const { withdrawId, status } = body;
+      if (!withdrawId || !status) {
+        return NextResponse.json(
+          { ok: false, error: "withdrawId dan status wajib diisi." },
+          { status: 400 }
+        );
+      }
+
+      const { error } = await supabaseServer.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __referral_withdraw_status__: true,
+          withdrawId,
+          status,
+          updatedAt: new Date().toISOString(),
+        }),
+      });
+      if (error) {
+        return NextResponse.json({ ok: false, error: error.message }, { status: 400 });
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     if (op === "expense_add") {
       const exp = body.expense;
       if (!exp?.id || !exp?.description) {

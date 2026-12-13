@@ -529,6 +529,56 @@ export async function verifyMitraLogin(input: {
   return { ok: true, mitra: profile };
 }
 
+export async function resetMitraPassword(input: {
+  identifier: string;
+  newPassword: string;
+}): Promise<{ ok: boolean; error?: string }> {
+  const cleanId = input.identifier.trim().toLowerCase();
+  const normPhone = normalizePhone(input.identifier);
+  if (input.newPassword.length < 8) {
+    return { ok: false, error: "Kata sandi baru minimal 8 karakter." };
+  }
+
+  const digest = await hashPassword(input.newPassword);
+  const stored = getStoredPartners();
+  const baseList = stored.length > 0 ? stored : DEFAULT_ADMIN_PARTNERS;
+
+  let matchedAny = false;
+  const updated = baseList.map((p) => {
+    const emailMatch = p.email && p.email.trim().toLowerCase() === cleanId;
+    const phoneMatch =
+      normPhone.length >= 8 &&
+      Boolean(p.phone) &&
+      String(p.phone)
+        .split(/[\/,]/)
+        .some((part) => normalizePhone(part) === normPhone);
+    const codeMatch = p.code.toUpperCase() === cleanId.toUpperCase();
+    if (emailMatch || phoneMatch || codeMatch) {
+      matchedAny = true;
+      return { ...p, passwordDigest: digest };
+    }
+    return p;
+  });
+
+  if (!matchedAny) {
+    return {
+      ok: false,
+      error: "Akun mitra tidak ditemukan pada direktori. Periksa email, WhatsApp, atau kode mitra Anda.",
+    };
+  }
+
+  if (typeof window !== "undefined") {
+    try {
+      localStorage.setItem(PARTNERS_STORAGE_KEY, JSON.stringify(updated));
+      window.dispatchEvent(new Event("sindar_mitra_changed"));
+    } catch (err) {
+      console.error("Failed updating local mitra password:", err);
+    }
+  }
+
+  return { ok: true };
+}
+
 export async function recordMitraWithdrawalWithSync(input: {
   mitraCode: string;
   mitraName: string;

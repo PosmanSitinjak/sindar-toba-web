@@ -30,10 +30,10 @@ export default function PendaftaranMitraPage() {
     code: string;
     email: string;
   } | null>(null);
-  const [agreePact, setAgreePact] = useState(true);
+  const [agreePact, setAgreePact] = useState(false);
   const [formData, setFormData] = useState({
     businessName: "",
-    category: "Homestay & Penginapan",
+    category: "Homestay & Penginapan Tradisional",
     ownerName: "",
     phone: "",
     email: "",

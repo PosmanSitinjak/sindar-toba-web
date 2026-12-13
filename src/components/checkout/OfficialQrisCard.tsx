@@ -8,6 +8,8 @@ import QRCode from "qrcode";
 interface OfficialQrisCardProps {
   amount: number;
   bookingCode: string;
+  customQrisImage?: string | null;
+  merchantName?: string;
   onDownloaded?: () => void;
 }
 
@@ -18,6 +20,8 @@ const OFFICIAL_NMID = "ID1026553447081";
 export default function OfficialQrisCard({
   amount,
   bookingCode,
+  customQrisImage,
+  merchantName,
   onDownloaded,
 }: OfficialQrisCardProps) {
   const [copiedNominal, setCopiedNominal] = useState(false);
@@ -25,8 +29,17 @@ export default function OfficialQrisCard({
   const [standeeDataUrl, setStandeeDataUrl] = useState<string>("");
   const [isGenerating, setIsGenerating] = useState(true);
 
+  const isCustomMitraQris = Boolean(customQrisImage && customQrisImage.trim());
+  const effectiveMerchantName =
+    isCustomMitraQris && merchantName ? merchantName : OFFICIAL_MERCHANT_NAME;
+
   useEffect(() => {
     let active = true;
+    if (isCustomMitraQris && customQrisImage) {
+      setStandeeDataUrl(customQrisImage);
+      setIsGenerating(false);
+      return;
+    }
     setIsGenerating(true);
 
     const buildStandeeWithDynamicQr = async () => {
@@ -117,7 +130,7 @@ export default function OfficialQrisCard({
     return () => {
       active = false;
     };
-  }, [amount]);
+  }, [amount, isCustomMitraQris, customQrisImage]);
 
   const handleCopyNominal = () => {
     if (typeof navigator !== "undefined" && navigator.clipboard) {
@@ -155,7 +168,11 @@ export default function OfficialQrisCard({
             ) : (
               <img
                 src={standeeDataUrl}
-                alt={`${OFFICIAL_MERCHANT_NAME} — NMID ${OFFICIAL_NMID}`}
+                alt={
+                  isCustomMitraQris
+                    ? `QRIS Mitra ${effectiveMerchantName}`
+                    : `${OFFICIAL_MERCHANT_NAME} — NMID ${OFFICIAL_NMID}`
+                }
                 className="w-full h-auto object-contain mx-auto max-h-[360px]"
               />
             )}
@@ -170,9 +187,11 @@ export default function OfficialQrisCard({
 
         {/* Verified Merchant Strip */}
         <div className="px-4 pb-2 text-[10.5px] text-stone-600 flex items-center justify-center gap-2 font-mono">
-          <span className="font-semibold text-[#1a3a34]">{OFFICIAL_MERCHANT_NAME}</span>
+          <span className="font-semibold text-[#1a3a34]">{effectiveMerchantName}</span>
           <span>•</span>
-          <span>NMID: {OFFICIAL_NMID}</span>
+          <span>
+            {isCustomMitraQris ? "QRIS Langsung Mitra" : `NMID: ${OFFICIAL_NMID}`}
+          </span>
         </div>
 
         {/* Nominal Transfer Box */}
@@ -223,7 +242,7 @@ export default function OfficialQrisCard({
       <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-900 text-[11px] leading-relaxed flex items-start gap-2">
         <ShieldCheck className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
         <div>
-          <strong>Cara Bayar:</strong> Buka m-banking / e-wallet (BCA, Livin&apos;, BRImo, Bank Sumut, GoPay, DANA, OVO, ShopeePay), pilih <strong>Scan QRIS</strong>. Penerima <strong>{OFFICIAL_MERCHANT_NAME}</strong> dan nominal <strong>Rp {amount.toLocaleString("id-ID")}</strong> otomatis terisi, lalu unggah screenshot bukti bayar di bawah.
+          <strong>Cara Bayar:</strong> Buka m-banking / e-wallet (BCA, Livin&apos;, BRImo, Bank Sumut, GoPay, DANA, OVO, ShopeePay), pilih <strong>Scan QRIS</strong>. Penerima <strong>{effectiveMerchantName}</strong> {isCustomMitraQris ? "tampil saat scan, lalu masukkan nominal tepat" : "dan nominal"} <strong>Rp {amount.toLocaleString("id-ID")}</strong>{isCustomMitraQris ? "" : " otomatis terisi"}, lalu unggah screenshot bukti bayar di bawah.
         </div>
       </div>
 

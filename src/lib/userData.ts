@@ -377,6 +377,8 @@ export async function recordReferralWithdrawalWithSync(input: {
           id: entry.id,
           userKey,
           method: entry.method,
+          accountNumber: entry.accountNumber,
+          accountName: entry.accountName,
           amount: entry.amount,
           status: entry.status,
           createdAt: entry.createdAt,
@@ -406,18 +408,23 @@ export async function fetchReferralWithdrawalsWithSync(): Promise<ReferralWithdr
 
     if (error || !Array.isArray(data)) return local;
 
+    const latestStatusById = new Map<string, string>();
     const remote: ReferralWithdrawalEntry[] = [];
     for (const row of data) {
       if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
       try {
         const parsed = JSON.parse(row.comment);
-        if (parsed?.__referral_withdraw__ && parsed.userKey === userKey && parsed.id) {
+        if (parsed?.__referral_withdraw_status__ && parsed.withdrawId && parsed.status) {
+          if (!latestStatusById.has(parsed.withdrawId)) {
+            latestStatusById.set(parsed.withdrawId, parsed.status);
+          }
+        } else if (parsed?.__referral_withdraw__ && parsed.userKey === userKey && parsed.id) {
           remote.push({
             id: String(parsed.id),
             userKey,
             method: parsed.method || "Bank/E-Wallet",
-            accountNumber: "-",
-            accountName: "-",
+            accountNumber: parsed.accountNumber || "-",
+            accountName: parsed.accountName || "-",
             amount: Number(parsed.amount) || 0,
             status: parsed.status || "Diproses (1x24 Jam)",
             createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
@@ -430,7 +437,10 @@ export async function fetchReferralWithdrawalsWithSync(): Promise<ReferralWithdr
 
     const byId = new Map<string, ReferralWithdrawalEntry>();
     [...local, ...remote].forEach((item) => {
-      if (!byId.has(item.id)) byId.set(item.id, item);
+      if (!byId.has(item.id)) {
+        const override = latestStatusById.get(item.id);
+        byId.set(item.id, override ? { ...item, status: override } : item);
+      }
     });
     const merged = Array.from(byId.values()).sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
@@ -439,6 +449,109 @@ export async function fetchReferralWithdrawalsWithSync(): Promise<ReferralWithdr
     return merged;
   } catch {
     return local;
+  }
+}
+
+export async function fetchAllReferralWithdrawalsWithSync(): Promise<ReferralWithdrawalEntry[]> {
+  const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
+  if (!isSupabaseConfigured || !supabase) return local;
+
+  try {
+    const { data, error } = await supabase
+      .from("reviews")
+      .select("comment, created_at")
+      .is("destination_id", null)
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    if (error || !Array.isArray(data)) return local;
+
+    const latestStatusById = new Map<string, string>();
+    const remote: ReferralWithdrawalEntry[] = [];
+    for (const row of data) {
+      if (typeof row.comment !== "string" || !row.comment.startsWith("{")) continue;
+      try {
+        const parsed = JSON.parse(row.comment);
+        if (parsed?.__referral_withdraw_status__ && parsed.withdrawId && parsed.status) {
+          if (!latestStatusById.has(parsed.withdrawId)) {
+            latestStatusById.set(parsed.withdrawId, parsed.status);
+          }
+        } else if (parsed?.__referral_withdraw__ && parsed.id) {
+          remote.push({
+            id: String(parsed.id),
+            userKey: parsed.userKey || "-",
+            method: parsed.method || "Bank/E-Wallet",
+            accountNumber: parsed.accountNumber || "-",
+            accountName: parsed.accountName || "-",
+            amount: Number(parsed.amount) || 0,
+            status: parsed.status || "Diproses (1x24 Jam)",
+            createdAt: parsed.createdAt || row.created_at || new Date().toISOString(),
+          });
+        }
+      } catch {
+        // Ignore malformed JSON
+      }
+    }
+
+    const byId = new Map<string, ReferralWithdrawalEntry>();
+    [...remote, ...local].forEach((item) => {
+      if (!byId.has(item.id)) {
+        const override = latestStatusById.get(item.id);
+        byId.set(item.id, override ? { ...item, status: override } : item);
+      }
+    });
+    return Array.from(byId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  } catch {
+    return local;
+  }
+}
+
+export async function updateReferralWithdrawalStatusWithSync(
+  withdrawId: string,
+  status: "Sudah Ditransfer" | "Ditolak"
+): Promise<void> {
+  if (typeof window !== "undefined") {
+    const local = readLocalArray<ReferralWithdrawalEntry>(REFERRAL_WITHDRAWALS_KEY);
+    writeLocalArray(
+      REFERRAL_WITHDRAWALS_KEY,
+      local.map((w) => (w.id === withdrawId ? { ...w, status } : w))
+    );
+
+    try {
+      const res = await fetch("/api/admin/operations", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          op: "referral_withdrawal_status",
+          withdrawId,
+          status,
+        }),
+      });
+      if (res.ok) return;
+    } catch {
+      // Fallback below
+    }
+  }
+
+  if (isSupabaseConfigured && supabase) {
+    try {
+      await supabase.from("reviews").insert({
+        destination_id: null,
+        author_name: "Admin SINDAR TOBA",
+        rating: 5,
+        date: new Date().toISOString().split("T")[0],
+        comment: JSON.stringify({
+          __referral_withdraw_status__: true,
+          withdrawId,
+          status,
+          updatedAt: new Date().toISOString(),
+        }),
+      });
+    } catch (err) {
+      console.error("Supabase referral withdrawal status update error:", err);
+    }
   }
 }
 

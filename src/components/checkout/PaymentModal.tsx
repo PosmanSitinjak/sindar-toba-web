@@ -31,6 +31,7 @@ import {
 import OfficialQrisCard from "./OfficialQrisCard";
 import { generateQrDataUrl } from "@/lib/qris";
 import { SITE_CONFIG, evaluatePromoCode } from "@/lib/config";
+import { fetchMitraProfileOverridesWithSync } from "@/lib/mitra";
 import {
   ACQUISITION_CHANNELS,
   AcquisitionChannel,
@@ -64,6 +65,7 @@ export interface CheckoutItem {
   location: string;
   organizerName: string;
   organizerPhone: string;
+  mitraCode?: string;
 }
 
 interface PaymentModalProps {
@@ -142,6 +144,10 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     message: string;
   } | null>(null);
 
+  // Mitra custom QRIS support (uploaded from Mitra Dashboard)
+  const [mitraQrisUrl, setMitraQrisUrl] = useState<string | null>(null);
+  const [selectedQrisSource, setSelectedQrisSource] = useState<"platform" | "mitra">("platform");
+
   // Post-transaction quick feedback states
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
   const [fbRating, setFbRating] = useState(5);
@@ -185,6 +191,8 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
     setFbComment("");
     setFbRecommend(true);
     setFbSubmitted(false);
+    setSelectedQrisSource("platform");
+    setMitraQrisUrl(null);
 
     if (typeof window !== "undefined") {
       const role = localStorage.getItem("sindar_role");
@@ -196,8 +204,22 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
       setCustomerEmail(email);
       setCustomerPhone(phone === "-" ? "" : phone);
       setAcquisitionChannel(captureAcquisitionChannelFromUrl());
+
+      if (item.mitraCode) {
+        const localQris = localStorage.getItem(`sindar_mitra_qris_${item.mitraCode}`);
+        if (localQris) {
+          setMitraQrisUrl(localQris);
+        }
+        fetchMitraProfileOverridesWithSync(item.mitraCode)
+          .then((ovr) => {
+            if (ovr?.qrisImage) {
+              setMitraQrisUrl(ovr.qrisImage);
+            }
+          })
+          .catch(() => {});
+      }
     }
-  }, [isOpen]);
+  }, [isOpen, item.mitraCode]);
 
   // Detect repeat buyer status from localStorage & Supabase
   useEffect(() => {
@@ -368,7 +390,10 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
   }) => {
     const nowIso = new Date().toISOString();
     const ticketId = `TKT-${Date.now().toString().slice(-6)}`;
-    const channelLabel = "QRIS Resmi SINDAR TOBA";
+    const channelLabel =
+      selectedQrisSource === "mitra" && mitraQrisUrl
+        ? `QRIS Mitra (${item.organizerName})`
+        : "QRIS Resmi SINDAR TOBA";
     const identifier = customerEmail.trim() || customerPhone.trim() || customerName.trim();
     const customerCode = generateCustomerCode(identifier);
 
@@ -579,7 +604,10 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           orderId: newBookingCode,
+          grossAmount: item.totalAmount,
           amount: Math.max(1000, discountedSubtotal),
+          promoCode: appliedPromoCode || undefined,
+          isRepeatBuyer,
           itemTitle: item.title,
           quantity: item.visitorsCount,
           customerName: customerName.trim(),
@@ -1084,7 +1112,44 @@ export default function PaymentModal({ isOpen, onClose, item }: PaymentModalProp
               <span className="font-mono font-bold text-[#b8653a]">{bookingCode}</span>
             </div>
 
-            <OfficialQrisCard amount={finalAmount} bookingCode={bookingCode} />
+            {mitraQrisUrl && (
+              <div className="p-2 rounded-2xl bg-white border border-[#e8e2d9] space-y-1.5">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#575e5b] block px-1">
+                  Pilih QRIS Pembayaran:
+                </span>
+                <div className="grid grid-cols-2 gap-1.5 text-[11px] font-semibold">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedQrisSource("platform")}
+                    className={`py-2 px-2.5 rounded-xl border transition-all ${
+                      selectedQrisSource === "platform"
+                        ? "bg-[#1a3a34] text-white border-[#1a3a34]"
+                        : "bg-[#faf8f5] text-[#575e5b] border-[#e8e2d9]"
+                    }`}
+                  >
+                    QRIS Escrow SINDAR TOBA
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedQrisSource("mitra")}
+                    className={`py-2 px-2.5 rounded-xl border truncate transition-all ${
+                      selectedQrisSource === "mitra"
+                        ? "bg-[#1a3a34] text-[#c29d59] border-[#1a3a34]"
+                        : "bg-[#faf8f5] text-[#575e5b] border-[#e8e2d9]"
+                    }`}
+                  >
+                    QRIS Mitra ({item.organizerName})
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <OfficialQrisCard
+              amount={finalAmount}
+              bookingCode={bookingCode}
+              customQrisImage={selectedQrisSource === "mitra" ? mitraQrisUrl : null}
+              merchantName={selectedQrisSource === "mitra" ? item.organizerName : undefined}
+            />
 
             {/* Upload Bukti Bayar & Referensi Pengirim */}
             <div className="p-4 rounded-3xl bg-white border border-[#e8e2d9] shadow-sm space-y-3.5">

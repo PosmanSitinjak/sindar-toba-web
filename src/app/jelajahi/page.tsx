@@ -163,6 +163,7 @@ export default function JelajahiPage() {
     .sort((a, b) => {
       if (sortBy === "rating") return (b.rating || 0) - (a.rating || 0);
       if (sortBy === "price-asc") return parsePriceNumber(a.price) - parsePriceNumber(b.price);
+      if (sortBy === "price-desc") return parsePriceNumber(b.price) - parsePriceNumber(a.price);
       return (b.reviews || 0) - (a.reviews || 0);
     });
 
@@ -227,6 +228,7 @@ export default function JelajahiPage() {
                 <option value="popular">Paling Populer</option>
                 <option value="rating">Rating Tertinggi</option>
                 <option value="price-asc">Harga Terendah</option>
+                <option value="price-desc">Harga Tertinggi</option>
               </select>
             </div>
           </div>

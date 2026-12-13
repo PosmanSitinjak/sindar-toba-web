@@ -819,8 +819,8 @@ export default function CalderaMapModal({
                           </p>
                         </div>
 
-                        <div className="pt-3 border-t border-white/10 flex items-center justify-between gap-2">
-                          <span className="text-[11px] font-semibold text-[#c29d59] truncate">
+                        <div className="pt-3 border-t border-white/10 flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold text-[#c29d59] leading-snug">
                             {site.ticketPrice}
                           </span>
 

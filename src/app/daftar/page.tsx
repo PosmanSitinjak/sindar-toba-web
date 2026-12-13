@@ -16,7 +16,7 @@ export default function DaftarPage() {
     phone: "",
     password: "",
     referralCode: "",
-    agreeTerms: true,
+    agreeTerms: false,
   });
   const [referralValid, setReferralValid] = useState(false);
   const [redirectPath, setRedirectPath] = useState<string | null>(null);
@@ -50,6 +50,10 @@ export default function DaftarPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    if (!formData.agreeTerms) {
+      setErrorMessage("Mohon centang persetujuan Syarat & Ketentuan Layanan terlebih dahulu.");
+      return;
+    }
     setIsSubmitting(true);
 
     const trimmedName = formData.name.trim();

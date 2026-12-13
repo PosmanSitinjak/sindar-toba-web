@@ -95,6 +95,11 @@ import {
 } from "@/lib/mitra";
 import { openPrintableReceipt } from "@/lib/receipt";
 import { generateQrDataUrl } from "@/lib/qris";
+import {
+  ReferralWithdrawalEntry,
+  fetchAllReferralWithdrawalsWithSync,
+  updateReferralWithdrawalStatusWithSync,
+} from "@/lib/userData";
 
 export default function SuperadminDashboardPage() {
   const router = useRouter();
@@ -499,6 +504,7 @@ export default function SuperadminDashboardPage() {
   const [feedbacks, setFeedbacks] = useState<CustomerFeedback[]>([]);
   const [isLoadingFeedbacks, setIsLoadingFeedbacks] = useState(false);
   const [withdrawals, setWithdrawals] = useState<MitraWithdrawalRecord[]>([]);
+  const [referralWithdrawals, setReferralWithdrawals] = useState<ReferralWithdrawalEntry[]>([]);
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([]);
   const [expDate, setExpDate] = useState(
     () => new Date().toISOString().split("T")[0]
@@ -524,6 +530,7 @@ export default function SuperadminDashboardPage() {
     fetchAllExpensesWithSync().then((list) => setExpenses(list));
     fetchAllPartnersWithSync().then((list) => setPartners(list));
     fetchAllWithdrawalsWithSync().then((list) => setWithdrawals(list));
+    fetchAllReferralWithdrawalsWithSync().then((list) => setReferralWithdrawals(list));
     fetchAdminActivitiesWithSync().then((list) => setAdminActivities(list));
     fetchWeatherAlertWithSync().then((w) => {
       setWeatherAlertActive(w.active);
@@ -732,6 +739,22 @@ export default function SuperadminDashboardPage() {
       newStatus === "Sudah Ditransfer"
         ? `Pencairan ${w.id} (${w.mitraName}) ditandai Sudah Ditransfer.`
         : `Pengajuan ${w.id} ditolak dan saldo dikembalikan ke mitra.`
+    );
+  };
+
+  const handleUpdateReferralWithdrawalStatus = async (
+    rw: ReferralWithdrawalEntry,
+    newStatus: "Sudah Ditransfer" | "Ditolak"
+  ) => {
+    setReferralWithdrawals((prev) =>
+      prev.map((item) => (item.id === rw.id ? { ...item, status: newStatus } : item))
+    );
+    await updateReferralWithdrawalStatusWithSync(rw.id, newStatus);
+    recordAudit(`Pencairan Referral: ${newStatus}`, `${rw.id} (${rw.accountName})`);
+    showToast(
+      newStatus === "Sudah Ditransfer"
+        ? `Pencairan komisi referral ${rw.id} ditandai Sudah Ditransfer.`
+        : `Pengajuan pencairan komisi referral ${rw.id} ditolak.`
     );
   };
 
@@ -1821,7 +1844,11 @@ export default function SuperadminDashboardPage() {
                       {item.businessName}
                     </h4>
                     <p className="text-[11.5px] sm:text-[12px] text-[#575e5b]">
-                      Pemilik: <strong>{item.owner}</strong> • Kab. {item.regency} • {item.category}
+                      Pemilik: <strong>{item.owner}</strong> •{" "}
+                      {String(item.regency || "").toLowerCase().startsWith("kab")
+                        ? item.regency
+                        : `Kab. ${item.regency}`}{" "}
+                      • {item.category}
                     </p>
                   </div>
 
@@ -1940,6 +1967,118 @@ export default function SuperadminDashboardPage() {
                         ) : (
                           <span className={`text-xs font-semibold ${isDone ? "text-emerald-700" : "text-red-700"}`}>
                             {w.status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* Pengajuan Pencairan Komisi Referral Wisatawan */}
+          <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3.5 border-b border-[#e8e2d9] mb-4">
+              <div>
+                <span className="font-cinzel text-[10.5px] font-bold text-[#b8653a] uppercase tracking-wider block mb-0.5">
+                  Program Duta Kaldera Wisatawan
+                </span>
+                <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
+                  Persetujuan Pencairan Komisi Referral ({referralWithdrawals.length})
+                </h3>
+              </div>
+              <span className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-full self-start sm:self-auto">
+                Menunggu Transfer:{" "}
+                {
+                  referralWithdrawals.filter(
+                    (r) =>
+                      !r.status.toLowerCase().includes("transfer") &&
+                      !r.status.toLowerCase().includes("tolak")
+                  ).length
+                }
+              </span>
+            </div>
+
+            {referralWithdrawals.length === 0 ? (
+              <div className="p-6 rounded-2xl bg-[#faf8f5] border border-dashed border-[#e8e2d9] text-center text-xs text-[#575e5b]">
+                Belum ada pengajuan pencairan komisi referral dari wisatawan.
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {referralWithdrawals.map((rw) => {
+                  const isDone = rw.status.toLowerCase().includes("transfer");
+                  const isRejected = rw.status.toLowerCase().includes("tolak");
+                  const isPending = !isDone && !isRejected;
+                  return (
+                    <div
+                      key={rw.id}
+                      className="p-4 rounded-2xl border border-[#e8e2d9] bg-[#faf8f5] flex flex-col md:flex-row md:items-center justify-between gap-3.5"
+                    >
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2 mb-1">
+                          <span className="font-mono text-xs font-bold text-[#1a3a34]">
+                            {rw.id}
+                          </span>
+                          <span
+                            className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
+                              isDone
+                                ? "bg-emerald-100 text-emerald-800"
+                                : isPending
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-red-100 text-red-800"
+                            }`}
+                          >
+                            {rw.status}
+                          </span>
+                          <span className="text-[11px] text-[#575e5b]">
+                            {rw.createdAt.split("T")[0]}
+                          </span>
+                        </div>
+                        <h4 className="font-newsreader text-base sm:text-lg font-semibold text-[#1a3a34]">
+                          {rw.accountName && rw.accountName !== "-"
+                            ? rw.accountName
+                            : `Wisatawan (${rw.userKey})`}
+                        </h4>
+                        <p className="text-[12px] text-[#575e5b]">
+                          Nominal:{" "}
+                          <strong className="text-[#1a3a34]">
+                            Rp {rw.amount.toLocaleString("id-ID")}
+                          </strong>{" "}
+                          • {rw.method} ({rw.accountNumber})
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {isPending ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateReferralWithdrawalStatus(rw, "Sudah Ditransfer")
+                              }
+                              className="px-3.5 py-1.5 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1 shadow-sm transition-colors active:scale-95"
+                            >
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Tandai Sudah Ditransfer</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleUpdateReferralWithdrawalStatus(rw, "Ditolak")
+                              }
+                              className="px-3 py-1.5 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                            >
+                              Tolak
+                            </button>
+                          </>
+                        ) : (
+                          <span
+                            className={`text-xs font-semibold ${
+                              isDone ? "text-emerald-700" : "text-red-700"
+                            }`}
+                          >
+                            {rw.status}
                           </span>
                         )}
                       </div>
@@ -2410,7 +2549,7 @@ export default function SuperadminDashboardPage() {
 
                 <div className="p-4 rounded-2xl bg-[#1a3a34] text-white">
                   <span className="text-[10.5px] font-bold uppercase tracking-wider text-[#c29d59] block">
-                    Laba Kotor &amp; Margin
+                    Laba Bersih &amp; Margin
                   </span>
                   <span className="font-cinzel text-xl font-bold block mt-1">
                     Rp {netProfit.toLocaleString("id-ID")}
@@ -2573,7 +2712,13 @@ export default function SuperadminDashboardPage() {
                   <button
                     type="button"
                     onClick={handleExportFeedbacksCsv}
-                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[11px] font-semibold uppercase tracking-wider"
+                    disabled={feedbacks.length === 0}
+                    title={
+                      feedbacks.length === 0
+                        ? "Belum ada data feedback untuk diunduh"
+                        : "Unduh rekap feedback pelanggan (CSV)"
+                    }
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[#e8e2d9] hover:bg-[#faf8f5] text-[11px] font-semibold uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Download className="w-3.5 h-3.5 text-[#c29d59]" />
                     <span>Unduh Feedback (CSV)</span>

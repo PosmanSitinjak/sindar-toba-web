@@ -90,6 +90,7 @@ export function computePartnerBooking(params: {
   manager: string;
   phone: string;
   defaultHours?: string;
+  mitraCode?: string;
 }): ComputedPartnerBooking {
   const { catalog, state } = params;
   const isMultiMode = catalog.meta.selectionMode === "multi";
@@ -232,6 +233,7 @@ export function computePartnerBooking(params: {
     location: params.location,
     organizerName: params.manager || "Mitra Lokal Danau Toba",
     organizerPhone: params.phone || "6281373517459",
+    mitraCode: params.mitraCode,
   };
 
   return {

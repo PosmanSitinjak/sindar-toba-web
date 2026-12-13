@@ -213,8 +213,9 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
   };
 
   const routeParams = useParams();
-  const rawExpId = (routeParams?.id as string) || params?.id || "edukasi-huta-tinggi-dali";
+  const rawExpId = decodeURIComponent((routeParams?.id as string) || params?.id || "edukasi-huta-tinggi-dali").toLowerCase();
   const expId = expAlias[rawExpId] || rawExpId;
+  const isKnownExp = Boolean(experiencesData[expId]);
   const exp = experiencesData[expId] || experiencesData["edukasi-huta-tinggi-dali"];
 
   const partnerCatalog = useMemo(
@@ -300,6 +301,33 @@ export default function DetailPengalamanPage({ params }: { params: { id: string 
     }
     setIsPaymentModalOpen(true);
   };
+
+  if (!isKnownExp) {
+    return (
+      <div className="flex flex-col min-h-screen bg-[#faf8f5]">
+        <Navbar />
+        <main className="flex-grow flex items-center justify-center px-4 py-20">
+          <div className="max-w-md w-full bg-white border border-[#e8e2d9] rounded-3xl p-8 text-center shadow-lg space-y-4">
+            <h1 className="font-newsreader text-2xl font-bold text-[#1a3a34]">
+              Paket Pengalaman Tidak Ditemukan
+            </h1>
+            <p className="text-xs text-[#575e5b] leading-relaxed">
+              Paket pengalaman dengan ID <span className="font-mono font-semibold text-[#1a3a34]">{rawExpId}</span> belum tersedia di direktori resmi SINDAR TOBA.
+            </p>
+            <div className="pt-2 flex justify-center gap-2.5">
+              <Link
+                href="/pengalaman"
+                className="px-6 py-2.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-xs font-bold uppercase tracking-wider"
+              >
+                Lihat Semua Pengalaman
+              </Link>
+            </div>
+          </div>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col min-h-screen bg-[#faf8f5]">

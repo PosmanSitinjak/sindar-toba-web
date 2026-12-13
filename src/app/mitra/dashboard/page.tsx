@@ -848,12 +848,22 @@ export default function DashboardMitraPage() {
     }
 
     fetchAllFeedbacksWithSync().then((fbs) => {
-      if (fbs.length > 0) {
+      const bizLower = business.name.trim().toLowerCase();
+      const listingTitles = listings.map((l) => l.title.trim().toLowerCase());
+      const relevant = fbs.filter((f) => {
+        const prod = (f.product || "").trim().toLowerCase();
+        if (!prod) return false;
+        if (bizLower && (prod.includes(bizLower) || bizLower.includes(prod))) return true;
+        return listingTitles.some((t) => t && (prod.includes(t) || t.includes(prod)));
+      });
+      if (relevant.length > 0) {
         const avg =
           Math.round(
-            (fbs.reduce((s, f) => s + (f.rating || 0), 0) / fbs.length) * 10
+            (relevant.reduce((s, f) => s + (f.rating || 0), 0) / relevant.length) * 10
           ) / 10;
-        setMitraSatisfaction({ avg, count: fbs.length });
+        setMitraSatisfaction({ avg, count: relevant.length });
+      } else {
+        setMitraSatisfaction({ avg: 0, count: 0 });
       }
     });
   }, [isAuthChecked, business.code, business.name, business.owner, listings]);
