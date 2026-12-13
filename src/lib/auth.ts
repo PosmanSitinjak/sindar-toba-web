@@ -438,25 +438,65 @@ export async function loginTraveler(input: {
 export async function resetTravelerPassword(input: {
   identifier: string;
   newPassword: string;
-}): Promise<{ ok: boolean; error?: string }> {
+  requireRemoteUpdate?: boolean;
+}): Promise<{ ok: boolean; error?: string; resolvedEmail?: string }> {
   const cleanIdentifier = input.identifier.trim();
   if (input.newPassword.length < 8) {
     return { ok: false, error: "Kata sandi baru minimal 8 karakter." };
   }
 
-  // Coba update di Supabase Auth jika session aktif
+  let resolvedEmail = cleanIdentifier.includes("@")
+    ? cleanIdentifier.toLowerCase()
+    : "";
+
+  // Coba update di Supabase Auth jika session aktif (mis. dari tautan recovery)
   if (isSupabaseConfigured && supabase) {
     try {
-      await supabase.auth.updateUser({ password: input.newPassword });
-    } catch (err) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      if (sessionData?.session) {
+        if (!resolvedEmail && sessionData.session.user?.email) {
+          resolvedEmail = sessionData.session.user.email.toLowerCase();
+        }
+        const { error } = await supabase.auth.updateUser({
+          password: input.newPassword,
+        });
+        if (error) {
+          const msg = error.message.toLowerCase();
+          if (msg.includes("different from the old password") || msg.includes("same password")) {
+            return {
+              ok: false,
+              error: "Kata sandi baru harus berbeda dari kata sandi lama Anda.",
+            };
+          }
+          if (input.requireRemoteUpdate) {
+            return {
+              ok: false,
+              error: error.message || "Gagal memperbarui kata sandi di server autentikasi.",
+            };
+          }
+        }
+      } else if (input.requireRemoteUpdate) {
+        return {
+          ok: false,
+          error: "Sesi pemulihan tautan sudah kedaluwarsa. Silakan minta tautan reset sandi baru.",
+        };
+      }
+    } catch (err: any) {
       console.warn("Supabase updateUser error:", err);
+      if (input.requireRemoteUpdate) {
+        return {
+          ok: false,
+          error: err?.message || "Gagal memperbarui kata sandi di Supabase.",
+        };
+      }
     }
   }
 
+  const effectiveId = resolvedEmail || cleanIdentifier;
   const users = getRegisteredUsers();
   const idx = users.findIndex(
     (u) =>
-      u.email.toLowerCase() === cleanIdentifier.toLowerCase() ||
+      (effectiveId && u.email.toLowerCase() === effectiveId.toLowerCase()) ||
       (normalizePhone(cleanIdentifier).length >= 8 &&
         normalizePhone(u.phone) === normalizePhone(cleanIdentifier))
   );
@@ -468,17 +508,17 @@ export async function resetTravelerPassword(input: {
       ...users[idx],
       passwordDigest: digest,
     };
-  } else {
+  } else if (effectiveId) {
     // Daftarkan/sinkronisasikan pengguna agar dapat langsung login dengan kata sandi barunya
     users.push({
-      name: cleanIdentifier.includes("@") ? cleanIdentifier.split("@")[0] : "Wisatawan",
-      email: cleanIdentifier.includes("@") ? cleanIdentifier.toLowerCase() : `${cleanIdentifier}@sindartoba.id`,
-      phone: cleanIdentifier.includes("@") ? "-" : cleanIdentifier,
+      name: effectiveId.includes("@") ? effectiveId.split("@")[0] : "Wisatawan",
+      email: effectiveId.includes("@") ? effectiveId.toLowerCase() : `${effectiveId}@sindartoba.id`,
+      phone: effectiveId.includes("@") ? "-" : effectiveId,
       passwordDigest: digest,
       createdAt: new Date().toISOString(),
     });
   }
 
   saveRegisteredUsers(users);
-  return { ok: true };
+  return { ok: true, resolvedEmail: effectiveId || undefined };
 }

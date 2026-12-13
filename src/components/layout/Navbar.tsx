@@ -51,6 +51,31 @@ export default function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Redirect Supabase PASSWORD_RECOVERY links that land on "/" (or any non-/lupa-sandi route) directly to /lupa-sandi
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const hash = window.location.hash || "";
+    const search = window.location.search || "";
+    const isRecoveryHash =
+      hash.includes("type=recovery") ||
+      (search.includes("type=recovery") && (search.includes("code=") || search.includes("token=")));
+    if (isRecoveryHash && !pathname.startsWith("/lupa-sandi")) {
+      router.replace(`/lupa-sandi${search}${hash}`);
+      return;
+    }
+
+    if (isSupabaseConfigured && supabase && !pathname.startsWith("/lupa-sandi")) {
+      const { data: sub } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "PASSWORD_RECOVERY") {
+          router.replace(`/lupa-sandi${window.location.search}${window.location.hash}`);
+        }
+      });
+      return () => {
+        sub?.subscription?.unsubscribe();
+      };
+    }
+  }, [pathname, router]);
+
   const getInitials = (name: string, fallback: string) =>
     (name || "")
       .split(" ")

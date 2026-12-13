@@ -122,6 +122,24 @@ async function resolveTargetEmail(
         return { email: String(match.email).toLowerCase(), userId: match.id || null, phone: match.phone || normId };
       }
     }
+
+    if (hasServiceRoleKey) {
+      const { data: usersPage } = await supabaseAdmin.auth.admin.listUsers({
+        page: 1,
+        perPage: 1000,
+      });
+      const metaMatch = usersPage?.users?.find((u: any) => {
+        const p = u.user_metadata?.phone || u.phone || "";
+        return p && normalizeIdentifier(String(p)) === normId;
+      });
+      if (metaMatch?.email) {
+        return {
+          email: metaMatch.email.toLowerCase(),
+          userId: metaMatch.id,
+          phone: metaMatch.user_metadata?.phone || metaMatch.phone || normId,
+        };
+      }
+    }
   } catch (err) {
     console.warn("OTP resolveTargetEmail warning:", err);
   }
@@ -303,6 +321,18 @@ export async function POST(req: NextRequest) {
           );
           if (!supaResetErr) {
             deliveredVia = "supabase_email";
+          } else {
+            const errMsg = supaResetErr.message.toLowerCase();
+            if (errMsg.includes("rate limit") || errMsg.includes("security purposes") || supaResetErr.status === 429) {
+              return NextResponse.json(
+                {
+                  ok: false,
+                  error:
+                    "Permintaan reset sandi untuk email ini terlalu sering. Mohon tunggu 60 detik sebelum meminta ulang, atau periksa kotak masuk & folder Spam email Anda.",
+                },
+                { status: 429 }
+              );
+            }
           }
         } catch (err) {
           console.warn("Supabase resetPasswordForEmail skipped:", err);
@@ -370,6 +400,7 @@ export async function POST(req: NextRequest) {
       );
 
       let otpVerified = false;
+      let verifiedAuthUserId: string | null = userId;
 
       // Check 1: Verify against Supabase Auth native email OTP recovery token (user accounts only)
       if (!otpVerified && accountType === "user" && supabaseAdmin && targetEmail) {
@@ -382,6 +413,7 @@ export async function POST(req: NextRequest) {
             });
           if (!verifyErr && verifyData?.user) {
             otpVerified = true;
+            verifiedAuthUserId = verifyData.user.id;
           }
         } catch {
           // Continue to password_resets table verification
@@ -478,11 +510,11 @@ export async function POST(req: NextRequest) {
           }
         } else {
           try {
-            let resolvedUid = userId;
+            let resolvedUid = verifiedAuthUserId;
             if (!resolvedUid && targetEmail) {
               const { data: usersPage } = await supabaseAdmin.auth.admin.listUsers({
                 page: 1,
-                perPage: 200,
+                perPage: 1000,
               });
               const found = usersPage?.users?.find(
                 (u) => (u.email || "").toLowerCase() === targetEmail
@@ -497,6 +529,10 @@ export async function POST(req: NextRequest) {
                 });
               if (updErr) {
                 console.error("Supabase admin updateUserById error:", updErr);
+                return NextResponse.json(
+                  { ok: false, error: updErr.message || "Gagal memperbarui kata sandi akun di server." },
+                  { status: 400 }
+                );
               }
             }
           } catch (err) {

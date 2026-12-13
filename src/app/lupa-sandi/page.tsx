@@ -15,11 +15,13 @@ import {
 } from "lucide-react";
 import { resetTravelerPassword } from "@/lib/auth";
 import { resetMitraPassword } from "@/lib/mitra";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function LupaSandiPage() {
   const [accountType, setAccountType] = useState<"user" | "mitra">("user");
-  const [step, setStep] = useState<"request" | "verify" | "success">("request");
+  const [step, setStep] = useState<"request" | "verify" | "recovery_link" | "success">("request");
   const [identifier, setIdentifier] = useState("");
+  const [recoveryEmail, setRecoveryEmail] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -31,10 +33,92 @@ export default function LupaSandiPage() {
   useEffect(() => {
     if (typeof window === "undefined") return;
     const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+
     const role = (params.get("role") || "").toLowerCase().trim();
     if (role === "mitra") {
       setAccountType("mitra");
     }
+
+    // Tangkap pesan error bila link reset email sudah kedaluwarsa / tidak valid
+    const urlErrorDesc =
+      params.get("error_description") || hashParams.get("error_description");
+    const urlErrorCode = params.get("error_code") || hashParams.get("error_code");
+    if (urlErrorDesc || urlErrorCode) {
+      setErrorMessage(
+        urlErrorCode === "otp_expired" || (urlErrorDesc || "").toLowerCase().includes("expired")
+          ? "Tautan pemulihan kata sandi sudah kedaluwarsa atau pernah digunakan. Silakan minta tautan baru."
+          : decodeURIComponent(urlErrorDesc || "Tautan pemulihan tidak valid. Silakan minta tautan baru.")
+      );
+      window.history.replaceState(null, "", "/lupa-sandi");
+      return;
+    }
+
+    const isRecoveryHash =
+      hashParams.get("type") === "recovery" && Boolean(hashParams.get("access_token"));
+    const pkceCode = params.get("code");
+
+    if (!isSupabaseConfigured || !supabase) return;
+
+    const activateRecoverySession = (email?: string | null) => {
+      setAccountType("user");
+      if (email) {
+        setRecoveryEmail(email);
+        setIdentifier(email);
+      }
+      setErrorMessage(null);
+      setInfoMessage("Tautan pemulihan dari email terverifikasi! Silakan buat kata sandi baru Anda.");
+      setStep("recovery_link");
+    };
+
+    const { data: authSub } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY" || (isRecoveryHash && session?.user)) {
+        activateRecoverySession(session?.user?.email);
+      }
+    });
+
+    if (pkceCode) {
+      supabase.auth
+        .exchangeCodeForSession(pkceCode)
+        .then(({ data, error }) => {
+          if (error) {
+            setErrorMessage(
+              "Tautan pemulihan sudah kedaluwarsa atau tidak valid. Silakan kirim ulang permintaan reset sandi."
+            );
+          } else if (data?.session) {
+            activateRecoverySession(data.session.user?.email);
+          }
+          window.history.replaceState(null, "", "/lupa-sandi");
+        })
+        .catch(() => {});
+    } else if (isRecoveryHash) {
+      const accessToken = hashParams.get("access_token") || "";
+      const refreshToken = hashParams.get("refresh_token") || "";
+      supabase.auth
+        .getSession()
+        .then(async ({ data }) => {
+          if (data?.session?.user) {
+            activateRecoverySession(data.session.user.email);
+            window.history.replaceState(null, "", "/lupa-sandi");
+            return;
+          }
+          if (accessToken && refreshToken) {
+            const { data: setData, error: setErr } = await supabase.auth.setSession({
+              access_token: accessToken,
+              refresh_token: refreshToken,
+            });
+            if (!setErr && setData?.session?.user) {
+              activateRecoverySession(setData.session.user.email);
+              window.history.replaceState(null, "", "/lupa-sandi");
+            }
+          }
+        })
+        .catch(() => {});
+    }
+
+    return () => {
+      authSub?.subscription?.unsubscribe();
+    };
   }, []);
 
   const loginPath = accountType === "mitra" ? "/mitra/login" : "/masuk";
@@ -67,11 +151,17 @@ export default function LupaSandiPage() {
       });
       const data = await res.json();
       if (!res.ok || !data?.ok) {
-        setErrorMessage(data?.error || "Gagal mengirim permintaan OTP.");
+        setErrorMessage(data?.error || "Gagal mengirim permintaan pemulihan sandi.");
         return;
       }
       setDeliveredVia(data.deliveredVia || null);
-      setInfoMessage(data.message || "Kode OTP verifikasi telah diproses di server.");
+      if (data.deliveredVia === "supabase_email") {
+        setInfoMessage(
+          `Tautan Reset Kata Sandi telah dikirim ke email ${data.maskedTarget || cleanId}. Buka kotak masuk atau folder Spam Anda lalu klik tautan di email tersebut (halaman ini akan otomatis membuka form kata sandi baru).`
+        );
+      } else {
+        setInfoMessage(data.message || "Kode OTP verifikasi telah diproses di server.");
+      }
       setStep("verify");
     } catch {
       setErrorMessage("Tidak dapat terhubung ke server OTP. Silakan coba lagi.");
@@ -133,6 +223,45 @@ export default function LupaSandiPage() {
       setStep("success");
     } catch {
       setErrorMessage("Gagal memverifikasi OTP ke server. Silakan coba lagi.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleRecoveryLinkSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    if (newPassword.length < 8) {
+      setErrorMessage("Kata sandi baru minimal 8 karakter.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setErrorMessage("Konfirmasi kata sandi tidak cocok. Harap periksa kembali.");
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await resetTravelerPassword({
+        identifier: recoveryEmail || identifier.trim() || "wisatawan",
+        newPassword,
+        requireRemoteUpdate: true,
+      });
+
+      if (!res.ok) {
+        setErrorMessage(res.error || "Gagal memperbarui kata sandi.");
+        return;
+      }
+
+      if (isSupabaseConfigured && supabase) {
+        await supabase.auth.signOut().catch(() => {});
+      }
+
+      setErrorMessage(null);
+      setInfoMessage(null);
+      setStep("success");
+    } catch {
+      setErrorMessage("Gagal memperbarui kata sandi ke server. Silakan coba lagi.");
     } finally {
       setIsSubmitting(false);
     }
@@ -239,7 +368,7 @@ export default function LupaSandiPage() {
                 <p className="text-[12.5px] sm:text-[13px] text-[#575e5b] mt-2 leading-relaxed">
                   {accountType === "mitra"
                     ? "Masukkan email usaha, nomor WhatsApp, atau kode mitra (MIT-...) terdaftar untuk menerima kode OTP verifikasi."
-                    : "Masukkan alamat email atau nomor WhatsApp terdaftar Anda. Kami akan mengirimkan kode OTP verifikasi untuk mengatur ulang kata sandi."}
+                    : "Masukkan alamat email terdaftar Anda (atau nomor WhatsApp) untuk menerima tautan / kode OTP pemulihan kata sandi."}
                 </p>
               </div>
 
@@ -275,12 +404,12 @@ export default function LupaSandiPage() {
                   {isSubmitting ? (
                     <>
                       <RefreshCw className="w-4 h-4 text-[#c29d59] animate-spin" />
-                      <span>Mengirim Permintaan OTP...</span>
+                      <span>Mengirim Permintaan Pemulihan...</span>
                     </>
                   ) : (
                     <>
                       <KeyRound className="w-4 h-4 text-[#c29d59]" />
-                      <span>Kirim Kode OTP Pemulihan</span>
+                      <span>Kirim Tautan / Kode Pemulihan</span>
                     </>
                   )}
                 </button>
@@ -288,15 +417,94 @@ export default function LupaSandiPage() {
             </div>
           )}
 
-          {/* STEP 2: Verifikasi OTP & Atur Sandi Baru */}
-          {step === "verify" && (
+          {/* STEP 2A: Verifikasi lewat Tautan Email (Recovery Session) */}
+          {step === "recovery_link" && (
             <div>
               <div className="text-center mb-6">
                 <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto mb-2">
                   <CheckCircle2 className="w-5 h-5" />
                 </div>
                 <h2 className="font-newsreader text-2xl font-semibold text-[#1a3a34]">
-                  Verifikasi Kode OTP
+                  Atur Kata Sandi Baru
+                </h2>
+                {recoveryEmail && (
+                  <p className="text-[12px] text-[#575e5b] mt-1">
+                    Akun terverifikasi:{" "}
+                    <strong className="text-[#1a3a34]">{recoveryEmail}</strong>
+                  </p>
+                )}
+              </div>
+
+              <form onSubmit={handleRecoveryLinkSubmit} className="space-y-4">
+                <div>
+                  <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
+                    Kata Sandi Baru
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Minimal 8 karakter"
+                      value={newPassword}
+                      onChange={(e) => {
+                        setNewPassword(e.target.value);
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
+                    Konfirmasi Kata Sandi Baru
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-[#374151] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="password"
+                      required
+                      placeholder="Ulangi kata sandi baru"
+                      value={confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        if (errorMessage) setErrorMessage(null);
+                      }}
+                      className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[13px] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                    />
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-3 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[12px] font-semibold uppercase tracking-wider transition-all shadow-md flex items-center justify-center gap-2 mt-4 active:scale-95 disabled:opacity-60"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <RefreshCw className="w-4 h-4 text-[#c29d59] animate-spin" />
+                      <span>Menyimpan Kata Sandi Baru...</span>
+                    </>
+                  ) : (
+                    <span>Simpan Kata Sandi Baru</span>
+                  )}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* STEP 2B: Verifikasi OTP 6 Digit & Atur Sandi Baru */}
+          {step === "verify" && (
+            <div>
+              <div className="text-center mb-5">
+                <div className="w-10 h-10 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 flex items-center justify-center mx-auto mb-2">
+                  <CheckCircle2 className="w-5 h-5" />
+                </div>
+                <h2 className="font-newsreader text-2xl font-semibold text-[#1a3a34]">
+                  {deliveredVia === "supabase_email"
+                    ? "Cek Email & Klik Tautan Reset"
+                    : "Verifikasi Kode OTP"}
                 </h2>
                 <p className="text-[12px] text-[#575e5b] mt-1">
                   Target pemulihan akun {accountType === "mitra" ? "Mitra" : "Wisatawan"}:{" "}
@@ -304,10 +512,21 @@ export default function LupaSandiPage() {
                 </p>
               </div>
 
+              {deliveredVia === "supabase_email" && (
+                <div className="mb-5 p-3.5 rounded-2xl bg-[#faf8f5] border border-[#c29d59]/50 text-[12px] text-[#1a3a34] leading-relaxed">
+                  <strong className="block mb-1">Cara tercepat:</strong>
+                  Buka email Anda (cek juga folder <em>Spam</em> atau <em>Promosi</em>) dan klik tombol{" "}
+                  <strong>Reset Password</strong> di dalam email. Halaman ini akan otomatis membuka formulir sandi baru tanpa perlu kode OTP.
+                  <span className="block text-[11px] text-[#575e5b] mt-1.5">
+                    (Jika email Anda berisi 6 digit angka OTP, Anda juga bisa memasukkannya di bawah ini.)
+                  </span>
+                </div>
+              )}
+
               <form onSubmit={handleVerifyReset} className="space-y-4">
                 <div>
                   <label className="text-[11.5px] font-bold text-[#1f2937] uppercase tracking-wider block mb-1">
-                    Kode OTP Verifikasi
+                    Kode OTP Verifikasi (6 Digit)
                   </label>
                   <input
                     type="text"
@@ -321,9 +540,6 @@ export default function LupaSandiPage() {
                     }}
                     className="w-full px-4 py-2.5 rounded-xl bg-[#faf8f5] border border-[#e8e2d9] text-[15px] font-mono tracking-widest text-center text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
                   />
-                  <span className="text-[11.5px] text-[#374151] block mt-1.5 text-center">
-                    Masukkan 6 digit kode OTP verifikasi keamanan akun Anda.
-                  </span>
                 </div>
 
                 <div>
@@ -392,7 +608,7 @@ export default function LupaSandiPage() {
                     }}
                     className="text-xs text-[#575e5b] hover:text-[#1a3a34] underline"
                   >
-                    Ganti email/nomor atau kirim ulang kode
+                    Ganti email/nomor atau kirim ulang tautan/kode
                   </button>
                 </div>
               </form>
