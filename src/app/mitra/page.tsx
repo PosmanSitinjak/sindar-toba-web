@@ -183,7 +183,7 @@ export default function MitraPage() {
 
         {/* Direktori & Katalog Usaha Mitra Terkurasi */}
         <section className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16 sm:pb-24">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+          <div className="flex flex-col gap-5 mb-8">
             <div>
               <span className="font-cinzel text-[10.5px] sm:text-[11px] font-semibold text-[#b8653a] tracking-widest uppercase block mb-1">
                 Katalog Langsung Tiap Mitra
@@ -191,12 +191,12 @@ export default function MitraPage() {
               <h2 className="font-newsreader text-2xl sm:text-3xl font-semibold text-[#1a3a34]">
                 Jelajahi Katalog &amp; Pesan Sesuai Jenis Usaha
               </h2>
-              <p className="text-[13px] text-[#575e5b] mt-1">
+              <p className="text-[13px] text-[#575e5b] mt-1 max-w-2xl">
                 Pilih mitra untuk melihat daftar produk UMKM, menu restoran, armada rental mobil/motor, hingga tiket wisata resmi.
               </p>
             </div>
 
-            <div className="flex items-center gap-1.5 bg-[#f2ede5] border border-[#e8e2d9] p-1.5 rounded-full overflow-x-auto no-scrollbar max-w-full">
+            <div className="flex items-center sm:flex-wrap gap-1.5 bg-[#f2ede5] border border-[#e8e2d9] p-1.5 rounded-full sm:rounded-2xl overflow-x-auto no-scrollbar max-w-full self-start">
               {filterTabs.map((tab) => (
                 <button
                   key={tab}
