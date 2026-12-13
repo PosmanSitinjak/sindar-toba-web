@@ -628,21 +628,24 @@ export default function MitraScanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#122a25] text-white flex flex-col justify-between">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#122a25] text-white flex flex-col justify-between">
       {/* Top Header */}
-      <header className="bg-[#1a3a34] px-4 sm:px-6 py-4 border-b border-[#c29d59]/30 sticky top-0 z-40">
-        <div className="max-w-[1280px] mx-auto flex items-center justify-between">
+      <header className="bg-[#1a3a34] px-3 sm:px-6 py-3 sm:py-4 border-b border-[#c29d59]/30 sticky top-0 z-40">
+        <div className="max-w-[1280px] mx-auto flex flex-wrap items-center justify-between gap-2">
           <Link
             href={isAdminScanner ? "/admin/dashboard" : "/mitra/dashboard"}
-            className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-[#c29d59] hover:text-white transition-colors"
+            className="inline-flex items-center gap-1.5 sm:gap-2 text-xs sm:text-sm font-semibold text-[#c29d59] hover:text-white transition-colors min-w-0"
           >
-            <ArrowLeft className="w-4 h-4" />
-            <span>
-              {isAdminScanner ? "Kembali ke Dashboard Admin" : "Kembali ke Dashboard Mitra"}
+            <ArrowLeft className="w-4 h-4 shrink-0" />
+            <span className="truncate">
+              <span className="sm:hidden">Dashboard</span>
+              <span className="hidden sm:inline">
+                {isAdminScanner ? "Kembali ke Dashboard Admin" : "Kembali ke Dashboard Mitra"}
+              </span>
             </span>
           </Link>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 shrink-0">
             <div className="text-right hidden sm:block bg-black/25 px-3 py-1 rounded-xl border border-white/10">
               <span className="text-[9.5px] text-white/60 uppercase tracking-wider block">
                 Petugas Loket Aktif
@@ -652,9 +655,9 @@ export default function MitraScanPage() {
               </span>
             </div>
 
-            <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[10.5px]">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              <span className="font-bold uppercase tracking-wider">Akses Gerbang Sah</span>
+            <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-emerald-950/80 border border-emerald-500/40 text-emerald-300 text-[10px] sm:text-[10.5px]">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+              <span className="font-bold uppercase tracking-wider whitespace-nowrap">Akses Gerbang Sah</span>
             </div>
 
             <button
@@ -670,7 +673,7 @@ export default function MitraScanPage() {
       </header>
 
       {/* Main Scanner Section */}
-      <main className="max-w-2xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6 flex-grow flex flex-col justify-center">
+      <main className="max-w-2xl w-full min-w-0 mx-auto px-4 py-6 sm:py-8 space-y-6 flex-grow flex flex-col justify-center">
         {/* Title & Badge */}
         <div className="text-center space-y-1.5">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-[#c29d59]/40 text-[#c29d59] text-[10.5px] font-bold tracking-widest uppercase mb-0.5">
@@ -731,7 +734,7 @@ export default function MitraScanPage() {
           </div>
 
           {scanHint && (
-            <p className="text-[11px] text-emerald-300 text-center mt-3 bg-emerald-950/60 p-2 rounded-xl border border-emerald-500/40 font-mono">
+            <p className="text-[11px] text-emerald-300 text-center mt-3 bg-emerald-950/60 p-2 rounded-xl border border-emerald-500/40 font-mono break-all">
               {scanHint}
             </p>
           )}
@@ -777,9 +780,9 @@ export default function MitraScanPage() {
         </div>
 
         {/* Manual Quick Validation */}
-        <div className="bg-[#1a3a34] border border-[#e8e2d9]/20 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">
+        <div className="bg-[#1a3a34] border border-[#e8e2d9]/20 rounded-3xl p-4 sm:p-6 shadow-xl space-y-4 min-w-0">
           <div className="flex items-center gap-2 pb-2 border-b border-white/10">
-            <Search className="w-4 h-4 text-[#c29d59]" />
+            <Search className="w-4 h-4 text-[#c29d59] shrink-0" />
             <h3 className="font-cinzel text-xs font-bold uppercase tracking-wider text-white">
               Validasi Manual Kode Booking E-Tiket
             </h3>
@@ -790,14 +793,14 @@ export default function MitraScanPage() {
               e.preventDefault();
               validateTicket(bookingCodeInput);
             }}
-            className="flex flex-col sm:flex-row gap-2.5"
+            className="flex flex-col sm:flex-row gap-2.5 min-w-0"
           >
             <input
               type="text"
               value={bookingCodeInput}
               onChange={(e) => setBookingCodeInput(e.target.value)}
               placeholder="Contoh: ST-2026-HB0491"
-              className="flex-1 px-4 py-3 rounded-xl bg-black/40 border border-white/20 text-white placeholder:text-white/40 text-xs sm:text-sm font-mono uppercase focus:outline-none focus:border-[#c29d59]"
+              className="w-full flex-1 min-w-0 px-4 py-3 rounded-xl bg-black/40 border border-white/20 text-white placeholder:text-white/40 text-xs sm:text-sm font-mono uppercase focus:outline-none focus:border-[#c29d59]"
             />
             <button
               type="submit"
@@ -838,11 +841,11 @@ export default function MitraScanPage() {
                           : "bg-white/10 border-white/20 hover:border-[#c29d59] hover:bg-white/20"
                       }`}
                     >
-                      <div className="truncate pr-2">
+                      <div className="min-w-0 flex-1 pr-2">
                         <span className="font-mono font-bold text-[#c29d59] mr-2">
                           {tkt.bookingCode}
                         </span>
-                        <span className="text-white/90 truncate">{tkt.destination}</span>
+                        <span className="text-white/90 truncate block sm:inline">{tkt.destination}</span>
                       </div>
                       <span
                         className={`text-[9.5px] font-bold px-2 py-0.5 rounded-full shrink-0 ${

@@ -123,6 +123,20 @@ export default function DashboardMitraPage() {
     }, 4500);
   };
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setIsAddModalOpen(false);
+      setEditingListing(null);
+      setIsWithdrawModalOpen(false);
+      setIsProfileModalOpen(false);
+      setIsBankModalOpen(false);
+      setIsQrisModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   // Guard dashboard: wajib masuk sebagai Mitra terlebih dahulu
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -1899,9 +1913,14 @@ export default function DashboardMitraPage() {
       {/* MODAL 4: PROFIL & FOTO PROPERTI                          */}
       {/* ======================================================== */}
       {isProfileModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-lg bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsProfileModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-lg max-h-[90vh] flex flex-col bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30 shrink-0">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
                   Pengaturan Identitas
@@ -1909,6 +1928,8 @@ export default function DashboardMitraPage() {
                 <h3 className="font-newsreader text-xl font-bold">Profil & Foto Usaha Mitra</h3>
               </div>
               <button
+                type="button"
+                aria-label="Tutup modal profil"
                 onClick={() => setIsProfileModalOpen(false)}
                 className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
               >
@@ -1916,7 +1937,7 @@ export default function DashboardMitraPage() {
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfile} className="p-5 sm:p-6 space-y-4">
+            <form onSubmit={handleSaveProfile} className="p-5 sm:p-6 space-y-4 overflow-y-auto flex-1">
               <div className="flex items-center gap-4">
                 <div className="w-16 h-16 rounded-2xl bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] flex items-center justify-center font-cinzel text-xl font-bold shadow-sm shrink-0">
                   {business.name
@@ -2023,6 +2044,13 @@ export default function DashboardMitraPage() {
 
               <div className="pt-2 flex justify-end gap-3 border-t border-[#e8e2d9]">
                 <button
+                  type="button"
+                  onClick={() => setIsProfileModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#e8e2d9] text-xs font-semibold text-[#575e5b] hover:bg-[#faf8f5] transition-colors"
+                >
+                  Batal
+                </button>
+                <button
                   type="submit"
                   disabled={isSavingProfile}
                   className="px-5 py-2 rounded-full bg-[#1a3a34] text-[#c29d59] border border-[#c29d59] text-xs font-bold uppercase tracking-wider disabled:opacity-50"
@@ -2039,9 +2067,14 @@ export default function DashboardMitraPage() {
       {/* MODAL 5: REKENING BANK MITRA                             */}
       {/* ======================================================== */}
       {isBankModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-md bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsBankModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30 shrink-0">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
                   Rekening Mitra Resmi
@@ -2051,6 +2084,8 @@ export default function DashboardMitraPage() {
                 </h3>
               </div>
               <button
+                type="button"
+                aria-label="Tutup modal rekening"
                 onClick={() => setIsBankModalOpen(false)}
                 className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
               >
@@ -2058,7 +2093,7 @@ export default function DashboardMitraPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
               <div className="p-4 rounded-2xl bg-gradient-to-br from-[#1a3a34] to-[#122a25] text-white border border-[#c29d59]/40 shadow-md">
                 <div className="flex justify-between items-start mb-3">
                   <span className="font-cinzel text-xs font-bold text-[#c29d59] tracking-widest uppercase">
@@ -2101,9 +2136,14 @@ export default function DashboardMitraPage() {
       {/* MODAL 6: PENGATURAN BARCODE QRIS USAHA MITRA             */}
       {/* ======================================================== */}
       {isQrisModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
-          <div className="relative w-full max-w-md bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden my-8 animate-in fade-in zoom-in-95 duration-150">
-            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30">
+        <div
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsQrisModalOpen(false);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
+        >
+          <div className="relative w-full max-w-md max-h-[90vh] flex flex-col bg-white rounded-3xl border border-[#e8e2d9] shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+            <div className="bg-[#1a3a34] text-white p-5 flex items-start justify-between border-b border-[#c29d59]/30 shrink-0">
               <div>
                 <span className="text-[10px] uppercase font-bold text-[#c29d59] tracking-wider block mb-1">
                   Kanal Pembayaran Digital
@@ -2111,6 +2151,8 @@ export default function DashboardMitraPage() {
                 <h3 className="font-newsreader text-xl font-bold">Barcode QRIS Usaha Mitra</h3>
               </div>
               <button
+                type="button"
+                aria-label="Tutup modal QRIS"
                 onClick={() => setIsQrisModalOpen(false)}
                 className="p-1.5 rounded-full bg-white/10 hover:bg-white/20 text-white transition-colors"
               >
@@ -2118,14 +2160,14 @@ export default function DashboardMitraPage() {
               </button>
             </div>
 
-            <div className="p-5 space-y-4">
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
               <div className="p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-amber-900 text-xs leading-relaxed">
                 Secara default, platform SINDAR TOBA telah menyediakan <strong>QRIS Standar Nasional (ASPI/BI)</strong> otomatis tanpa biaya langganan payment gateway. Wisatawan dapat langsung scan menggunakan BCA, Mandiri, BRImo, Bank Sumut, GoPay, OVO, atau DANA.
               </div>
 
               {/* Status QRIS Saat Ini */}
               <div className="p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-bold text-[#1a3a34]">Format QRIS Aktif:</span>
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
                     {mitraQrisImage ? "QRIS Kustom Mitra" : "QRIS Nasional SINDAR TOBA"}
@@ -2173,6 +2215,8 @@ export default function DashboardMitraPage() {
                 </label>
                 <PhotoUploadField
                   label="Unggah Foto Barcode QRIS Usaha Anda"
+                  folder="qris"
+                  showPresets={false}
                   value={mitraQrisImage || ""}
                   onChange={async (val) => {
                     setMitraQrisImage(val);
@@ -2187,6 +2231,13 @@ export default function DashboardMitraPage() {
               </div>
 
               <div className="pt-2 flex justify-end gap-2 border-t border-[#e8e2d9]">
+                <button
+                  type="button"
+                  onClick={() => setIsQrisModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#e8e2d9] text-xs font-semibold text-[#575e5b] hover:bg-[#faf8f5] transition-colors"
+                >
+                  Tutup
+                </button>
                 <button
                   type="button"
                   onClick={() => {

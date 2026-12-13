@@ -106,6 +106,7 @@ interface PhotoUploadFieldProps {
   label?: string;
   helperText?: string;
   folder?: string;
+  showPresets?: boolean;
 }
 
 export default function PhotoUploadField({
@@ -114,6 +115,7 @@ export default function PhotoUploadField({
   label = "Foto Utama Layanan / Destinasi",
   helperText,
   folder = "listings",
+  showPresets = true,
 }: PhotoUploadFieldProps) {
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -214,40 +216,42 @@ export default function PhotoUploadField({
       </div>
 
       {/* Quick Preset Gallery */}
-      <div>
-        <span className="text-[10.5px] font-semibold text-[#575e5b] block mb-1.5">
-          Atau pilih cepat dari Galeri Kaldera Toba:
-        </span>
-        <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
-          {PRESET_TOBA_PHOTOS.map((preset) => {
-            const isSelected = value === preset.path;
-            return (
-              <button
-                key={preset.path}
-                type="button"
-                onClick={() => onChange(preset.path)}
-                title={preset.label}
-                className={`relative w-14 h-11 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
-                  isSelected
-                    ? "border-[#1a3a34] ring-2 ring-[#c29d59]/50 scale-105"
-                    : "border-[#e8e2d9] hover:border-[#c29d59] opacity-85 hover:opacity-100"
-                }`}
-              >
-                <img
-                  src={preset.path}
-                  alt={preset.label}
-                  className="w-full h-full object-cover"
-                />
-                {isSelected && (
-                  <div className="absolute inset-0 bg-[#1a3a34]/45 flex items-center justify-center">
-                    <Check className="w-3.5 h-3.5 text-white" />
-                  </div>
-                )}
-              </button>
-            );
-          })}
+      {showPresets && (
+        <div>
+          <span className="text-[10.5px] font-semibold text-[#575e5b] block mb-1.5">
+            Atau pilih cepat dari Galeri Kaldera Toba:
+          </span>
+          <div className="flex gap-2 overflow-x-auto pb-1 no-scrollbar">
+            {PRESET_TOBA_PHOTOS.map((preset) => {
+              const isSelected = value === preset.path;
+              return (
+                <button
+                  key={preset.path}
+                  type="button"
+                  onClick={() => onChange(preset.path)}
+                  title={preset.label}
+                  className={`relative w-14 h-11 rounded-lg overflow-hidden shrink-0 border-2 transition-all ${
+                    isSelected
+                      ? "border-[#1a3a34] ring-2 ring-[#c29d59]/50 scale-105"
+                      : "border-[#e8e2d9] hover:border-[#c29d59] opacity-85 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={preset.path}
+                    alt={preset.label}
+                    className="w-full h-full object-cover"
+                  />
+                  {isSelected && (
+                    <div className="absolute inset-0 bg-[#1a3a34]/45 flex items-center justify-center">
+                      <Check className="w-3.5 h-3.5 text-white" />
+                    </div>
+                  )}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

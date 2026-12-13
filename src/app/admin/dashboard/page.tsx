@@ -152,17 +152,37 @@ export default function SuperadminDashboardPage() {
       .catch(() => {});
   };
 
-  const handleToggleWeatherAlert = async (nextActive?: boolean) => {
-    const targetState = typeof nextActive === "boolean" ? nextActive : !weatherAlertActive;
+  const [isWeatherModalOpen, setIsWeatherModalOpen] = useState(false);
+  const [draftWeatherMessage, setDraftWeatherMessage] = useState(DEFAULT_WEATHER_MESSAGE);
+  const [bulkDeleteTarget, setBulkDeleteTarget] = useState<
+    "destinations" | "partners" | null
+  >(null);
+  const [bulkDeleteConfirmText, setBulkDeleteConfirmText] = useState("");
+
+  const openWeatherModal = () => {
+    setDraftWeatherMessage(weatherAlertMessage || DEFAULT_WEATHER_MESSAGE);
+    setIsWeatherModalOpen(true);
+  };
+
+  const handleToggleWeatherAlert = async (
+    nextActive?: boolean,
+    customMessage?: string
+  ) => {
+    const targetState =
+      typeof nextActive === "boolean" ? nextActive : !weatherAlertActive;
+    const msgToSave =
+      (customMessage ?? weatherAlertMessage).trim() || DEFAULT_WEATHER_MESSAGE;
     setWeatherAlertActive(targetState);
+    setWeatherAlertMessage(msgToSave);
+    setIsWeatherModalOpen(false);
     await saveWeatherAlertWithSync({
       active: targetState,
-      message: weatherAlertMessage,
+      message: msgToSave,
       updatedBy: staffName,
     });
     recordAudit(
       targetState ? "Aktifkan Siaga Cuaca Kaldera" : "Nonaktifkan Siaga Cuaca Kaldera",
-      weatherAlertMessage
+      msgToSave
     );
     showToast(
       targetState
@@ -267,21 +287,16 @@ export default function SuperadminDashboardPage() {
     }
   };
 
-  const handleDeleteAllDestinations = async () => {
+  const executeBulkDeleteDestinations = async () => {
     if (destinations.length === 0) {
       showToast("Katalog destinasi sudah kosong.");
-      return;
-    }
-    if (
-      !window.confirm(
-        `Hapus SEMUA (${destinations.length}) destinasi secara permanen dari database Supabase dan halaman publik? Tindakan ini tidak dapat dibatalkan.`
-      )
-    ) {
       return;
     }
 
     const total = destinations.length;
     setDestinations([]);
+    setBulkDeleteTarget(null);
+    setBulkDeleteConfirmText("");
 
     try {
       const res = await fetch("/api/admin/destinations", {
@@ -668,19 +683,14 @@ export default function SuperadminDashboardPage() {
     );
   };
 
-  const handleDeleteAllPartners = async () => {
+  const executeBulkDeletePartners = async () => {
     if (partners.length === 0) {
       showToast("Daftar mitra sudah kosong.");
       return;
     }
-    if (
-      !window.confirm(
-        `Hapus SEMUA (${partners.length}) mitra secara permanen dari database & tampilan publik beserta seluruh destinasi milik mitra?`
-      )
-    ) {
-      return;
-    }
     const total = partners.length;
+    setBulkDeleteTarget(null);
+    setBulkDeleteConfirmText("");
     const updated = await deleteAllMitrasWithSync(partners);
     setPartners(updated);
     await fetchDestinationsData();
@@ -1174,13 +1184,13 @@ export default function SuperadminDashboardPage() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => handleToggleWeatherAlert()}
+                onClick={openWeatherModal}
                 className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-[11.5px] font-semibold transition-colors border ${
                   weatherAlertActive
                     ? "bg-red-600 text-white border-red-400 animate-pulse"
                     : "bg-[#122a25] hover:bg-amber-900/60 text-amber-200 border-amber-400/40"
                 }`}
-                title="Aktifkan/Nonaktifkan Peringatan Siaga Cuaca Kaldera ke Publik"
+                title="Kelola Pengaturan Peringatan Siaga Cuaca Kaldera ke Publik"
               >
                 <AlertTriangle className="w-3.5 h-3.5" />
                 <span>{weatherAlertActive ? "Siaga Cuaca: AKTIF" : "Siaga Cuaca"}</span>
@@ -1246,10 +1256,11 @@ export default function SuperadminDashboardPage() {
               </div>
             </div>
             <button
-              onClick={() => handleToggleWeatherAlert(false)}
+              type="button"
+              onClick={openWeatherModal}
               className="self-start sm:self-auto px-3 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-xs font-semibold shrink-0"
             >
-              Nonaktifkan Siaga
+              Kelola / Nonaktifkan Siaga
             </button>
           </div>
         )}
@@ -1423,11 +1434,16 @@ export default function SuperadminDashboardPage() {
 
                   {destinations.length > 0 && (
                     <button
-                      onClick={handleDeleteAllDestinations}
-                      className="px-4 py-2 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11.5px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors active:scale-95"
+                      type="button"
+                      onClick={() => {
+                        setBulkDeleteConfirmText("");
+                        setBulkDeleteTarget("destinations");
+                      }}
+                      className="px-3 py-2 rounded-full border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors"
+                      title="Opsi Berbahaya: Kosongkan seluruh tabel destinasi (memerlukan ketik konfirmasi)"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      <span>Hapus Semua ({destinations.length})</span>
+                      <span>Reset Data ({destinations.length})</span>
                     </button>
                   )}
 
@@ -1616,11 +1632,16 @@ export default function SuperadminDashboardPage() {
 
                 {partners.length > 0 && (
                   <button
-                    onClick={handleDeleteAllPartners}
-                    className="px-3.5 py-1.5 rounded-full border border-red-300 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors active:scale-95"
+                    type="button"
+                    onClick={() => {
+                      setBulkDeleteConfirmText("");
+                      setBulkDeleteTarget("partners");
+                    }}
+                    className="px-3 py-1.5 rounded-full border border-red-200 hover:border-red-400 hover:bg-red-50 text-red-700 text-[11px] font-semibold uppercase tracking-wider flex items-center gap-1.5 transition-colors"
+                    title="Opsi Berbahaya: Hapus seluruh data mitra (memerlukan ketik konfirmasi)"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    <span>Hapus Semua Mitra</span>
+                    <span>Reset Mitra ({partners.length})</span>
                   </button>
                 )}
               </div>
@@ -3064,6 +3085,185 @@ export default function SuperadminDashboardPage() {
                   </div>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: PENGATURAN SIAGA CUACA KALDERA */}
+        {isWeatherModalOpen && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setIsWeatherModalOpen(false);
+            }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div className="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-7 shadow-2xl border border-amber-300 space-y-4">
+              <div className="flex items-start justify-between pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="font-cinzel text-[10.5px] font-bold text-amber-700 uppercase tracking-wider block">
+                    Siaran Peringatan Publik
+                  </span>
+                  <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
+                    Pengaturan Siaga Cuaca Kaldera
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup modal siaga cuaca"
+                  onClick={() => setIsWeatherModalOpen(false)}
+                  className="p-1.5 rounded-full hover:bg-stone-100 text-stone-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-950 leading-relaxed">
+                Status saat ini:{" "}
+                <strong className={weatherAlertActive ? "text-red-700" : "text-emerald-800"}>
+                  {weatherAlertActive
+                    ? "AKTIF (Tampil di banner publik)"
+                    : "NONAKTIF (Kondisi normal)"}
+                </strong>
+                . Perubahan akan disinkronkan ke seluruh halaman website publik dan dicatat pada Log Aktivitas Staf.
+              </div>
+
+              <div className="space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <label className="font-semibold text-[#1a3a34]">
+                    Pesan Peringatan Cuaca ke Wisatawan
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setDraftWeatherMessage(DEFAULT_WEATHER_MESSAGE)}
+                    className="text-[11px] font-semibold text-[#b8653a] hover:underline"
+                  >
+                    Gunakan Teks Bawaan
+                  </button>
+                </div>
+                <textarea
+                  rows={3}
+                  value={draftWeatherMessage}
+                  onChange={(e) => setDraftWeatherMessage(e.target.value)}
+                  className="w-full p-3 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#e8e2d9]">
+                <button
+                  type="button"
+                  onClick={() => setIsWeatherModalOpen(false)}
+                  className="px-4 py-2 rounded-full border border-[#e8e2d9] text-xs font-semibold text-[#575e5b] hover:bg-[#faf8f5]"
+                >
+                  Batal
+                </button>
+                {weatherAlertActive && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleToggleWeatherAlert(false, draftWeatherMessage)
+                    }
+                    className="px-4 py-2 rounded-full bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold uppercase tracking-wider"
+                  >
+                    Nonaktifkan Siaga
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleToggleWeatherAlert(true, draftWeatherMessage)
+                  }
+                  className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 text-white text-xs font-bold uppercase tracking-wider"
+                >
+                  {weatherAlertActive
+                    ? "Perbarui Pesan Siaga"
+                    : "Aktifkan Siaga Cuaca"}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* MODAL: KONFIRMASI HAPUS MASSAL (TYPED GUARD) */}
+        {bulkDeleteTarget && (
+          <div
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                setBulkDeleteTarget(null);
+                setBulkDeleteConfirmText("");
+              }
+            }}
+            className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-red-300 space-y-4">
+              <div className="flex items-start justify-between pb-3 border-b border-[#e8e2d9]">
+                <div>
+                  <span className="text-[10.5px] font-bold uppercase tracking-wider text-red-600 block">
+                    Tindakan Berisiko Tinggi
+                  </span>
+                  <h3 className="font-newsreader text-xl font-bold text-[#1a3a34]">
+                    {bulkDeleteTarget === "destinations"
+                      ? `Hapus Semua (${destinations.length}) Destinasi?`
+                      : `Hapus Semua (${partners.length}) Mitra?`}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Tutup konfirmasi hapus massal"
+                  onClick={() => {
+                    setBulkDeleteTarget(null);
+                    setBulkDeleteConfirmText("");
+                  }}
+                  className="p-1.5 rounded-full hover:bg-stone-100 text-stone-500"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-[#575e5b] leading-relaxed">
+                {bulkDeleteTarget === "destinations"
+                  ? "Tindakan ini akan menghapus permanen seluruh data destinasi di database Supabase & halaman publik dan tidak dapat dibatalkan."
+                  : "Tindakan ini akan menghapus permanen seluruh akun mitra beserta listing destinasi miliknya di Supabase."}
+              </p>
+
+              <div className="space-y-1.5 text-xs">
+                <label className="font-semibold text-[#1a3a34] block">
+                  Ketik <code className="px-1.5 py-0.5 rounded bg-red-50 text-red-700 font-mono">HAPUS SEMUA</code> untuk melanjutkan:
+                </label>
+                <input
+                  type="text"
+                  value={bulkDeleteConfirmText}
+                  onChange={(e) => setBulkDeleteConfirmText(e.target.value)}
+                  placeholder="Ketik HAPUS SEMUA"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-red-200 bg-[#faf8f5] font-mono text-xs uppercase text-[#1a3a34] focus:outline-none focus:border-red-500"
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#e8e2d9]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBulkDeleteTarget(null);
+                    setBulkDeleteConfirmText("");
+                  }}
+                  className="px-4 py-2 rounded-full border border-[#e8e2d9] text-xs font-semibold text-[#575e5b] hover:bg-[#faf8f5]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  disabled={bulkDeleteConfirmText.trim().toUpperCase() !== "HAPUS SEMUA"}
+                  onClick={() => {
+                    if (bulkDeleteTarget === "destinations") {
+                      executeBulkDeleteDestinations();
+                    } else {
+                      executeBulkDeletePartners();
+                    }
+                  }}
+                  className="px-5 py-2 rounded-full bg-red-600 hover:bg-red-700 disabled:bg-red-200 disabled:text-red-400 text-white text-xs font-bold uppercase tracking-wider transition-colors"
+                >
+                  Hapus Permanen
+                </button>
+              </div>
             </div>
           </div>
         )}

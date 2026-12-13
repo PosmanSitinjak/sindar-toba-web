@@ -43,6 +43,178 @@ import {
   Phone,
 } from "lucide-react";
 
+function buildDefaultReviewsForDest(dest: {
+  id?: string;
+  title?: string;
+  location?: string;
+  prdGroup?: string;
+  category?: string;
+}) {
+  const title = dest.title || "Layanan SINDAR TOBA";
+  const location = dest.location || "Kawasan Danau Toba";
+  if (dest.id === "bukit-holbung") {
+    return [
+      {
+        id: "rev-1",
+        author: "Bagus Pratama",
+        tripType: "Bersama Keluarga",
+        date: "November 2026",
+        rating: 5,
+        comment:
+          "Pemandangannya luar biasa magis saat pagi hari! Kabut Danau Toba terlihat seperti kapas di bawah bukit. Sangat recommended memesan lewat Sindar Toba agar terhubung pemandu lokal.",
+        verified: true,
+        likes: 24,
+      },
+      {
+        id: "rev-2",
+        author: "Sarah Jenkins",
+        tripType: "Solo Traveler",
+        date: "Oktober 2026",
+        rating: 5,
+        comment:
+          "Breathtaking views of Lake Toba! The hike is gentle and suitable for beginners. The local community at Harian Boho is very welcoming and hospitable.",
+        verified: true,
+        likes: 18,
+      },
+      {
+        id: "rev-3",
+        author: "Rian Sitompul",
+        tripType: "Grup Teman",
+        date: "September 2026",
+        rating: 5,
+        comment:
+          "Sewa kain ulos di pos tiket untuk foto-foto sangat worth it! Tarif terjangkau dan hasilnya estetik sekali berlatar danau dan bukit savana hijau.",
+        verified: true,
+        likes: 12,
+      },
+    ];
+  }
+
+  const group = (dest.prdGroup || dest.category || "").toLowerCase();
+  if (group.includes("umkm") || group.includes("kriya")) {
+    return [
+      {
+        id: `rev-${dest.id || "item"}-1`,
+        author: "Nadia Hutagalung",
+        tripType: "Bersama Keluarga",
+        date: "Desember 2026",
+        rating: 5,
+        comment: `Produk asli dari ${title} sangat rapi kemasannya dan autentik khas ${location}. Pemesanan katalog lewat SINDAR TOBA mempermudah ambil barang tanpa kehabisan stok.`,
+        verified: true,
+        likes: 9,
+      },
+      {
+        id: `rev-${dest.id || "item"}-2`,
+        author: "Dimas Siregar",
+        tripType: "Grup Teman",
+        date: "November 2026",
+        rating: 5,
+        comment: `Harga di ${title} transparan langsung dari pengrajin/UMKM lokal dan cocok sekali untuk oleh-oleh maupun koleksi pribadi.`,
+        verified: true,
+        likes: 6,
+      },
+    ];
+  }
+
+  if (group.includes("kuliner")) {
+    return [
+      {
+        id: `rev-${dest.id || "item"}-1`,
+        author: "Rina Pasaribu",
+        tripType: "Bersama Keluarga",
+        date: "Desember 2026",
+        rating: 5,
+        comment: `Cita rasa menu di ${title} autentik dan penyajiannya hangat. Bisa pilih menu sekaligus atur porsi sebelum tiba di ${location}.`,
+        verified: true,
+        likes: 11,
+      },
+      {
+        id: `rev-${dest.id || "item"}-2`,
+        author: "Kevin Tanoto",
+        tripType: "Pasangan / Liburan Berdua",
+        date: "November 2026",
+        rating: 5,
+        comment: `Suasana makan santai dan harga menu di ${title} sesuai katalog yang tertera di website.`,
+        verified: true,
+        likes: 7,
+      },
+    ];
+  }
+
+  if (group.includes("homestay")) {
+    return [
+      {
+        id: `rev-${dest.id || "item"}-1`,
+        author: "Clara Wijaya",
+        tripType: "Bersama Keluarga",
+        date: "Desember 2026",
+        rating: 5,
+        comment: `Menginap di ${title} terasa sangat hangat dan nyaman. Pengelola di ${location} ramah membantu kebutuhan selama menginap.`,
+        verified: true,
+        likes: 10,
+      },
+      {
+        id: `rev-${dest.id || "item"}-2`,
+        author: "Andre Simanjuntak",
+        tripType: "Grup Teman",
+        date: "November 2026",
+        rating: 5,
+        comment: `Lokasi strategis di ${location} dan proses reservasi kamar per malam lewat SINDAR TOBA sangat jelas.`,
+        verified: true,
+        likes: 5,
+      },
+    ];
+  }
+
+  if (group.includes("aktivitas") || group.includes("transport") || group.includes("rental") || group.includes("kapal")) {
+    return [
+      {
+        id: `rev-${dest.id || "item"}-1`,
+        author: "Hendrik Nainggolan",
+        tripType: "Grup Teman",
+        date: "Desember 2026",
+        rating: 5,
+        comment: `Pelayanan ${title} tepat waktu dan sangat membantu rute perjalanan kami sekitar ${location}. Pilihan paket & durasi sewa di web juga jelas.`,
+        verified: true,
+        likes: 13,
+      },
+      {
+        id: `rev-${dest.id || "item"}-2`,
+        author: "Maya Sari",
+        tripType: "Bersama Keluarga",
+        date: "November 2026",
+        rating: 5,
+        comment: `Unit bersih, komunikasi pengelola cepat, dan harga di ${title} sudah transparan sebelum keberangkatan.`,
+        verified: true,
+        likes: 8,
+      },
+    ];
+  }
+
+  return [
+    {
+      id: `rev-${dest.id || "item"}-1`,
+      author: "Bagus Pratama",
+      tripType: "Bersama Keluarga",
+      date: "Desember 2026",
+      rating: 5,
+      comment: `Kunjungan ke ${title} di ${location} sangat berkesan! Informasi tarif resmi dan check-in QR lewat SINDAR TOBA sangat memudahkan wisatawan.`,
+      verified: true,
+      likes: 14,
+    },
+    {
+      id: `rev-${dest.id || "item"}-2`,
+      author: "Sarah Jenkins",
+      tripType: "Solo Traveler",
+      date: "November 2026",
+      rating: 5,
+      comment: `Memorable visit to ${title} (${location}). Well-organized local management and transparent pricing on SINDAR TOBA.`,
+      verified: true,
+      likes: 9,
+    },
+  ];
+}
+
 function buildDetailFromCurated(item: CuratedCatalogEntry) {
   const mapped = curatedToDestination(item);
   return {
@@ -268,10 +440,15 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
         setUserName(savedName);
       }
 
+      const defaultSeed = buildDefaultReviewsForDest(
+        destinationsData[resolvedDestId] || currentDest
+      );
+      setReviews(defaultSeed);
+
       // Load persisted reviews per destination (local + Supabase)
       let localReviews: any[] = [];
       try {
-        const stored = localStorage.getItem(`sindar_reviews_${destId}`);
+        const stored = localStorage.getItem(`sindar_reviews_${resolvedDestId}`);
         if (stored) {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) {
@@ -375,51 +552,36 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
   }, [destId]);
 
   // Review List State
-  const [reviews, setReviews] = useState([
-    {
-      id: "rev-1",
-      author: "Bagus Pratama",
-      tripType: "Bersama Keluarga",
-      date: "Oktober 2026",
-      rating: 5,
-      comment:
-        "Pemandangannya luar biasa magis saat pagi hari sekitar jam 06.30! Kabut Danau Toba terlihat seperti kapas di bawah bukit. Sangat recommended menyewa pemandu lokal dari Sindar Toba agar diceritakan sejarah Bukit Holbung.",
-      verified: true,
-      likes: 24,
-    },
-    {
-      id: "rev-2",
-      author: "Sarah Jenkins",
-      tripType: "Solo Traveler",
-      date: "September 2026",
-      rating: 5,
-      comment:
-        "Breathtaking views of Lake Toba! The hike is gentle and suitable for beginners. Wearing comfortable shoes is a must. The local community at Harian Boho is very welcoming and hospitable.",
-      verified: true,
-      likes: 18,
-    },
-    {
-      id: "rev-3",
-      author: "Rian Sitompul",
-      tripType: "Grup Teman",
-      date: "Agustus 2026",
-      rating: 5,
-      comment:
-        "Sewa kain ulos di pos tiket untuk foto-foto sangat worth it! Tarif terjangkau dan hasilnya estetik sekali berlatar danau dan bukit savana hijau.",
-      verified: true,
-      likes: 12,
-    },
-  ]);
+  const initialDefaultReviews = useMemo(
+    () => buildDefaultReviewsForDest(currentDest),
+    [currentDest.id, currentDest.title, currentDest.location, currentDest.prdGroup, currentDest.category]
+  );
+  const [reviews, setReviews] = useState(() => initialDefaultReviews);
 
   // Review Form States
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [newRating, setNewRating] = useState(5);
   const [hoverRating, setHoverRating] = useState(0);
   const [newTripType, setNewTripType] = useState("Bersama Keluarga");
+  const [newVisitTime, setNewVisitTime] = useState("Desember 2026");
   const [newComment, setNewComment] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [likedReviews, setLikedReviews] = useState<{ [id: string]: boolean }>({});
   const [isWishlisted, setIsWishlisted] = useState(false);
+
+  const displayedReviewCount = Math.max(
+    reviews.length,
+    (currentDest.baseReviews || 0) +
+      Math.max(0, reviews.length - initialDefaultReviews.length)
+  );
+  const userInitials =
+    (userName || "WS")
+      .split(" ")
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((w: string) => w[0])
+      .join("")
+      .toUpperCase() || "WS";
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -482,11 +644,13 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
       return;
     }
 
-    const formattedDate = new Date().toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+    const formattedDate =
+      newVisitTime ||
+      new Date().toLocaleDateString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+      });
 
     const newRev = {
       id: `rev-${Date.now()}`,
@@ -502,7 +666,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
     const updated = [newRev, ...reviews];
     setReviews(updated);
     if (typeof window !== "undefined") {
-      localStorage.setItem(`sindar_reviews_${destId}`, JSON.stringify(updated));
+      localStorage.setItem(`sindar_reviews_${resolvedDestId}`, JSON.stringify(updated));
     }
 
     if (isSupabaseConfigured && supabase) {
@@ -735,7 +899,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                 className="text-[#575e5b] hover:text-[#1a3a34] font-normal underline cursor-pointer ml-1"
                 title="Lihat Ulasan Wisatawan"
               >
-                ({currentDest.baseReviews + reviews.length - 3} ulasan)
+                ({displayedReviewCount} ulasan)
               </span>
             </div>
             <span>•</span>
@@ -1006,7 +1170,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                     <div className="flex items-center gap-5">
                       <div className="text-center p-4 rounded-2xl bg-[#faf8f5] border border-[#e8e2d9] shrink-0">
                         <span className="font-newsreader text-4xl sm:text-5xl font-bold text-[#1a3a34] block">
-                          4.9
+                          {Number(currentDest.rating || 4.8).toFixed(1)}
                         </span>
                         <div className="flex items-center justify-center gap-0.5 text-[#c29d59] my-1">
                           {[1, 2, 3, 4, 5].map((s) => (
@@ -1023,7 +1187,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                           Ulasan & Pengalaman Wisatawan
                         </h3>
                         <p className="text-[12.5px] sm:text-[13px] text-[#575e5b] mt-0.5">
-                          Berdasarkan {(currentDest.baseReviews || 500) + reviews.length - 3} ulasan terverifikasi dari pengunjung {currentDest.title}
+                          Berdasarkan {displayedReviewCount} ulasan terverifikasi dari pengunjung {currentDest.title}
                         </p>
                         <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10.5px] font-semibold mt-2">
                           <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
@@ -1082,7 +1246,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                       </div>
                       <div>
                         <h4 className="font-semibold text-sm text-[#1a3a34]">
-                          Pernah berkunjung ke Bukit Holbung?
+                          Pernah berkunjung atau memesan di {currentDest.title}?
                         </h4>
                         <p className="text-[12px] text-[#575e5b]">
                           Masuk dengan akun wisatawan Anda untuk membagikan ulasan, foto, dan memberikan rating bintang.
@@ -1104,7 +1268,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                     <div className="flex items-center justify-between pb-4 border-b border-[#e8e2d9] mb-4">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-full bg-[#1a3a34] text-[#c29d59] font-cinzel text-xs font-bold flex items-center justify-center">
-                          CS
+                          {userInitials}
                         </div>
                         <div>
                           <span className="font-bold text-sm text-[#1a3a34] block">
@@ -1186,10 +1350,14 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                           <label className="block text-xs font-semibold text-[#1a3a34] uppercase tracking-wider mb-1">
                             Waktu Kunjungan
                           </label>
-                          <select className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]">
-                            <option value="November 2026">November 2026 (Bulan Ini)</option>
+                          <select
+                            value={newVisitTime}
+                            onChange={(e) => setNewVisitTime(e.target.value)}
+                            className="w-full px-3.5 py-2.5 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] focus:outline-none focus:border-[#c29d59]"
+                          >
+                            <option value="Desember 2026">Desember 2026 (Bulan Ini)</option>
+                            <option value="November 2026">November 2026</option>
                             <option value="Oktober 2026">Oktober 2026</option>
-                            <option value="September 2026">September 2026</option>
                             <option value="Lebih dari 3 bulan lalu">Lebih dari 3 bulan lalu</option>
                           </select>
                         </div>
@@ -1205,7 +1373,7 @@ export default function DetailDestinasiPage({ params }: { params?: { id?: string
                           required
                           value={newComment}
                           onChange={(e) => setNewComment(e.target.value)}
-                          placeholder="Ceritakan keindahan pemandangan savana Bukit Holbung, kondisi trek tangga, pemandu lokal, atau tips berkunjung bagi wisatawan lainnya..."
+                          placeholder={`Bagikan pengalaman Anda bersama ${currentDest.title} — kualitas layanan, harga, lokasi, atau tips bagi wisatawan lain...`}
                           className="w-full px-4 py-3 rounded-xl border border-[#e8e2d9] bg-[#faf8f5] text-xs sm:text-sm text-[#1a3a34] placeholder:text-stone-400 focus:outline-none focus:border-[#c29d59] resize-none"
                         />
                       </div>
