@@ -13,6 +13,7 @@ import {
   Building,
   CheckCircle2,
   Download,
+  FileSpreadsheet,
   LogOut,
   Radio,
   Trash2,
@@ -52,6 +53,10 @@ import {
   parseDestinationMeta,
 } from "@/lib/destinations";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
+import {
+  exportAdminFinanceExcel,
+  exportAdminTransactionsExcel,
+} from "@/lib/excelExport";
 import {
   ACQUISITION_CHANNELS,
   AcquisitionChannel,
@@ -856,6 +861,27 @@ export default function SuperadminDashboardPage() {
     showToast(`Rekap ${sourceList.length} transaksi berhasil diunduh dalam format CSV!`);
   };
 
+  const handleExportTransactionsExcel = async () => {
+    const sourceList =
+      channelFilter === "all"
+        ? recentTransactions
+        : recentTransactions.filter(
+            (tx) => (tx.acquisitionChannel || "Website Langsung") === channelFilter
+          );
+
+    if (sourceList.length === 0) {
+      showToast("Belum ada data transaksi pada filter ini untuk diunduh.");
+      return;
+    }
+
+    const label = channelFilter === "all" ? "Semua Channel" : channelFilter;
+    await exportAdminTransactionsExcel({
+      transactions: sourceList,
+      filterLabel: label,
+    });
+    showToast(`Rekap ${sourceList.length} transaksi berhasil diunduh dalam format Excel (.xlsx)!`);
+  };
+
   const handlePrintAdminReceipt = async (tx: any) => {
     const bookingCode = tx.bookingCode || tx.trxId.replace(/^TRX-/, "");
     const statusLower = (tx.escrowStatus || "").toLowerCase();
@@ -1051,6 +1077,24 @@ export default function SuperadminDashboardPage() {
 
     downloadCsvFile(`Laporan_Keuangan_SINDAR_TOBA_${todayStr}.csv`, headers, rows);
     showToast("Laporan keuangan CSV berhasil diunduh!");
+  };
+
+  const handleExportFinanceExcel = async () => {
+    const escrowPendingTotal = pendingTransactions.reduce(
+      (sum, tx) => sum + parseRupiah(tx.amount),
+      0
+    );
+    await exportAdminFinanceExcel({
+      paidTransactions,
+      expenses,
+      totalGrossRevenue,
+      totalExpenses,
+      netProfit,
+      grossMarginPct,
+      escrowPendingTotal,
+      channelBreakdown: channelSummary,
+    });
+    showToast("Laporan keuangan Excel (.xlsx) multi-sheet berhasil diunduh!");
   };
 
   const handleExportFeedbacksCsv = () => {
@@ -1781,11 +1825,19 @@ export default function SuperadminDashboardPage() {
                 </button>
                 <button
                   type="button"
-                  onClick={handleExportTransactionsCsv}
+                  onClick={handleExportTransactionsExcel}
                   className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#c29d59]" />
-                  <span>Unduh Rekap (CSV)</span>
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-[#c29d59]" />
+                  <span>Unduh Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExportTransactionsCsv}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] hover:border-[#c29d59] bg-white text-[#1a3a34] text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#575e5b]" />
+                  <span>CSV</span>
                 </button>
               </div>
             </div>
@@ -2130,14 +2182,24 @@ export default function SuperadminDashboardPage() {
                     Rekap Keuangan &amp; Biaya Operasional
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={handleExportFinanceCsv}
-                  className="self-start sm:self-auto flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider"
-                >
-                  <Download className="w-3.5 h-3.5 text-[#c29d59]" />
-                  <span>Unduh Laporan Keuangan (CSV)</span>
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+                  <button
+                    type="button"
+                    onClick={handleExportFinanceExcel}
+                    className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1a3a34] hover:bg-[#122a25] text-white text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-[#c29d59]" />
+                    <span>Unduh Laporan Excel (.xlsx)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportFinanceCsv}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-[#e8e2d9] hover:border-[#c29d59] bg-white text-[#1a3a34] text-[11px] font-semibold uppercase tracking-wider transition-colors active:scale-95"
+                  >
+                    <Download className="w-3.5 h-3.5 text-[#575e5b]" />
+                    <span>CSV</span>
+                  </button>
+                </div>
               </div>
 
               {/* Financial Summary Pills */}

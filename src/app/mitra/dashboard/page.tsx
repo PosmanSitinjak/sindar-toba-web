@@ -22,6 +22,7 @@ import {
   Building2,
   Sparkles,
   CreditCard,
+  FileSpreadsheet,
   FileText,
   Trash2,
   Database,
@@ -54,6 +55,7 @@ import {
 } from "@/lib/mitra";
 import { unpackTicketAddons } from "@/lib/ticketMeta";
 import { fetchAllFeedbacksWithSync } from "@/lib/analytics";
+import { exportMitraFinanceExcel } from "@/lib/excelExport";
 
 interface ListingItem {
   id: string;
@@ -692,6 +694,18 @@ export default function DashboardMitraPage() {
     showToast("File CSV Laporan Keuangan Mitra berhasil diunduh!");
   };
 
+  const handleDownloadMitraReportExcel = async () => {
+    await exportMitraFinanceExcel({
+      business,
+      grossReadyBalance,
+      balance,
+      escrowPendingAmount,
+      bookings: recentBookings,
+      withdrawHistory,
+    });
+    showToast("Laporan Keuangan Mitra (.xlsx) multi-sheet berhasil diunduh!");
+  };
+
   // Default empty bookings for fresh start
   const defaultBookings: any[] = [];
 
@@ -1066,7 +1080,7 @@ export default function DashboardMitraPage() {
           <div className="lg:col-span-2 space-y-6 sm:space-y-8">
             {/* Recent Bookings */}
             <div className="bg-white border border-[#e8e2d9] rounded-3xl p-5 sm:p-7 shadow-sm">
-              <div className="flex items-center justify-between pb-3.5 border-b border-[#e8e2d9] mb-4">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-3.5 border-b border-[#e8e2d9] mb-4">
                 <div>
                   <h3 className="font-newsreader text-xl sm:text-2xl font-semibold text-[#1a3a34]">
                     Pemesanan & Tamu Terkini
@@ -1075,9 +1089,20 @@ export default function DashboardMitraPage() {
                     Konfirmasi kedatangan tamu dari platform SINDAR TOBA
                   </p>
                 </div>
-                <span className="px-2.5 py-1 rounded-full bg-[#1a3a34] text-white text-[10.5px] font-semibold">
-                  {recentBookings.length} Pesanan
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleDownloadMitraReportExcel}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#faf8f5] hover:bg-[#f2ede5] border border-[#e8e2d9] hover:border-[#c29d59] text-[#1a3a34] text-[10.5px] font-semibold transition-colors"
+                    title="Unduh Laporan Keuangan Excel (.xlsx)"
+                  >
+                    <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-700" />
+                    <span>Laporan Excel</span>
+                  </button>
+                  <span className="px-2.5 py-1 rounded-full bg-[#1a3a34] text-white text-[10.5px] font-semibold">
+                    {recentBookings.length} Pesanan
+                  </span>
+                </div>
               </div>
 
               <div className="space-y-3">
@@ -1323,10 +1348,22 @@ export default function DashboardMitraPage() {
                   <ArrowUpRight className="w-4 h-4 text-[#575e5b]" />
                 </button>
                 <button
+                  type="button"
+                  onClick={handleDownloadMitraReportExcel}
+                  className="w-full text-left p-2.5 sm:p-3 rounded-xl bg-[#faf8f5] hover:bg-[#f2ede5] border border-[#c29d59]/60 hover:border-[#1a3a34] flex items-center justify-between transition-colors"
+                >
+                  <span className="font-semibold text-[#1a3a34] flex items-center gap-2">
+                    <FileSpreadsheet className="w-4 h-4 text-emerald-700" />
+                    <span>Unduh Laporan Keuangan (Excel .xlsx)</span>
+                  </span>
+                  <ArrowUpRight className="w-4 h-4 text-[#1a3a34]" />
+                </button>
+                <button
+                  type="button"
                   onClick={handleDownloadMitraReportCsv}
                   className="w-full text-left p-2.5 sm:p-3 rounded-xl hover:bg-[#faf8f5] border border-[#e8e2d9]/60 hover:border-[#c29d59] flex items-center justify-between transition-colors"
                 >
-                  <span className="font-medium text-[#1a3a34]">Unduh Laporan Keuangan (CSV)</span>
+                  <span className="font-medium text-[#575e5b]">Unduh Laporan Keuangan (CSV)</span>
                   <ArrowUpRight className="w-4 h-4 text-[#575e5b]" />
                 </button>
               </div>
