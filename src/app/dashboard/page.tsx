@@ -303,6 +303,22 @@ export default function DashboardWisatawanPage() {
   const initialTickets: any[] = [];
 
   const [activeTickets, setActiveTickets] = useState<any[]>(initialTickets);
+  const [ticketRefreshTick, setTicketRefreshTick] = useState(0);
+
+  // Segarkan status tiket otomatis (mis. setelah mitra check-in) tanpa reload manual
+  useEffect(() => {
+    const bump = () => {
+      if (document.visibilityState === "visible") setTicketRefreshTick((n) => n + 1);
+    };
+    const timer = setInterval(bump, 15000);
+    document.addEventListener("visibilitychange", bump);
+    window.addEventListener("focus", bump);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", bump);
+      window.removeEventListener("focus", bump);
+    };
+  }, []);
 
   // Guard dashboard: wajib masuk akun terlebih dahulu
   useEffect(() => {
@@ -367,7 +383,7 @@ export default function DashboardWisatawanPage() {
         console.error(e);
       }
 
-      setActiveTickets(localOwnedList);
+      if (ticketRefreshTick === 0) setActiveTickets(localOwnedList);
       const localOwnedCodes = new Set(localOwnedList.map((t: any) => t.bookingCode));
 
       if (isSupabaseConfigured && supabase) {
@@ -447,7 +463,7 @@ export default function DashboardWisatawanPage() {
         })();
       }
     }
-  }, [router]);
+  }, [router, ticketRefreshTick]);
 
   const [savedItineraries, setSavedItineraries] = useState<any[]>([]);
   const [wishlistItems, setWishlistItems] = useState<any[]>([]);

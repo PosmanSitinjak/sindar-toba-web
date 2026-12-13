@@ -551,21 +551,40 @@ export default function MitraScanPage() {
       mitraCode: currentMitra.code,
     };
 
-    if (isSupabaseConfigured && supabase) {
-      try {
-        const updatePayload: Record<string, string> = {
+    try {
+      const res = await fetch("/api/mitra/tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bookingCode: target.bookingCode,
           status: "Selesai (Sudah Digunakan)",
-        };
-        if (!isAdminScanner) {
-          updatePayload.organizer_name = currentMitra.name;
-        }
-        await supabase
-          .from("tickets")
-          .update(updatePayload)
-          .eq("booking_code", target.bookingCode);
-      } catch (err) {
-        console.error("Supabase ticket status update error:", err);
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.ok) {
+        setTimeout(() => {
+          setIsValidating(false);
+          setValidationResult({
+            success: false,
+            reason: "unverified",
+            ticket: target,
+            message: `Check-in gagal disimpan ke server: ${
+              json?.error || "coba lagi"
+            }. Status wisatawan belum berubah.`,
+          });
+        }, 300);
+        return;
       }
+    } catch (err) {
+      console.error("Ticket check-in error:", err);
+      setIsValidating(false);
+      setValidationResult({
+        success: false,
+        reason: "unverified",
+        ticket: target,
+        message: "Koneksi ke server gagal. Check-in belum tersimpan, coba lagi.",
+      });
+      return;
     }
 
     // Update LocalStorage

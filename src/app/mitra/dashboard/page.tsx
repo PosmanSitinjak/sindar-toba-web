@@ -928,23 +928,29 @@ export default function DashboardMitraPage() {
       ? parseInt((matched.total || "0").replace(/\D/g, ""), 10) || 0
       : 0;
 
+    try {
+      const res = await fetch("/api/mitra/tickets", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bookingCode: code, status: "Selesai (Sudah Digunakan)" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.ok) {
+        showToast(`Check-in gagal: ${json?.error || "coba lagi"}`);
+        return;
+      }
+    } catch (err) {
+      console.error("Check-in error:", err);
+      showToast("Koneksi gagal, check-in belum tersimpan.");
+      return;
+    }
+
     setRecentBookings((prev) =>
       prev.map((b) => (b.code === code ? { ...b, status: "Selesai (Sudah Digunakan)" } : b))
     );
     if (checkedAmt > 0) {
       setGrossReadyBalance((prev) => prev + checkedAmt);
       setEscrowPendingAmount((prev) => Math.max(0, prev - checkedAmt));
-    }
-
-    if (isSupabaseConfigured && supabase) {
-      try {
-        await supabase
-          .from("tickets")
-          .update({ status: "Selesai (Sudah Digunakan)" })
-          .eq("booking_code", code);
-      } catch (err) {
-        console.error("Supabase check-in error:", err);
-      }
     }
 
     if (typeof window !== "undefined") {
