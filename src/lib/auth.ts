@@ -347,10 +347,58 @@ export async function loginTraveler(input: {
     return { ok: false, error: "Masukkan email/nomor WhatsApp dan kata sandi Anda." };
   }
 
-  // 1. Coba autentikasi via Supabase Auth (dukungan Email maupun Nomor WA lewat lookup profiles)
   let supabaseErrorMessage: string | null = null;
 
-  if (isSupabaseConfigured && supabase) {
+  if (typeof window !== "undefined") {
+    try {
+      const serverLoginRes = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: cleanIdentifier,
+          password: input.password,
+        }),
+      });
+      const serverJson = await serverLoginRes.json().catch(() => null);
+      if (serverLoginRes.ok && serverJson?.ok && serverJson?.user) {
+        if (
+          isSupabaseConfigured &&
+          supabase &&
+          serverJson.session?.access_token &&
+          serverJson.session?.refresh_token
+        ) {
+          await supabase.auth
+            .setSession({
+              access_token: serverJson.session.access_token,
+              refresh_token: serverJson.session.refresh_token,
+            })
+            .catch(() => {});
+        }
+        setActiveUserSession({
+          name: serverJson.user.name,
+          email: serverJson.user.email,
+          phone: serverJson.user.phone || "-",
+        });
+        return { ok: true };
+      }
+      if (serverLoginRes.status === 400) {
+        return {
+          ok: false,
+          error:
+            serverJson?.error ||
+            "Masukkan email/nomor WhatsApp dan kata sandi Anda.",
+        };
+      }
+      if (serverLoginRes.status === 401) {
+        supabaseErrorMessage = serverJson?.error || "Invalid login credentials";
+      }
+    } catch {
+      // Fallback ke pemeriksaan client/lokal di bawah bila server route gagal dijangkau
+    }
+  }
+
+  // 1. Fallback autentikasi via Supabase client bila server login dilewati (mode lokal tanpa service role)
+  if (!supabaseErrorMessage && isSupabaseConfigured && supabase) {
     try {
       let emailToLogin = cleanIdentifier.includes("@")
         ? cleanIdentifier.toLowerCase()
@@ -425,7 +473,7 @@ export async function loginTraveler(input: {
   }
 
   // 3. Fallback jika akun terdaftar di sesi pendaftaran terakhir atau localStorage email
-  if (typeof window !== "undefined") {
+  if (!supabaseErrorMessage && typeof window !== "undefined") {
     const lastEmail = localStorage.getItem("sindar_last_registered_email");
     const savedEmail = localStorage.getItem("sindar_user_email");
     const savedName = localStorage.getItem("sindar_user_name");

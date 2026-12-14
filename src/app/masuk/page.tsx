@@ -181,10 +181,7 @@ export default function MasukPage() {
                   Pendaftaran Akun Berhasil{registeredName ? `, ${registeredName}` : ""}!
                 </span>
                 <span className="text-[11.5px] text-emerald-800 leading-snug block mt-0.5">
-                  Akun Anda telah terdaftar di SINDAR TOBA.{" "}
-                  {needsEmailConfirm
-                    ? "Buka kotak masuk email Anda dan klik tautan aktivasi dari Supabase sebelum login lintas perangkat."
-                    : "Silakan masukkan kata sandi Anda di bawah untuk masuk ke dashboard."}
+                  Akun Anda telah terdaftar dan langsung aktif di SINDAR TOBA. Silakan masukkan kata sandi Anda di bawah untuk masuk ke dashboard.
                 </span>
               </div>
             </div>
