@@ -13,13 +13,26 @@ export async function GET(req: NextRequest) {
 
   const supabaseServer = getSupabaseServerClient();
   if (!supabaseServer) {
-    return NextResponse.json({ ok: true, logs: [], expenses: [] });
+    return NextResponse.json({ ok: true, logs: [], expenses: [], tickets: [] });
   }
 
   try {
     const resource = req.nextUrl.searchParams.get("resource") || "all";
     let logs: any[] = [];
     let expenses: any[] = [];
+    let tickets: any[] = [];
+
+    if (resource === "all" || resource === "tickets") {
+      const { data: ticketRows, error: ticketErr } = await supabaseServer
+        .from("tickets")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(300);
+
+      if (!ticketErr && Array.isArray(ticketRows)) {
+        tickets = ticketRows;
+      }
+    }
 
     if (resource === "all" || resource === "logs") {
       const { data: logRows, error: logErr } = await supabaseServer
@@ -59,7 +72,7 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    return NextResponse.json({ ok: true, logs, expenses });
+    return NextResponse.json({ ok: true, logs, expenses, tickets });
   } catch (err) {
     console.error("Admin GET operations error:", err);
     return NextResponse.json({ ok: false, logs: [], expenses: [] }, { status: 500 });

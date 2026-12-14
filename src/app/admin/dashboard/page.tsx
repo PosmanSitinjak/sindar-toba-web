@@ -586,14 +586,39 @@ export default function SuperadminDashboardPage() {
       }
     }
 
-    if (isSupabaseConfigured && supabase) {
+    let remoteTicketRows: any[] | null = null;
+    try {
+      const opsRes = await fetch("/api/admin/operations?resource=tickets", {
+        cache: "no-store",
+      });
+      if (opsRes.ok) {
+        const opsJson = await opsRes.json();
+        if (opsJson?.ok && Array.isArray(opsJson.tickets) && opsJson.tickets.length > 0) {
+          remoteTicketRows = opsJson.tickets;
+        }
+      }
+    } catch {
+      // Fallback to direct Supabase query below
+    }
+
+    if (!remoteTicketRows && isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
           .from("tickets")
           .select("*")
           .order("created_at", { ascending: false });
+        if (!error && Array.isArray(data) && data.length > 0) {
+          remoteTicketRows = data;
+        }
+      } catch (err) {
+        console.error("Supabase transactions fetch error:", err);
+      }
+    }
 
-        if (!error && data && data.length > 0) {
+    if (remoteTicketRows && remoteTicketRows.length > 0) {
+      try {
+        const data = remoteTicketRows;
+        if (data.length > 0) {
           const localByTrxId = new Map(localList.map((l: any) => [l.trxId, l]));
           const mapped = data.map((d: any) => {
             const trxId = `TRX-${d.booking_code}`;
@@ -678,6 +703,17 @@ export default function SuperadminDashboardPage() {
 
   useEffect(() => {
     fetchTransactionsData();
+    const refresh = () => {
+      if (document.visibilityState === "visible") fetchTransactionsData();
+    };
+    const timer = setInterval(refresh, 15000);
+    document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("focus", refresh);
+    };
   }, []);
 
   const handleApprovePartner = async (id: string) => {
@@ -1456,6 +1492,25 @@ export default function SuperadminDashboardPage() {
             })}
           </div>
         </section>
+
+        {/* Quick Notification Banner for Pending QRIS Verifications */}
+        {pendingTransactions.length > 0 && activeTab !== "transaksi" && (
+          <div className="bg-amber-50 border border-amber-300 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm">
+            <div className="flex items-center gap-2.5 text-amber-950 text-xs sm:text-[13px]">
+              <Clock className="w-4 h-4 text-amber-700 shrink-0" />
+              <span>
+                Ada <strong>{pendingTransactions.length} transaksi QRIS</strong> yang menunggu verifikasi pembayaran Admin agar QR E-Tiket wisatawan aktif.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setActiveTab("transaksi")}
+              className="self-start sm:self-auto px-4 py-1.5 rounded-full bg-amber-700 hover:bg-amber-800 text-white text-[11px] font-bold uppercase tracking-wider shrink-0 transition-colors"
+            >
+              Verifikasi Sekarang →
+            </button>
+          </div>
+        )}
 
         {/* Admin Navigation Tabs */}
         <div className="flex flex-wrap items-center gap-2 border-b border-[#e8e2d9] pb-3">

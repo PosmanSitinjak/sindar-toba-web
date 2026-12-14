@@ -209,6 +209,46 @@ export default function MitraScanPage() {
       }
     }
 
+    const mapRemoteTicket = (d: any) => {
+      const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
+      return {
+        id: d.id,
+        destinationId: d.destination_id,
+        bookingCode: d.booking_code,
+        customerName: meta.customerName || "Wisatawan",
+        destination: d.destination_name,
+        geosite: d.geosite_label || "Geosite Kaldera Toba",
+        date: meta.visitDateDisplay || d.visit_date,
+        time: d.visit_time || "08:00 - 17:00 WIB",
+        visitors: `${d.visitors} Orang`,
+        addons: cleanAddons,
+        totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
+        status: d.status || "Menunggu Verifikasi Pembayaran",
+        location: d.location || "Danau Toba",
+        organizerPhone: d.organizer_phone || "6281373517459",
+        organizerName: d.organizer_name || "Mitra SINDAR TOBA",
+      };
+    };
+
+    try {
+      const serverRes = await fetch("/api/mitra/tickets", { cache: "no-store" });
+      if (serverRes.ok) {
+        const json = await serverRes.json();
+        if (json?.ok && Array.isArray(json.tickets)) {
+          const mapped = json.tickets.map(mapRemoteTicket);
+          const remoteCodes = new Set(mapped.map((m: any) => m.bookingCode));
+          const merged = [
+            ...mapped,
+            ...localList.filter((l: any) => !remoteCodes.has(l.bookingCode)),
+          ];
+          setWaitingTickets(merged);
+          return;
+        }
+      }
+    } catch {
+      // Fallback below
+    }
+
     if (isSupabaseConfigured && supabase) {
       supabase
         .from("tickets")
@@ -216,26 +256,7 @@ export default function MitraScanPage() {
         .order("created_at", { ascending: false })
         .then(({ data, error }) => {
           if (!error && data && data.length > 0) {
-            const mapped = data.map((d: any) => {
-              const { addons: cleanAddons, meta } = unpackTicketAddons(d.addons);
-              return {
-                id: d.id,
-                destinationId: d.destination_id,
-                bookingCode: d.booking_code,
-                customerName: meta.customerName || "Wisatawan",
-                destination: d.destination_name,
-                geosite: d.geosite_label || "Geosite Kaldera Toba",
-                date: meta.visitDateDisplay || d.visit_date,
-                time: d.visit_time || "08:00 - 17:00 WIB",
-                visitors: `${d.visitors} Orang`,
-                addons: cleanAddons,
-                totalPaid: `Rp ${Number(d.total_paid).toLocaleString("id-ID")}`,
-                status: d.status || "Menunggu Verifikasi Pembayaran",
-                location: d.location || "Danau Toba",
-                organizerPhone: d.organizer_phone || "6281373517459",
-                organizerName: d.organizer_name || "Mitra SINDAR TOBA",
-              };
-            });
+            const mapped = data.map(mapRemoteTicket);
 
             // Remote status is authoritative over local cache
             const remoteCodes = new Set(mapped.map((m: any) => m.bookingCode));
@@ -410,9 +431,45 @@ export default function MitraScanPage() {
     setValidationResult(null);
 
     let target: any | null = null;
+    let serverBypassOwnershipCheck = false;
 
-    // 1. Live lookup in Supabase first for cross-device accuracy
-    if (isSupabaseConfigured && supabase) {
+    // 1. Live lookup via server API (service role, bebas blokir RLS)
+    try {
+      const lookupRes = await fetch(
+        `/api/mitra/tickets?bookingCode=${encodeURIComponent(cleanCode)}`,
+        { cache: "no-store" }
+      );
+      if (lookupRes.ok) {
+        const lookupJson = await lookupRes.json();
+        if (lookupJson?.ok && lookupJson.ticket) {
+          const data = lookupJson.ticket;
+          const { addons: cleanAddons, meta } = unpackTicketAddons(data.addons);
+          target = {
+            id: data.id,
+            destinationId: data.destination_id,
+            bookingCode: data.booking_code,
+            customerName: meta.customerName || "Wisatawan",
+            destination: data.destination_name,
+            geosite: data.geosite_label || "Geosite Kaldera Toba",
+            date: meta.visitDateDisplay || data.visit_date,
+            time: data.visit_time || "08:00 - 17:00 WIB",
+            visitors: `${data.visitors} Orang`,
+            addons: cleanAddons,
+            totalPaid: `Rp ${Number(data.total_paid).toLocaleString("id-ID")}`,
+            status: data.status || "Menunggu Verifikasi Pembayaran",
+            location: data.location || "Danau Toba",
+            organizerPhone: data.organizer_phone || "6281260002026",
+            organizerName: data.organizer_name || "Mitra SINDAR TOBA",
+          };
+          serverBypassOwnershipCheck = Boolean(lookupJson.owned);
+        }
+      }
+    } catch (err) {
+      console.error("Server scan lookup error:", err);
+    }
+
+    // 1b. Direct Supabase fallback if server lookup returned nothing
+    if (!target && isSupabaseConfigured && supabase) {
       try {
         const { data, error } = await supabase
           .from("tickets")
@@ -486,6 +543,7 @@ export default function MitraScanPage() {
     // 3b. Enforce per-mitra ticket ownership at the gate (Admin allowed across destinations)
     const ownsTicket =
       isAdminScanner ||
+      serverBypassOwnershipCheck ||
       isTicketOwnedByMitra({
         mitraCode: currentMitra.code,
         mitraName: currentMitra.name,

@@ -733,6 +733,21 @@ export default function DashboardMitraPage() {
   const defaultBookings: any[] = [];
 
   const [recentBookings, setRecentBookings] = useState<any[]>(defaultBookings);
+  const [bookingRefreshTick, setBookingRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const bump = () => {
+      if (document.visibilityState === "visible") setBookingRefreshTick((n) => n + 1);
+    };
+    const timer = setInterval(bump, 15000);
+    document.addEventListener("visibilitychange", bump);
+    window.addEventListener("focus", bump);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", bump);
+      window.removeEventListener("focus", bump);
+    };
+  }, []);
   const [escrowPendingAmount, setEscrowPendingAmount] = useState<number>(0);
   const [mitraSatisfaction, setMitraSatisfaction] = useState<{
     avg: number;
@@ -811,17 +826,48 @@ export default function DashboardMitraPage() {
       }
     }
 
-    applyBookingList(localBookings);
+    if (bookingRefreshTick === 0) applyBookingList(localBookings);
 
-    if (isSupabaseConfigured && supabase) {
-      supabase
-        .from("tickets")
-        .select("*")
-        .order("created_at", { ascending: false })
-        .then(({ data, error }) => {
-          if (!error && data && data.length > 0) {
-            const remoteBookings = data
-              .filter((d: any) =>
+    const mapRemoteBookings = (rows: any[]) =>
+      rows.map((d: any) => {
+        const { meta } = unpackTicketAddons(d.addons);
+        return {
+          code: d.booking_code,
+          guest: meta.customerName || "Wisatawan",
+          service: d.destination_name || "Layanan SINDAR TOBA",
+          checkIn: meta.visitDateDisplay || d.visit_date || "-",
+          guests: `${d.visitors || 1} Orang`,
+          total: `Rp ${Number(d.total_paid || 0).toLocaleString("id-ID")}`,
+          status: d.status || "Menunggu Verifikasi Pembayaran",
+          phone: toWaPhone(meta.customerPhone || ""),
+        };
+      });
+
+    fetch("/api/mitra/tickets", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (json?.ok && Array.isArray(json.tickets)) {
+          const remoteBookings = mapRemoteBookings(json.tickets);
+          const remoteCodes = new Set(remoteBookings.map((r: any) => r.code));
+          const merged = [
+            ...remoteBookings,
+            ...localBookings.filter((l) => !remoteCodes.has(l.code)),
+          ];
+          applyBookingList(merged);
+          return true;
+        }
+        return false;
+      })
+      .catch(() => false)
+      .then((handledByServer) => {
+        if (handledByServer || !isSupabaseConfigured || !supabase) return;
+        supabase
+          .from("tickets")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .then(({ data, error }) => {
+            if (!error && data && data.length > 0) {
+              const filtered = data.filter((d: any) =>
                 isTicketOwnedByMitra({
                   mitraCode: business.code,
                   mitraName: business.name,
@@ -831,30 +877,17 @@ export default function DashboardMitraPage() {
                   organizerName: d.organizer_name,
                   ownedListingIds: ownedIds,
                 })
-              )
-              .map((d: any) => {
-                const { meta } = unpackTicketAddons(d.addons);
-                return {
-                  code: d.booking_code,
-                  guest: meta.customerName || "Wisatawan",
-                  service: d.destination_name || "Layanan SINDAR TOBA",
-                  checkIn: meta.visitDateDisplay || d.visit_date || "-",
-                  guests: `${d.visitors || 1} Orang`,
-                  total: `Rp ${Number(d.total_paid || 0).toLocaleString("id-ID")}`,
-                  status: d.status || "Menunggu Verifikasi Pembayaran",
-                  phone: toWaPhone(meta.customerPhone || ""),
-                };
-              });
-
-            const remoteCodes = new Set(remoteBookings.map((r: any) => r.code));
-            const merged = [
-              ...remoteBookings,
-              ...localBookings.filter((l) => !remoteCodes.has(l.code)),
-            ];
-            applyBookingList(merged);
-          }
-        });
-    }
+              );
+              const remoteBookings = mapRemoteBookings(filtered);
+              const remoteCodes = new Set(remoteBookings.map((r: any) => r.code));
+              const merged = [
+                ...remoteBookings,
+                ...localBookings.filter((l) => !remoteCodes.has(l.code)),
+              ];
+              applyBookingList(merged);
+            }
+          });
+      });
 
     fetchAllFeedbacksWithSync().then((fbs) => {
       const bizLower = business.name.trim().toLowerCase();
@@ -875,7 +908,7 @@ export default function DashboardMitraPage() {
         setMitraSatisfaction({ avg: 0, count: 0 });
       }
     });
-  }, [isAuthChecked, business.code, business.name, business.owner, listings]);
+  }, [isAuthChecked, business.code, business.name, business.owner, listings, bookingRefreshTick]);
 
   const metrics = [
     {
