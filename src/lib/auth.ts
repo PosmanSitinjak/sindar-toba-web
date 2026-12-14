@@ -184,72 +184,108 @@ export async function registerTraveler(input: {
 
   let needsEmailConfirmation = false;
 
-  if (isSupabaseConfigured && supabase) {
+  if (typeof window !== "undefined") {
+    let registeredViaServer = false;
     try {
-      const existingRemoteEmail = await findRemoteEmailByPhone(trimmedPhone);
-      if (existingRemoteEmail) {
+      const regRes = await fetch("/api/auth/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          phone: trimmedPhone,
+          password: input.password,
+          referralCode: refCode,
+        }),
+      });
+      const regJson = await regRes.json().catch(() => null);
+      if (regRes.ok && regJson?.ok) {
+        registeredViaServer = true;
+        needsEmailConfirmation = false;
+        if (refCode) {
+          await recordReferralWithSync({
+            referrerCode: refCode,
+            refereeName: trimmedName,
+            refereePhone: trimmedPhone,
+          });
+        }
+      } else if (regRes.status !== 503) {
         return {
           ok: false,
-          error: "Nomor WhatsApp ini sudah terdaftar di akun lain. Silakan masuk menggunakan akun Anda.",
+          error: regJson?.error || "Pendaftaran gagal. Silakan periksa kembali data Anda.",
         };
       }
+    } catch {
+      // Fallback ke Supabase client di bawah jika endpoint server tidak terjangkau
+    }
 
-      const { data, error } = await supabase.auth.signUp({
-        email: trimmedEmail,
-        password: input.password,
-        options: {
-          data: {
-            full_name: trimmedName,
-            phone: trimmedPhone,
-            referral_code: refCode || null,
+    if (!registeredViaServer && isSupabaseConfigured && supabase) {
+      try {
+        const existingRemoteEmail = await findRemoteEmailByPhone(trimmedPhone);
+        if (existingRemoteEmail) {
+          return {
+            ok: false,
+            error: "Nomor WhatsApp ini sudah terdaftar di akun lain. Silakan masuk menggunakan akun Anda.",
+          };
+        }
+
+        const { data, error } = await supabase.auth.signUp({
+          email: trimmedEmail,
+          password: input.password,
+          options: {
+            data: {
+              full_name: trimmedName,
+              phone: trimmedPhone,
+              referral_code: refCode || null,
+            },
           },
-        },
-      });
+        });
 
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("already registered") || msg.includes("already exists")) {
+        if (error) {
+          const msg = error.message.toLowerCase();
+          if (msg.includes("already registered") || msg.includes("already exists")) {
+            return {
+              ok: false,
+              error: "Email ini sudah terdaftar di sistem. Silakan masuk.",
+            };
+          }
+          return { ok: false, error: error.message };
+        }
+
+        if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
           return {
             ok: false,
             error: "Email ini sudah terdaftar di sistem. Silakan masuk.",
           };
         }
-        return { ok: false, error: error.message };
-      }
 
-      if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        if (data?.user?.id && data?.session) {
+          await upsertSupabaseProfile(data.user.id, {
+            name: trimmedName,
+            email: trimmedEmail,
+            phone: trimmedPhone,
+            referredBy: refCode || null,
+          });
+        }
+
+        if (data?.user && !data?.session) {
+          needsEmailConfirmation = true;
+        }
+
+        if (refCode) {
+          await recordReferralWithSync({
+            referrerCode: refCode,
+            refereeName: trimmedName,
+            refereePhone: trimmedPhone,
+          });
+        }
+      } catch (err) {
+        console.error("Supabase auth signup error:", err);
         return {
           ok: false,
-          error: "Email ini sudah terdaftar di sistem. Silakan masuk.",
+          error: "Gagal menghubungi server autentikasi. Silakan coba lagi.",
         };
       }
-
-      if (data?.user?.id && data?.session) {
-        await upsertSupabaseProfile(data.user.id, {
-          name: trimmedName,
-          email: trimmedEmail,
-          phone: trimmedPhone,
-          referredBy: refCode || null,
-        });
-      }
-
-      if (data?.user && !data?.session) {
-        needsEmailConfirmation = true;
-      }
-
-      if (refCode) {
-        await recordReferralWithSync({
-          referrerCode: refCode,
-          refereeName: trimmedName,
-          refereePhone: trimmedPhone,
-        });
-      }
-    } catch (err) {
-      console.error("Supabase auth signup error:", err);
-      return {
-        ok: false,
-        error: "Gagal menghubungi server autentikasi. Silakan coba lagi.",
-      };
     }
   }
 
