@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Lock, Mail, ArrowLeft, CheckCircle2, AlertCircle, LogIn } from "lucide-react";
 import { getLastRegisteredEmail, findRegisteredUser, loginTraveler } from "@/lib/auth";
 import { captureAcquisitionChannelFromUrl } from "@/lib/analytics";
+import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 
 export default function MasukPage() {
   const router = useRouter();
@@ -17,6 +18,8 @@ export default function MasukPage() {
   const [registeredName, setRegisteredName] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resendMessage, setResendMessage] = useState<string | null>(null);
+  const [isResending, setIsResending] = useState(false);
   const [redirectPath, setRedirectPath] = useState<string | null>(null);
 
   useEffect(() => {
@@ -40,9 +43,40 @@ export default function MasukPage() {
     }
   }, []);
 
+  const handleResendActivation = async () => {
+    const cleanEmail = emailOrPhone.trim().toLowerCase();
+    if (!cleanEmail.includes("@") || !isSupabaseConfigured || !supabase) {
+      setResendMessage("Masukkan alamat email yang valid untuk mengirim ulang tautan aktivasi.");
+      return;
+    }
+    setIsResending(true);
+    setResendMessage(null);
+    try {
+      const origin =
+        typeof window !== "undefined" ? window.location.origin : "https://sindar-toba-web.vercel.app";
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: cleanEmail,
+        options: { emailRedirectTo: `${origin}/masuk` },
+      });
+      if (error) {
+        setResendMessage(`Gagal mengirim ulang email: ${error.message}`);
+      } else {
+        setResendMessage(
+          `Tautan aktivasi baru telah dikirim ke ${cleanEmail}. Cek kotak masuk / folder Spam Anda lalu klik tautannya.`
+        );
+      }
+    } catch {
+      setResendMessage("Gagal menghubungi server email. Coba lagi.");
+    } finally {
+      setIsResending(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setResendMessage(null);
     setIsSubmitting(true);
 
     const result = await loginTraveler({
@@ -116,6 +150,23 @@ export default function MasukPage() {
                   >
                     Daftar Akun Baru →
                   </Link>
+                )}
+                {errorMessage.toLowerCase().includes("belum dikonfirmasi") && (
+                  <div className="mt-2 space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={handleResendActivation}
+                      disabled={isResending}
+                      className="px-3 py-1.5 rounded-lg bg-red-700 hover:bg-red-800 text-white text-[11px] font-bold transition-colors disabled:opacity-60"
+                    >
+                      {isResending ? "Mengirim Tautan..." : "Kirim Ulang Tautan Aktivasi Email"}
+                    </button>
+                    {resendMessage && (
+                      <p className="text-[11px] font-medium text-[#1a3a34] bg-white/80 p-2 rounded-lg border border-[#e8e2d9]">
+                        {resendMessage}
+                      </p>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
